@@ -238,3 +238,107 @@ export function mqUnita(mq: number | null, n: number, mqUnitaDato: number | null
   if (mq == null || mq <= 0 || n < 1) return null;
   return (mq * (1 - COSTI.perdita_superficie_pct / 100)) / n;
 }
+
+// ---------------------------------------------------------------- geografia (coordinate lon/lat come GeoJSON)
+type Anello = number[][];
+export type Geometria = { type: string; coordinates: unknown };
+
+function poligoni(g: Geometria): Anello[][] {
+  if (g?.type === "Polygon") return [g.coordinates as Anello[]];
+  if (g?.type === "MultiPolygon") return g.coordinates as Anello[][];
+  return [];
+}
+
+function dentroAnello(x: number, y: number, anello: Anello): boolean {
+  let dentro = false;
+  for (let i = 0, j = anello.length - 1; i < anello.length; j = i++) {
+    const [xi, yi] = anello[i], [xj, yj] = anello[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) dentro = !dentro;
+  }
+  return dentro;
+}
+
+/** Il punto (lon, lat) è dentro il poligono? (i buchi contano: un punto nel buco è fuori) */
+export function puntoDentro(lon: number, lat: number, g: Geometria): boolean {
+  return poligoni(g).some(([esterno, ...buchi]) =>
+    !!esterno && dentroAnello(lon, lat, esterno) && !buchi.some((b) => dentroAnello(lon, lat, b))
+  );
+}
+
+/** Distanza approssimata in metri tra due punti vicini (lon, lat). */
+export function distanzaM(lon1: number, lat1: number, lon2: number, lat2: number): number {
+  const kx = 111_320 * Math.cos(((lat1 + lat2) / 2) * Math.PI / 180);
+  return Math.hypot((lon2 - lon1) * kx, (lat2 - lat1) * 110_540);
+}
+
+/** Distanza in metri dal punto al bordo del poligono (0 se è dentro). */
+export function distanzaDaZona(lon: number, lat: number, g: Geometria): number {
+  if (puntoDentro(lon, lat, g)) return 0;
+  const kx = 111_320 * Math.cos(lat * Math.PI / 180), ky = 110_540;
+  let min = Infinity;
+  for (const poli of poligoni(g)) {
+    for (const anello of poli) {
+      for (let i = 1; i < anello.length; i++) {
+        const ax = (anello[i - 1][0] - lon) * kx, ay = (anello[i - 1][1] - lat) * ky;
+        const bx = (anello[i][0] - lon) * kx, by = (anello[i][1] - lat) * ky;
+        const dx = bx - ax, dy = by - ay;
+        const l2 = dx * dx + dy * dy;
+        const t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
+        min = Math.min(min, Math.hypot(ax + t * dx, ay + t * dy));
+      }
+    }
+  }
+  return min;
+}
+
+/** Stesso comune? ("San Giovanni Lupatoto" = "san giovanni lupatoto", "Verona" = "Comune di Verona") */
+export function stessoComune(a: string | undefined | null, b: string | undefined | null): boolean {
+  const n = (s: string) => s.toLowerCase().replace(/^comune di\s+/, "").replace(/[^a-zà-ù]/g, "");
+  return !!a && !!b && n(a) === n(b);
+}
+
+/**
+ * Un link è sicuro da leggere? Solo http(s) verso un nome di dominio pubblico:
+ * niente indirizzi IP, porte particolari, localhost o nomi interni.
+ */
+export function linkLeggibile(testo: string): URL | null {
+  let u: URL;
+  try {
+    u = new URL(String(testo ?? "").trim());
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+  if (u.username || u.password || u.port) return null;
+  const h = u.hostname.toLowerCase();
+  if (!h.includes(".") || /^[\d.]+$/.test(h) || h.includes(":") || h.startsWith("[")) return null;
+  if (/(^|\.)(localhost|local|internal|lan|home|corp|supabase\.co|supabase\.in)$/.test(h)) return null;
+  return u;
+}
+
+/** Testo leggibile di una pagina HTML: titolo, descrizione, dati strutturati (JSON-LD) e testo visibile. */
+export function testoDaHtml(html: string, max = 9000): { titolo: string; descrizione: string; dati: string; testo: string } {
+  const meta = (nome: string) =>
+    html.match(new RegExp(`<meta[^>]+(?:name|property)=["']${nome}["'][^>]*content=["']([^"']*)["']`, "i"))?.[1] ?? "";
+  const titolo = decodifica(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? meta("og:title")).trim();
+  const descrizione = decodifica(meta("description") || meta("og:description")).trim();
+  const dati = [...html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)]
+    .map((m) => m[1].trim()).join("\n").slice(0, 4000);
+  const testo = decodifica(
+    html.replace(/<(script|style|noscript|svg|head)[\s\S]*?<\/\1>/gi, " ")
+      .replace(/<br\s*\/?>|<\/(p|div|li|h\d|tr|section)>/gi, "\n")
+      .replace(/<[^>]+>/g, " "),
+  ).replace(/[ \t ]+/g, " ").replace(/\s*\n\s*/g, "\n").replace(/\n{2,}/g, "\n").trim().slice(0, max);
+  return { titolo, descrizione, dati, testo };
+}
+
+function decodifica(s: string): string {
+  const nomi: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", egrave: "è", agrave: "à", ograve: "ò", ugrave: "ù", igrave: "ì", eacute: "é", euro: "€", sup2: "²", ndash: "–", mdash: "—", deg: "°", rsquo: "’", laquo: "«", raquo: "»" };
+  return s.replace(/&(#x[\da-f]+|#\d+|\w+);/gi, (m, c: string) => {
+    if (c[0] === "#") {
+      const n = c[1] === "x" || c[1] === "X" ? parseInt(c.slice(2), 16) : parseInt(c.slice(1), 10);
+      return Number.isFinite(n) && n > 0 && n < 0x110000 ? String.fromCodePoint(n) : m;
+    }
+    return nomi[c.toLowerCase()] ?? m;
+  });
+}

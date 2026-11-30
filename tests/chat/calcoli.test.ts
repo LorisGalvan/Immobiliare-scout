@@ -105,3 +105,61 @@ test("conto senza prezzo o senza mq", () => {
   assert.equal(senzaMq.margine_lordo, 220000);
   assert.ok(senzaMq.nota_costi);
 });
+
+import { distanzaDaZona, linkLeggibile, puntoDentro, stessoComune, testoDaHtml } from "../../supabase/functions/chiedi/calcoli.ts";
+
+const quadrato = { type: "Polygon", coordinates: [[[11.0, 45.0], [11.01, 45.0], [11.01, 45.01], [11.0, 45.01], [11.0, 45.0]]] };
+const conBuco = {
+  type: "MultiPolygon",
+  coordinates: [[
+    [[11.0, 45.0], [11.01, 45.0], [11.01, 45.01], [11.0, 45.01], [11.0, 45.0]],
+    [[11.004, 45.004], [11.006, 45.004], [11.006, 45.006], [11.004, 45.006], [11.004, 45.004]],
+  ]],
+};
+
+test("punto dentro la microzona (anche multipoligoni con buchi)", () => {
+  assert.ok(puntoDentro(11.005, 45.005, quadrato));
+  assert.ok(!puntoDentro(11.02, 45.005, quadrato));
+  assert.ok(puntoDentro(11.002, 45.002, conBuco));
+  assert.ok(!puntoDentro(11.005, 45.005, conBuco));
+  assert.ok(!puntoDentro(11.005, 45.005, { type: "Point", coordinates: [11, 45] }));
+});
+
+test("distanza dal bordo della microzona", () => {
+  assert.equal(distanzaDaZona(11.005, 45.005, quadrato), 0);
+  const d = distanzaDaZona(11.005, 45.011, quadrato); // 0,001° di latitudine a nord ≈ 110 m
+  assert.ok(d > 100 && d < 120, String(d));
+});
+
+test("stesso comune", () => {
+  assert.ok(stessoComune("Comune di Verona", "verona"));
+  assert.ok(stessoComune("San Giovanni Lupatoto", "san giovanni lupatoto"));
+  assert.ok(!stessoComune("Verona", "Villafranca di Verona"));
+  assert.ok(!stessoComune(undefined, "Verona"));
+});
+
+test("link leggibili: solo siti pubblici", () => {
+  assert.ok(linkLeggibile("https://www.proprieta.intesasanpaolo.com/ID142351024"));
+  assert.equal(linkLeggibile("ftp://example.com/x"), null);
+  assert.equal(linkLeggibile("http://127.0.0.1/admin"), null);
+  assert.equal(linkLeggibile("http://localhost:8080/"), null);
+  assert.equal(linkLeggibile("https://example.com:8443/"), null);
+  assert.equal(linkLeggibile("http://[::1]/"), null);
+  assert.equal(linkLeggibile("https://abc.supabase.co/rest/v1/annunci"), null);
+  assert.equal(linkLeggibile("https://user:pw@example.com/"), null);
+  assert.equal(linkLeggibile("non è un link"), null);
+});
+
+test("testo da una pagina HTML", () => {
+  const html = `<html><head><title>Appartamento 142 m&sup2; &ndash; Verona</title>
+    <meta name="description" content="Via Cesare Battisti 7, 275.000 &euro;">
+    <script type="application/ld+json">{"@type":"Offer","price":275000}</script>
+    <style>.x{color:red}</style></head>
+    <body><script>var segreto = 1;</script><h1>Trilocale</h1><p>Superficie: 142 mq</p><p>Piano 2&deg;, da ristrutturare</p></body></html>`;
+  const p = testoDaHtml(html);
+  assert.match(p.titolo, /142 m² /);
+  assert.equal(p.descrizione, "Via Cesare Battisti 7, 275.000 €");
+  assert.match(p.dati, /"price":275000/);
+  assert.match(p.testo, /Superficie: 142 mq/);
+  assert.ok(!p.testo.includes("segreto") && !p.testo.includes("color"));
+});
