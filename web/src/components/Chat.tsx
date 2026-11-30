@@ -10,6 +10,7 @@ const ESEMPI = [
   "Qual è la mediana €/mq dei bilocali in Borgo Trento?",
   "Ci sono aste in piena proprietà con offerta minima sotto il mercato?",
   "Quali immobili grandi conviene frazionare?",
+  "Fai il conto del frazionamento in 2 unità di idealista:35188972, anche con le mediane solo nuovo/ottimo",
 ];
 
 /** Markdown minimo e sicuro (niente HTML): link, grassetto, elenchi puntati. */
@@ -28,19 +29,56 @@ function inline(t: string): ReactNode[] {
   return out;
 }
 
-function Testo({ t }: { t: string }) {
-  const righe = t.split("\n");
+const cella = (r: string) => r.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+const separatore = (r: string) => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(r);
+
+/** Tabella Markdown (| a | b |): la chat la usa per i conti. */
+function Tabella({ righe }: { righe: string[] }) {
+  const [testa, , ...corpo] = righe;
   return (
-    <>
-      {righe.map((r, i) => {
-        const p = r.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)$/);
-        if (p) return <div key={i} className="flex gap-1.5 pl-1"><span className="text-slate-400">•</span><span>{inline(p[1])}</span></div>;
-        const h = r.match(/^#{1,4}\s+(.*)$/);
-        if (h) return <div key={i} className="mt-1 font-semibold">{inline(h[1])}</div>;
-        return r.trim() ? <p key={i}>{inline(r)}</p> : <Fragment key={i}><div className="h-1.5" /></Fragment>;
-      })}
-    </>
+    <div className="my-1 overflow-x-auto">
+      <table className="min-w-full border-collapse text-xs">
+        <thead>
+          <tr>{cella(testa).map((c, j) => <th key={j} className="border-b border-slate-300 px-1.5 py-1 text-left font-semibold">{inline(c)}</th>)}</tr>
+        </thead>
+        <tbody>
+          {corpo.map((r, i) => (
+            <tr key={i}>{cella(r).map((c, j) => <td key={j} className="border-b border-slate-100 px-1.5 py-1 align-top">{inline(c)}</td>)}</tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
+}
+
+function Testo({ t }: { t: string }) {
+  // righe vuote tra le righe di una tabella (capita copiando) non la spezzano
+  const righe = t.split("\n");
+  const blocchi: ReactNode[] = [];
+  for (let i = 0; i < righe.length; i++) {
+    const r = righe[i];
+    const prossima = righe.slice(i + 1).find((x) => x.trim());
+    if (r.trim().startsWith("|") && prossima && separatore(prossima)) {
+      const tab = [r];
+      let j = i + 1;
+      for (; j < righe.length; j++) {
+        if (!righe[j].trim()) continue;
+        if (!righe[j].trim().startsWith("|")) break;
+        tab.push(righe[j]);
+      }
+      blocchi.push(<Tabella key={i} righe={tab} />);
+      i = j - 1;
+      continue;
+    }
+    const p = r.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)$/);
+    if (p) blocchi.push(<div key={i} className="flex gap-1.5 pl-1"><span className="text-slate-400">•</span><span>{inline(p[1])}</span></div>);
+    else {
+      const h = r.match(/^#{1,4}\s+(.*)$/);
+      if (h) blocchi.push(<div key={i} className="mt-1 font-semibold">{inline(h[1])}</div>);
+      else blocchi.push(r.trim() ? <p key={i}>{inline(r)}</p> : <Fragment key={i}><div className="h-1.5" /></Fragment>);
+    }
+  }
+  return <>{blocchi}</>;
 }
 
 export default function Chat() {

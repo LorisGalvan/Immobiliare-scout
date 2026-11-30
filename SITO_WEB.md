@@ -119,6 +119,17 @@ Il pulsante in basso a destra del sito apre una chat che risponde alle domande s
    supabase functions deploy chiedi
    ```
 3. Fatto: la chat funziona solo per gli utenti che hanno fatto il login. Costo indicativo: pochi centesimi a domanda.
+4. Aggiornamenti automatici (consigliato): crea un token su
+   [supabase.com/dashboard/account/tokens](https://supabase.com/dashboard/account/tokens) e salvalo su GitHub in
+   *Settings → Secrets and variables → Actions* come segreto `SUPABASE_ACCESS_TOKEN`. Da quel momento ogni modifica
+   alla chat unita su `main` viene pubblicata da sola (workflow *Aggiorna chat*, che si può lanciare anche a mano).
+
+Cosa sa fare la chat, oltre a cercare annunci con i filtri:
+- **trovare un annuncio preciso** dal codice (`idealista:35188972`), dal link o da un pezzo di indirizzo, anche se non è più online o è il doppione di un altro;
+- **mediane su misura**: per microzona, fascia o mq precisi, solo nuovo/ottimo (o altro stato), con l'elenco degli annunci usati;
+- **conto del frazionamento** (o di una ristrutturazione e rivendita con 1 unità): valore delle unità, margine lordo, costi stimati,
+  margine netto e prezzo massimo da offrire. I costi di default sono quelli di `config.yaml → frazionamento`
+  (copiati in `supabase/functions/chiedi/calcoli.ts`: se li cambi, cambiali in tutti e due).
 
 ## Sicurezza in breve
 

@@ -1,0 +1,107 @@
+// Test dei calcoli della chat (supabase/functions/chiedi/calcoli.ts).
+// Si lanciano da pytest (tests/test_chat_calcoli.py) oppure a mano:
+//   node --experimental-strip-types --test tests/chat/
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  contoFrazionamento,
+  entraNelCampione,
+  fasciaDi,
+  interpretaRicerca,
+  mediana,
+  mqUnita,
+  riferimento,
+  scegliMicrozona,
+  statistiche,
+} from "../../supabase/functions/chiedi/calcoli.ts";
+
+test("codice, link, numero e indirizzo", () => {
+  assert.deepEqual(interpretaRicerca("idealista:35188972"), { uid: "idealista:35188972", numeri: ["35188972"], testo: null });
+  assert.deepEqual(interpretaRicerca("https://www.idealista.it/immobile/35188972/").numeri, ["35188972"]);
+  assert.deepEqual(interpretaRicerca("guarda l'annuncio 35188972 per favore").numeri, ["35188972"]);
+  const ind = interpretaRicerca("Via Mazzini, 12 (Verona)");
+  assert.equal(ind.uid, null);
+  assert.deepEqual(ind.numeri, []);
+  assert.equal(ind.testo, "Via Mazzini 12 Verona");
+  assert.equal(interpretaRicerca("ab").testo, null);
+});
+
+test("fasce come config.yaml", () => {
+  assert.equal(fasciaDi(69), "50/70");
+  assert.equal(fasciaDi(70), "70/100");
+  assert.equal(fasciaDi(100), "100+");
+  assert.equal(fasciaDi(25), null);
+});
+
+test("mediana e percentili come pandas", () => {
+  assert.equal(mediana([3000, 1000, 2000]), 2000);
+  assert.equal(mediana([1000, 2000, 3000, 4000]), 2500);
+  assert.equal(mediana([]), null);
+  const s = statistiche([1000, 2000, 3000, 4000, 5000]);
+  assert.deepEqual(s, { n: 5, mediana: 3000, p25: 2000, p75: 4000, min: 1000, max: 5000 });
+});
+
+test("microzona da nome parziale", () => {
+  const zone = ["3 Borgo Trento m3", "5 Borgo Trento m5", "14 Cittadella m1", "Sud m7"];
+  assert.deepEqual(scegliMicrozona("borgo trento m5", zone), { nome: "5 Borgo Trento m5" });
+  assert.deepEqual(scegliMicrozona("cittadella", zone), { nome: "14 Cittadella m1" });
+  const doppia = scegliMicrozona("Borgo Trento", zone);
+  assert.ok("errore" in doppia && doppia.candidate?.length === 2);
+  assert.ok("errore" in scegliMicrozona("Mantova", zone));
+});
+
+test("campione: posizioni non attendibili e annunci tolti da troppo", () => {
+  const oggi = new Date("2026-11-30");
+  assert.ok(entraNelCampione({ prezzo_mq: 3000, attivo: true }, oggi));
+  assert.ok(entraNelCampione({ prezzo_mq: 3000, attivo: false, removed_at: "2026-10-01" }, oggi));
+  assert.ok(!entraNelCampione({ prezzo_mq: 3000, attivo: false, removed_at: "2026-01-01" }, oggi));
+  assert.ok(!entraNelCampione({ prezzo_mq: 3000, base_confronto: "posizione non attendibile: indirizzo dell'agenzia" }, oggi));
+  assert.ok(!entraNelCampione({ prezzo_mq: null }, oggi));
+});
+
+test("riferimento: fascia, poi microzona intera, poi niente", () => {
+  const d = { fascia: "70/100", microzona: "4 Borgo Trento m4" };
+  assert.equal(riferimento({ mediana: 3500, n: 8 }, { mediana: 3000, n: 40 }, d).mediana_mq, 3500);
+  const zona = riferimento({ mediana: 4000, n: 1 }, { mediana: 3000, n: 40 }, d);
+  assert.equal(zona.mediana_mq, 3000);
+  assert.match(zona.base, /intera/);
+  assert.equal(riferimento({ mediana: null, n: 0 }, { mediana: 3000, n: 2 }, d).mediana_mq, null);
+});
+
+test("mq delle unità", () => {
+  assert.equal(mqUnita(150, 2, null), 69);
+  assert.equal(mqUnita(150, 2, 70), 70);
+  assert.equal(mqUnita(null, 2, null), null);
+});
+
+test("conto del frazionamento: esempio di Borgo Trento m3", () => {
+  // 2 × 70 mq × 3.737 €/mq = 523.180 €
+  const c = contoFrazionamento({ mq: 150, prezzo: 300000, n_unita: 2, mq_unita: 70, mediana_mq: 3737 });
+  assert.equal(c.valore_unita, 261590);
+  assert.equal(c.valore_dopo, 523180);
+  assert.equal(c.margine_lordo, 223180);
+  assert.equal(c.margine_lordo_pct, 74.4);
+  const costi = c.costi as Record<string, number>;
+  assert.equal(costi.lavori, 97500); // 150 × 650
+  assert.equal(costi.spese_tecniche, 7800);
+  assert.equal(costi.impianti, 18000);
+  assert.equal(costi.oneri_comunali_e_pratiche, 7000);
+  assert.equal(costi.notaio_e_imposte_acquisto, 12000);
+  assert.equal(costi.provvigioni_vendita, 15695);
+  const inv = 300000 + 97500 + 7800 + 18000 + 7000 + 12000 + 15695.4;
+  assert.equal(c.investimento_totale, Math.round(inv));
+  assert.equal(c.margine_netto, Math.round(523180 - inv));
+  // al prezzo massimo il margine netto è proprio quello obiettivo (20%)
+  const pmax = c.prezzo_massimo_acquisto as number;
+  const c2 = contoFrazionamento({ mq: 150, prezzo: pmax, n_unita: 2, mq_unita: 70, mediana_mq: 3737 });
+  assert.ok(Math.abs((c2.margine_netto_pct_su_investimento as number) - 20) < 0.3);
+});
+
+test("conto senza prezzo o senza mq", () => {
+  const senzaPrezzo = contoFrazionamento({ mq: 150, prezzo: null, n_unita: 2, mq_unita: 69, mediana_mq: 3000 });
+  assert.equal(senzaPrezzo.margine_lordo, undefined);
+  assert.ok((senzaPrezzo.prezzo_massimo_acquisto as number) > 0);
+  const senzaMq = contoFrazionamento({ mq: null, prezzo: 200000, n_unita: 2, mq_unita: 70, mediana_mq: 3000 });
+  assert.equal(senzaMq.margine_lordo, 220000);
+  assert.ok(senzaMq.nota_costi);
+});
