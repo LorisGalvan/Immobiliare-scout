@@ -217,7 +217,7 @@ def analizza_e_esporta(cfg, storage: Storage, zone: MicrozoneSet, alert: bool = 
                        dry_run_alert: bool = False) -> dict:
     riassegna_zone(storage, zone, cfg)
     aste_grezze: list = []
-    df = prepara(storage, cfg, aste_grezze)
+    df = prepara(storage, cfg, aste_grezze, zone)
     omi = None
     if get(cfg, "analisi.omi.attivo", False):
         try:

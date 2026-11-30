@@ -9,7 +9,7 @@ import re
 import numpy as np
 import pandas as pd
 
-from . import doppioni, indirizzo_agenzia
+from . import controllo_zona, doppioni, indirizzo_agenzia
 from .cleaning import PRIORITA, _dist_m, _stessa_via, soglia_doppioni, unisci_doppioni, valida
 from .models import Listing
 from .normalize import piano_num
@@ -53,11 +53,12 @@ def _row_to_listing(r) -> Listing:
     return l
 
 
-def prepara(storage: Storage, cfg: dict, aste: list | None = None) -> pd.DataFrame:
+def prepara(storage: Storage, cfg: dict, aste: list | None = None, zone=None) -> pd.DataFrame:
     """Annunci validi e deduplicati (attivi + rimossi di recente) con metadati storici.
 
     Se ``aste`` è una lista, ci finiscono gli annunci attivi riconosciuti come aste
-    (esclusi dalla valutazione del territorio)."""
+    (esclusi dalla valutazione del territorio). ``zone`` (le microzone) serve al doppio controllo
+    della zona: senza, si fa solo il controllo dei punti generici."""
     df = storage.dataframe()
     if df.empty:
         return df
@@ -90,8 +91,10 @@ def prepara(storage: Storage, cfg: dict, aste: list | None = None) -> pd.DataFra
     # annunci messi all'indirizzo dell'agenzia: restano visibili ma fuori dalle mediane
     # (si controlla su attivi e rimossi insieme: gli annunci vecchi aiutano a riconoscere l'ufficio)
     sede = indirizzo_agenzia.controlla(reps, cfg)
+    # doppio controllo della zona: luogo scritto nell'annuncio e punti generici (stesse regole)
+    dubbia = controllo_zona.controlla(reps, zone, cfg)
     rep_df = pd.DataFrame([{**l.to_dict(), "flags": l.flags, "doppioni": l.doppioni,
-                            "indirizzo_agenzia": l.uid in sede} for l in reps])
+                            "indirizzo_agenzia": l.uid in sede, "zona_dubbia": l.uid in dubbia} for l in reps])
     meta = df.set_index("uid")[["first_seen", "last_seen", "attivo", "removed_at", "prezzo_iniziale",
                                 "n_prezzi", "pmin", "pmax"]]
     rep_df = rep_df.join(meta, on="uid")
@@ -101,16 +104,17 @@ def prepara(storage: Storage, cfg: dict, aste: list | None = None) -> pd.DataFra
 def _log_effetto_sede_agenzia(df: pd.DataFrame) -> None:
     """Nel log: di quanto cambia la mediana €/mq delle microzone togliendo gli annunci
     all'indirizzo dell'agenzia (per controllare che il controllo faccia cose sensate)."""
-    sede = df[df["indirizzo_agenzia"] & df["microzona"].notna()]
-    if sede.empty:
-        return
-    tutte = df[df["microzona"].notna()]
-    for zona in sorted(sede["microzona"].unique()):
-        con = tutte[tutte["microzona"] == zona]["prezzo_mq"]
-        senza = con[~tutte.loc[con.index, "indirizzo_agenzia"]]
-        m_con, m_senza = con.median(), senza.median() if len(senza) else float("nan")
-        log.info("  mediana %s: %.0f €/mq con gli annunci sede agenzia (n=%d), %.0f senza (n=%d)",
-                 zona, m_con, len(con), m_senza, len(senza))
+    for col, cosa in (("indirizzo_agenzia", "sede agenzia"), ("zona_dubbia", "zona da verificare")):
+        sede = df[df[col] & df["microzona"].notna()]
+        if sede.empty:
+            continue
+        tutte = df[df["microzona"].notna()]
+        for zona in sorted(sede["microzona"].unique()):
+            con = tutte[tutte["microzona"] == zona]["prezzo_mq"]
+            senza = con[~tutte.loc[con.index, col]]
+            m_con, m_senza = con.median(), senza.median() if len(senza) else float("nan")
+            log.info("  mediana %s: %.0f €/mq con gli annunci %s (n=%d), %.0f senza (n=%d)",
+                     zona, m_con, cosa, len(con), m_senza, len(senza))
 
 
 def analizza(df: pd.DataFrame, cfg: dict, omi: "OMI | None" = None) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -143,9 +147,13 @@ def analizza(df: pd.DataFrame, cfg: dict, omi: "OMI | None" = None) -> tuple[pd.
     if "indirizzo_agenzia" not in df.columns:
         df["indirizzo_agenzia"] = False
     df["indirizzo_agenzia"] = df["indirizzo_agenzia"].fillna(False).astype(bool)
-    # la posizione degli annunci all'indirizzo dell'agenzia non è quella dell'immobile:
-    # non entrano nelle mediane della microzona
-    zonate = df[df["microzona"].notna() & ~df["indirizzo_agenzia"]]
+    if "zona_dubbia" not in df.columns:
+        df["zona_dubbia"] = False
+    df["zona_dubbia"] = df["zona_dubbia"].fillna(False).astype(bool)
+    # la posizione degli annunci all'indirizzo dell'agenzia, o con la zona da verificare, non è
+    # quella (sicura) dell'immobile: non entrano nelle mediane della microzona
+    fuori = df["indirizzo_agenzia"] | df["zona_dubbia"]
+    zonate = df[df["microzona"].notna() & ~fuori]
     _log_effetto_sede_agenzia(df)
     g = zonate.groupby(["microzona", "fascia"])
     med = g.agg(n=("uid", "count"), mediana_mq=("prezzo_mq", "median"),
@@ -171,6 +179,8 @@ def analizza(df: pd.DataFrame, cfg: dict, omi: "OMI | None" = None) -> tuple[pd.
             return np.nan, "senza zona"
         if r.get("indirizzo_agenzia"):
             return np.nan, "posizione non attendibile: indirizzo dell'agenzia"
+        if r.get("zona_dubbia"):
+            return np.nan, "posizione non attendibile: zona da verificare"
         n = r.get("n") or 0
         if n >= min_n:
             return (r["mediana_mq_norm"] if usa_norm else r["mediana_mq"]), f"fascia (n={int(n)})"
@@ -186,7 +196,7 @@ def analizza(df: pd.DataFrame, cfg: dict, omi: "OMI | None" = None) -> tuple[pd.
     valore = df["prezzo_mq_norm"] if usa_norm else df["prezzo_mq"]
     df["scostamento_pct"] = (valore / df["riferimento_mq"] - 1) * 100
     df["scostamento_grezzo_pct"] = (df["prezzo_mq"] / df["mediana_mq"] - 1) * 100
-    df.loc[df["indirizzo_agenzia"], "scostamento_grezzo_pct"] = np.nan
+    df.loc[fuori, "scostamento_grezzo_pct"] = np.nan
 
     if omi is not None:
         df = omi.arricchisci(df)
