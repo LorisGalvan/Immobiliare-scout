@@ -8,8 +8,9 @@ sembra un affare che non è.
 Due controlli:
 
 1. **Luogo scritto nell'annuncio** (titolo, indirizzo, descrizione): se l'annuncio dice che
-   l'immobile è a San Michele Extra (o a Borgo Roma, a Lugagnano, a San Giovanni Lupatoto…) e il
-   punto sulla mappa è lontano da lì, la zona è da verificare. Non contano i luoghi citati come
+   l'immobile è a San Michele Extra (o a Borgo Roma, a Lugagnano, a San Giovanni Lupatoto…) e la
+   microzona assegnata è lontana da lì, la zona è da verificare. Si guarda la microzona e non il
+   punto preciso: una zona grande che comprende il luogo citato va bene. Non contano i luoghi citati come
    vicinanza ("a 5 minuti da Borgo Venezia", "comodo a San Zeno") né i nomi di vie, chiese e
    ospedali ("via San Zeno", "ospedale di Borgo Trento"). Se l'annuncio cita più luoghi e almeno
    uno è vicino al punto, va bene così.
@@ -46,10 +47,14 @@ log = logging.getLogger(__name__)
 FLAG = "zona da verificare"
 
 # Quartieri di Verona che danno il nome alle tue microzone: (nome, come si scrive nel testo,
-# pezzo del nome della microzona, serve "zona/quartiere" davanti perché è una parola comune)
+# pezzi del nome della microzona separati da |, serve "zona/quartiere" davanti perché è una parola
+# comune). I nomi generici (centro storico, stadio, cittadella) valgono solo per gli annunci del
+# comune principale: "in pieno centro storico" a Bussolengo è il centro di Bussolengo.
 _SAN = r"s(?:an(?:ta|to)?|ant['’]|\.)?"
 _S = _SAN + r"\s*"
 QUARTIERI = [
+    ("Centro storico", r"centro\s+storico(?!\s+(?:di|del|della|dello)\b)|citt[aà]\s+antica",
+     "centro storico|citta antica", False),
     ("Borgo Trento", r"borgo\s+trento", "borgo trento", False),
     ("Ponte Crencano", r"(?:ponte\s+)?crencano", "crencano", False),
     ("Valdonega", r"valdonega", "valdonega", False),
@@ -67,11 +72,13 @@ QUARTIERI = [
     ("Santa Lucia", _S + r"lucia", "s lucia", False),
 ]
 
+_GENERICI = {"Centro storico", "Stadio", "Cittadella"}
+
 # il luogo è citato come vicinanza, non come posizione dell'immobile
 _VICINO = re.compile(
     r"vicin|pochi\s+(?:minuti|passi|metri|km|chilometri)|minut|passi\s+da|distan|comod|raggiung|direzione"
     r"|verso|confin|collegat|adiacent|limitrof|prossimit|accanto|di\s+fronte|\bkm\b|chilometri|metri\s+da"
-    r"|servit|tra\s|fra\s|oltre|rispetto|come\s|tipo\s|anche\s+(?:a|in)\b|altr[ie]\s|nostr[aie]\s+(?:sede|uffic)",
+    r"|servit|tra\s|fra\s|oltre|rispetto|come\s|tipo\s|anche\s+(?:a|in|per)\b|altr[ie]\s|nostr[aie]\s+(?:sede|uffic)",
     re.I)
 # il nome fa parte di una via, una chiesa, un ospedale… ("via San Zeno", "ospedale di Borgo Trento")
 _NOME_DI = re.compile(
@@ -108,22 +115,24 @@ class Luogo:
     geom: object                 # shapely in metri (poligoni) o punto
     tolleranza_m: float
     serve_zona: bool = False
+    solo_principale: bool = False    # nome generico: vale solo per gli annunci del comune principale
 
 
 def luoghi(zone: MicrozoneSet, cfg: dict) -> list[Luogo]:
     """Tutti i luoghi riconoscibili nel testo, con la loro forma sulla mappa."""
     c = cfg.get("controllo_zona", {}) or {}
-    tol_q = float(c.get("tolleranza_quartiere_m", 1000))
-    tol_c = float(c.get("tolleranza_comune_m", 400))
+    tol_q = float(c.get("tolleranza_quartiere_m", 300))
+    tol_c = float(c.get("tolleranza_comune_m", 200))
     out: list[Luogo] = []
     if not len(zone):
         return out
     to_m = zone._to_m
     nomi_piani = [(_piano(z.nome), z) for z in zone.zone]
-    for nome, rx, pezzo, serve in QUARTIERI:
-        geoms = [to_m(z.geom) for n, z in nomi_piani if pezzo in n]
+    for nome, rx, pezzi, serve in QUARTIERI:
+        geoms = [to_m(z.geom) for n, z in nomi_piani if any(p in n for p in pezzi.split("|"))]
         if geoms:
-            out.append(Luogo(nome, re.compile(r"\b(?:" + rx + r")\b", re.I), unary_union(geoms), tol_q, serve))
+            out.append(Luogo(nome, re.compile(r"\b(?:" + rx + r")\b", re.I), unary_union(geoms), tol_q, serve,
+                             nome in _GENERICI))
     # comuni (tranne il principale: "a 10 km da Verona" lo scrivono tutti) e loro frazioni
     princ = _piano((cfg.get("territorio") or {}).get("comune") or "Verona")
     per_comune: dict[str, list] = defaultdict(list)
@@ -179,17 +188,20 @@ def segnalato(flags) -> bool:
     return any(isinstance(f, str) and f.startswith(FLAG) for f in (flags or []))
 
 
-def _luogo_nel_testo(l: Listing, posti: list[Luogo], zone: MicrozoneSet) -> str | None:
+def _luogo_nel_testo(l: Listing, posti: list[Luogo], forma_zona, principale: bool) -> str | None:
+    """Si confronta il luogo con la MICROZONA assegnata, non col punto preciso: se la microzona
+    tocca il luogo citato (es. una zona grande che contiene Montorio) la valutazione è giusta."""
     testo = f"{l.titolo or ''}. {l.indirizzo or ''}. {l.descrizione or ''}"
-    p = zone._to_m(Point(l.lon, l.lat))
     citati = []
     for luogo in posti:
+        if luogo.solo_principale and not principale:
+            continue
         if citazioni(testo, luogo):
-            citati.append((luogo, luogo.geom.distance(p)))
+            citati.append((luogo, luogo.geom.distance(forma_zona)))
     if not citati or any(d <= luogo.tolleranza_m for luogo, d in citati):
         return None
     luogo, d = min(citati, key=lambda x: x[1])
-    return f"l'annuncio dice {luogo.nome}, ma sulla mappa è in {l.microzona} (a {_km(d)})"
+    return f"l'annuncio dice {luogo.nome}, ma sulla mappa è in {l.microzona}, a {_km(d)} da lì"
 
 
 def _punti_generici(listings: list[Listing], cfg: dict) -> dict[str, str]:
@@ -236,10 +248,13 @@ def controlla(listings: list[Listing], zone: MicrozoneSet | None, cfg: dict) -> 
     trovati: dict[str, str] = {}
     if zone is not None and len(zone):
         posti = luoghi(zone, cfg)
+        princ = _piano((cfg.get("territorio") or {}).get("comune") or "Verona")
+        comune_zona = {z.nome: _piano(z.props.get("comune") or princ) for z in zone.zone}
+        forme = {z.nome: zone._to_m(z.geom) for z in zone.zone}
         for l in listings:
-            if l.uid in ignora or l.lat is None or l.lon is None or not l.microzona or l.source == "pvp":
+            if l.uid in ignora or not l.microzona or l.microzona not in forme or l.source == "pvp":
                 continue
-            motivo = _luogo_nel_testo(l, posti, zone)
+            motivo = _luogo_nel_testo(l, posti, forme[l.microzona], comune_zona.get(l.microzona, princ) == princ)
             if motivo:
                 trovati[l.uid] = motivo
     for uid, motivo in _punti_generici([l for l in listings if l.uid not in ignora], cfg).items():

@@ -190,8 +190,8 @@ controllo_agenzia:
 # "zona da verificare" ma NON entra nelle mediane finché non si corregge.
 controllo_zona:
   attivo: true
-  tolleranza_quartiere_m: 1000   # quanto può stare fuori dalle microzone col nome del quartiere
-  tolleranza_comune_m: 400       # quanto può stare fuori dalle microzone del comune citato
+  tolleranza_quartiere_m: 300    # distanza massima tra la microzona assegnata e il quartiere citato
+  tolleranza_comune_m: 200       # distanza massima tra la microzona assegnata e il comune citato
   punto_generico_raggio_m: 15
   punto_generico_min_immobili: 6       # immobili diversi nello stesso punto...
   punto_generico_min_inserzionisti: 3  # ...di almeno tanti inserzionisti diversi, quasi tutti senza civico
@@ -214,8 +214,8 @@ controllo_zona:
     Grezzana: [Stallavena, Azzago]
     Lavagno: [San Briccio, Vago di Lavagno, San Pietro di Lavagno]
     Buttapietra: [Marchesino]
-  # Quartieri e frazioni di Verona che non danno il nome a una microzona: centro indicativo e raggio
-  # (largo apposta: segnala solo gli annunci chiaramente fuori posto).
+  # Quartieri e frazioni di Verona che non danno il nome a una microzona: centro indicativo e raggio.
+  # Si segnala solo se la microzona assegnata non arriva nemmeno dentro il cerchio.
   luoghi:
     - {nome: Borgo Roma, lat: 45.4100, lon: 10.9930, raggio_m: 2000}
     - {nome: Golosine, lat: 45.4215, lon: 10.9590, raggio_m: 1500}
