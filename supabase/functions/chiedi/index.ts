@@ -281,6 +281,9 @@ type InputFraz = {
 };
 
 async function calcolaFrazionamento(db: SupabaseClient, territorio: string, zone: string[], i: InputFraz, conAste: boolean) {
+  // i campi numerici facoltativi arrivano come 0 = "usa il default" (Claude accetta al massimo 16 campi nullabili)
+  const nz = (x: number | null | undefined) => (x == null || !(x > 0) ? null : x);
+  i = { ...i, n_unita: nz(i.n_unita), mq_unita: nz(i.mq_unita), lavori_mq: nz(i.lavori_mq), margine_obiettivo_pct: nz(i.margine_obiettivo_pct) };
   let mq = i.mq, prezzo = i.prezzo, microzona = i.microzona;
   let immobile: Record<string, unknown> | null = null;
   if (i.annuncio) {
@@ -483,11 +486,11 @@ const FRAZ: Anthropic.Beta.BetaTool = {
       microzona: { type: ["string", "null"] },
       mq: { type: ["number", "null"], description: "superficie commerciale dell'immobile" },
       prezzo: { type: ["number", "null"], description: "prezzo d'acquisto (richiesto o ipotesi di offerta)" },
-      n_unita: { type: ["integer", "null"], description: "unità da ricavare, default 2" },
-      mq_unita: { type: ["number", "null"], description: "mq di ogni unità; default: mq dell'immobile meno 8%, diviso per le unità" },
+      n_unita: { type: "integer", description: "unità da ricavare; 0 = default 2" },
+      mq_unita: { type: "number", description: "mq di ogni unità; 0 = mq dell'immobile meno 8%, diviso per le unità" },
       riferimento: { type: "string", enum: ["tutti", "nuovo_ottimo", "entrambi"], description: "quale mediana usare per il valore di vendita" },
-      lavori_mq: { type: ["number", "null"], description: "costo lavori €/mq, default 650" },
-      margine_obiettivo_pct: { type: ["number", "null"], description: "margine netto voluto sull'investimento per il prezzo massimo, default 20" },
+      lavori_mq: { type: "number", description: "costo lavori €/mq; 0 = default 650" },
+      margine_obiettivo_pct: { type: "number", description: "margine netto voluto sull'investimento per il prezzo massimo; 0 = default 20" },
     },
   },
 };

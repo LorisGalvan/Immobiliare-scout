@@ -27,3 +27,10 @@ def test_calcoli_chat():
     r = subprocess.run([node, "--experimental-strip-types", "--no-warnings", "--test", str(TEST)],
                        capture_output=True, text=True, cwd=TEST.parents[2])
     assert r.returncode == 0, r.stdout[-4000:] + r.stderr[-2000:]
+
+
+def test_strumenti_chat_entro_limite_campi_nullabili():
+    """Claude rifiuta gli strumenti 'strict' con più di 16 campi nullabili in tutto (errore 400)."""
+    src = (TEST.parents[2] / "supabase" / "functions" / "chiedi" / "index.ts").read_text(encoding="utf-8")
+    n = src.count('"null"]') + src.count("anyOf")
+    assert n <= 16, f"{n} campi nullabili negli strumenti della chat: il massimo è 16"
