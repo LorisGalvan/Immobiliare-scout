@@ -221,6 +221,19 @@ la sede che hai scritto tu in `config.yaml` sotto `controllo_agenzia: sedi:`. Qu
 sul sito con l'etichetta arancione "📍 sede agenzia" (e un elenco in Panoramica), ma **non entrano
 nelle mediane** della microzona e non possono risultare occasioni né frazionabili. Se il bot
 sbaglia su un annuncio, mettine l'uid sotto `controllo_agenzia: ignora:`.
+
+**Doppio controllo della zona.** A ogni ricalcolo il bot confronta la microzona assegnata con quello
+che scrive l'annuncio (titolo, indirizzo, descrizione): se l'annuncio dice "nel cuore di San Michele
+Extra" ma il punto è in Centro storico, la zona è da verificare. Non contano i luoghi citati come
+vicinanza ("a 5 minuti da Borgo Venezia") né i nomi di vie e chiese ("via San Zeno"). Segnala anche
+i **punti generici**: tanti immobili di inserzionisti diversi, senza civico, tutti nello stesso punto
+(di solito il centro del comune, dove i portali mettono gli annunci senza indirizzo preciso). Questi
+annunci restano sul sito con l'etichetta gialla "🧭 zona da verificare" (e un elenco in Panoramica),
+ma **non entrano nelle mediane** finché la zona non è corretta. Per correggerne uno:
+`controllo_zona: correzioni: {"wikicasa:123": "44 S Michele Extra"}`; per un falso allarme:
+`controllo_zona: ignora:`. Le frazioni dell'hinterland e i quartieri di Verona senza una microzona
+col loro nome sono in `controllo_zona: frazioni:` e `luoghi:`. Da GitHub, Actions → Run workflow →
+"controllo zone degli annunci" mostra l'elenco senza modificare nulla.
 Limiti e opzioni (facoltativi) nella sezione `portali_apify:` di config.yaml, es. `portali_apify: {idealista: {max_annunci: 500}}`.
 
 ### 4.2 Semi-manuale (se un sito blocca, e per Idealista)

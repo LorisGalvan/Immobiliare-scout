@@ -13,7 +13,9 @@ Due controlli:
    punto preciso: una zona grande che comprende il luogo citato va bene. Non contano i luoghi citati come
    vicinanza ("a 5 minuti da Borgo Venezia", "comodo a San Zeno") né i nomi di vie, chiese e
    ospedali ("via San Zeno", "ospedale di Borgo Trento"). Se l'annuncio cita più luoghi e almeno
-   uno è vicino al punto, va bene così.
+   uno è vicino alla zona, va bene così. Gli annunci con via e numero civico non si controllano:
+   la loro posizione è affidabile (il caso tipico da segnalare è l'indirizzo senza civico, che il
+   portale mette nel centro del comune).
    I luoghi vengono da: i nomi delle tue microzone (Borgo Trento, S Michele Extra…), i comuni
    dell'hinterland con le loro frazioni (``controllo_zona.frazioni``) e i quartieri senza una zona
    col loro nome (``controllo_zona.luoghi``, con un punto e un raggio).
@@ -121,8 +123,8 @@ class Luogo:
 def luoghi(zone: MicrozoneSet, cfg: dict) -> list[Luogo]:
     """Tutti i luoghi riconoscibili nel testo, con la loro forma sulla mappa."""
     c = cfg.get("controllo_zona", {}) or {}
-    tol_q = float(c.get("tolleranza_quartiere_m", 300))
-    tol_c = float(c.get("tolleranza_comune_m", 200))
+    tol_q = float(c.get("tolleranza_quartiere_m", 800))
+    tol_c = float(c.get("tolleranza_comune_m", 500))
     out: list[Luogo] = []
     if not len(zone):
         return out
@@ -186,6 +188,15 @@ def _segna(l: Listing, motivo: str) -> None:
 
 def segnalato(flags) -> bool:
     return any(isinstance(f, str) and f.startswith(FLAG) for f in (flags or []))
+
+
+_CIVICO_TITOLO = re.compile(r"\b(?:via|viale|corso|piazza|piazzale|vicolo|strada|stradone|lungadige|largo|contr[aà]"
+                            r")\s+[^,\d]{3,40}?\s(\d{1,4})\s?[a-z]?\b", re.I)
+
+
+def ha_civico(l: Listing) -> bool:
+    """Indirizzo con numero civico (nell'indirizzo o nel titolo): la posizione è quella vera."""
+    return bool(via_civico(l.indirizzo)[1] or _CIVICO_TITOLO.search(l.titolo or ""))
 
 
 def _luogo_nel_testo(l: Listing, posti: list[Luogo], forma_zona, principale: bool) -> str | None:
@@ -253,6 +264,10 @@ def controlla(listings: list[Listing], zone: MicrozoneSet | None, cfg: dict) -> 
         forme = {z.nome: zone._to_m(z.geom) for z in zone.zone}
         for l in listings:
             if l.uid in ignora or not l.microzona or l.microzona not in forme or l.source == "pvp":
+                continue
+            # con via e civico la posizione è affidabile; il nome del quartiere nel titolo dei portali
+            # è spesso una zona larga ("Chievo" anche per via Gardesane): si controllano gli altri
+            if l.coord_precise and ha_civico(l):
                 continue
             motivo = _luogo_nel_testo(l, posti, forme[l.microzona], comune_zona.get(l.microzona, princ) == princ)
             if motivo:

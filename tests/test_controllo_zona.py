@@ -127,3 +127,10 @@ def test_centro_storico_generico_nell_hinterland():
     assert controlla([l], ZONE, CFG) == {}
     lontano = L("11", "In pieno centro storico, appartamento.", lat=45.435, lon=11.045, zona="44 S Michele Extra")
     assert controlla([lontano], ZONE, CFG)
+
+
+def test_con_civico_la_posizione_e_affidabile():
+    """Immobiliare scrive nel titolo la sua zona larga ("Chievo" anche per via Gardesane 148)."""
+    l = L("12", titolo="Trilocale via Gardesane 148, Chievo, Verona", indirizzo="Via Gardesane")
+    l2 = L("13", "Nel cuore di San Michele Extra, terra-cielo.", indirizzo="Via Unità d'Italia 120")
+    assert controlla([l, l2], ZONE, CFG) == {}
