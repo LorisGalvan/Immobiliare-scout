@@ -1,5 +1,8 @@
 import { DEMO, supabase } from "./supabase";
-import type { Annuncio, Dataset, Esecuzione, Frazionabile, Mediana, Prezzo, Valutazione, Zona } from "./types";
+import type {
+  Annuncio, Dataset, Esecuzione, FasePipeline, Frazionabile, Mediana, NotaPipeline, Prezzo, SchedaPipeline, Valutazione,
+  VocePipeline, Zona,
+} from "./types";
 
 // ---------------------------------------------------------------- DEMO
 interface DemoFile {
@@ -113,5 +116,73 @@ export async function salvaValutazione(v: Pick<Valutazione, "uid" | "stato" | "n
     { uid: v.uid, user_id: userId, stato: v.stato, nota: v.nota, aggiornato: rec.aggiornato },
     { onConflict: "uid,user_id" },
   );
+  if (error) throw error;
+}
+
+// ---------------------------------------------------------------- Pipeline (immobili interessanti)
+// Tabelle "pipeline" e "pipeline_note" (migrazione 004): non dipendono da annunci, quindi
+// l'aggiornamento giornaliero del bot non le tocca.
+const LS_P = "scout-pipeline-demo";
+const LS_N = "scout-pipeline-note-demo";
+const leggiDemo = <T,>(k: string): T[] => {
+  try { return JSON.parse(localStorage.getItem(k) || "[]"); } catch { return []; }
+};
+const scriviDemo = (k: string, v: unknown) => {
+  try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage non disponibile */ }
+};
+
+export async function pipeline(): Promise<VocePipeline[]> {
+  if (DEMO) return leggiDemo<VocePipeline>(LS_P);
+  return tutte<VocePipeline>("pipeline", (q) => q);
+}
+
+export async function notePipeline(): Promise<NotaPipeline[]> {
+  if (DEMO) return leggiDemo<NotaPipeline>(LS_N);
+  return tutte<NotaPipeline>("pipeline_note", (q) => q.order("creato", { ascending: false }));
+}
+
+/** Mette l'annuncio in pipeline; se c'è già non cambia nulla. */
+export async function entraInPipeline(uid: string, territorio: string, fase: FasePipeline, scheda: SchedaPipeline, email: string) {
+  const ora = new Date().toISOString();
+  const rec: VocePipeline = { uid, territorio, fase, scheda, prossimo_passo: null, entrato: ora, aggiornato: ora, aggiornato_da: email };
+  if (DEMO) {
+    const all = leggiDemo<VocePipeline>(LS_P);
+    if (!all.some((p) => p.uid === uid)) scriviDemo(LS_P, [...all, rec]);
+    return;
+  }
+  const { error } = await supabase!.from("pipeline").upsert(
+    { uid, territorio, fase, scheda, entrato: ora, aggiornato: ora },
+    { onConflict: "uid", ignoreDuplicates: true },
+  );
+  if (error) throw error;
+}
+
+export async function aggiornaPipeline(uid: string, campi: Partial<Pick<VocePipeline, "fase" | "prossimo_passo">>, email: string) {
+  const agg = { ...campi, aggiornato: new Date().toISOString(), aggiornato_da: email };
+  if (DEMO) {
+    scriviDemo(LS_P, leggiDemo<VocePipeline>(LS_P).map((p) => (p.uid === uid ? { ...p, ...agg } : p)));
+    return;
+  }
+  const { error } = await supabase!.from("pipeline").update(agg).eq("uid", uid);
+  if (error) throw error;
+}
+
+export async function aggiungiNota(uid: string, testo: string, fase: FasePipeline | null, userId: string, email: string) {
+  if (DEMO) {
+    const all = leggiDemo<NotaPipeline>(LS_N);
+    const id = Math.max(0, ...all.map((n) => n.id)) + 1;
+    scriviDemo(LS_N, [{ id, uid, user_id: userId, user_email: email, testo, fase, creato: new Date().toISOString() }, ...all]);
+    return;
+  }
+  const { error } = await supabase!.from("pipeline_note").insert({ uid, testo, fase });
+  if (error) throw error;
+}
+
+export async function cancellaNota(id: number) {
+  if (DEMO) {
+    scriviDemo(LS_N, leggiDemo<NotaPipeline>(LS_N).filter((n) => n.id !== id));
+    return;
+  }
+  const { error } = await supabase!.from("pipeline_note").delete().eq("id", id);
   if (error) throw error;
 }

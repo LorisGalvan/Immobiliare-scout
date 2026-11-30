@@ -1,8 +1,11 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { DEMO, supabase, TIPO_LINK } from "./supabase";
-import { caricaDataset, territori as listaTerritori, valutazioni as caricaValutazioni } from "./data";
-import type { Dataset, Valutazione } from "./types";
+import {
+  caricaDataset, notePipeline as caricaNote, pipeline as caricaPipeline, territori as listaTerritori,
+  valutazioni as caricaValutazioni,
+} from "./data";
+import type { Dataset, NotaPipeline, Valutazione, VocePipeline } from "./types";
 
 // ------------------------------------------------------------------ Auth
 interface Utente { id: string; email: string }
@@ -44,6 +47,12 @@ interface DataCtx {
   setSoglia: (s: number) => void;
   valutazioni: Valutazione[];
   ricaricaValutazioni: () => void;
+  /** immobili in pipeline (tutti i territori) e le loro note, la più recente per prima */
+  pipeline: VocePipeline[];
+  note: NotaPipeline[];
+  /** messaggio se la pipeline non si carica (es. tabella non ancora creata) */
+  errorePipeline: string | null;
+  ricaricaPipeline: () => Promise<void>;
 }
 const DataContext = createContext<DataCtx>(null as unknown as DataCtx);
 
@@ -58,6 +67,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [caricamento, setCaricamento] = useState(true);
   const [soglia, setSogliaS] = useState<number>(Number(leggi("scout-soglia")) || NaN);
   const [valutazioni, setValutazioni] = useState<Valutazione[]>([]);
+  const [pipeline, setPipeline] = useState<VocePipeline[]>([]);
+  const [note, setNote] = useState<NotaPipeline[]>([]);
+  const [errorePipeline, setErrorePipeline] = useState<string | null>(null);
 
   useEffect(() => {
     listaTerritori()
@@ -84,12 +96,23 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }, []);
   useEffect(ricaricaValutazioni, [ricaricaValutazioni]);
 
+  const ricaricaPipeline = useCallback(async () => {
+    try {
+      const [p, n] = await Promise.all([caricaPipeline(), caricaNote()]);
+      setPipeline(p); setNote(n); setErrorePipeline(null);
+    } catch (e) {
+      setErrorePipeline(String((e as { message?: string }).message ?? e));
+    }
+  }, []);
+  useEffect(() => { ricaricaPipeline(); }, [ricaricaPipeline]);
+
   const value = useMemo<DataCtx>(() => ({
     territori, territorio, dataset, errore, caricamento, valutazioni, ricaricaValutazioni,
+    pipeline, note, errorePipeline, ricaricaPipeline,
     setTerritorio: (t) => { scrivi("scout-territorio", t); setTerritorioS(t); },
     soglia: isNaN(soglia) ? (dataset?.soglia ?? -15) : soglia,
     setSoglia: (s) => { scrivi("scout-soglia", String(s)); setSogliaS(s); },
-  }), [territori, territorio, dataset, errore, caricamento, soglia, valutazioni, ricaricaValutazioni]);
+  }), [territori, territorio, dataset, errore, caricamento, soglia, valutazioni, ricaricaValutazioni, pipeline, note, errorePipeline, ricaricaPipeline]);
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }
 export const useData = () => useContext(DataContext);

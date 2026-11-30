@@ -1,0 +1,69 @@
+# Applica al database Supabase le migrazioni SQL (supabase/migrazione_*.sql) toccate da un push su main,
+# oppure una scelta a mano da Actions -> "Aggiorna database" -> Run workflow.
+# Le migrazioni sono scritte per poter girare più volte senza danni (create ... if not exists).
+# Usa lo stesso segreto SUPABASE_ACCESS_TOKEN del workflow della chat.
+name: Aggiorna database
+
+on:
+  push:
+    branches: [main]
+    paths: ["supabase/migrazione_*.sql"]
+  workflow_dispatch:
+    inputs:
+      file:
+        description: "Migrazione da eseguire (es. supabase/migrazione_004_pipeline.sql)"
+        required: true
+        default: supabase/migrazione_004_pipeline.sql
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db
+  cancel-in-progress: false
+
+env:
+  PROGETTO_SUPABASE: unpzkdkgnorvakiqllrb
+
+jobs:
+  migra:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Scegli le migrazioni
+        id: scelta
+        env:
+          FILE: ${{ inputs.file }}
+          PRIMA: ${{ github.event.before }}
+        run: |
+          if [ -n "$FILE" ]; then
+            echo "$FILE" > elenco.txt
+          else
+            git diff --name-only "$PRIMA" "$GITHUB_SHA" -- 'supabase/migrazione_*.sql' | sort > elenco.txt || true
+            # primo push o storia non disponibile: nessun confronto possibile
+            [ -s elenco.txt ] || git show --name-only --format= "$GITHUB_SHA" -- 'supabase/migrazione_*.sql' | sort > elenco.txt
+          fi
+          echo "Migrazioni da applicare:"; cat elenco.txt
+      - name: Applica
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "::error::Manca il segreto SUPABASE_ACCESS_TOKEN (Settings -> Secrets and variables -> Actions)."
+            exit 1
+          fi
+          while read -r f; do
+            [ -f "$f" ] || { echo "Salto $f (cancellato)"; continue; }
+            echo "::group::$f"
+            jq -Rs '{query: .}' "$f" > corpo.json
+            codice=$(curl -sS -o risposta.json -w '%{http_code}' -X POST \
+              "https://api.supabase.com/v1/projects/$PROGETTO_SUPABASE/database/query" \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
+              --data @corpo.json)
+            cat risposta.json; echo
+            echo "::endgroup::"
+            if [ "$codice" -ge 300 ]; then echo "::error::$f non applicata (HTTP $codice)"; exit 1; fi
+            echo "$f applicata"
+          done < elenco.txt

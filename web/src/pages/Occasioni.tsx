@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { FONTE, eur, num } from "../lib/format";
 import { useData } from "../lib/store";
 import ListaAnnunci from "../components/ListaAnnunci";
@@ -8,11 +9,12 @@ import { Legenda, STATI_VAL, Titolo } from "../components/ui";
 type Ordine = "scostamento" | "prezzo" | "recenti" | "giorni";
 
 export default function Occasioni() {
-  const { dataset, soglia, setSoglia, valutazioni } = useData();
+  const { dataset, soglia, setSoglia, valutazioni, pipeline } = useData();
   const [zona, setZona] = useState("");
   const [fascia, setFascia] = useState("");
   const [fonte, setFonte] = useState("");
   const [nascondiScartati, setNascondiScartati] = useState(true);
+  const [nascondiPipeline, setNascondiPipeline] = useState(true);
   const [nascondiNoAscensore, setNascondiNoAscensore] = useState(false);
   const [ordine, setOrdine] = useState<Ordine>("scostamento");
   const [testo, setTesto] = useState("");
@@ -21,6 +23,8 @@ export default function Occasioni() {
   const [filtriAperti, setFiltriAperti] = useState(() => window.innerWidth >= 768);
 
   const scartati = useMemo(() => new Set(valutazioni.filter((v) => v.stato === "scartato").map((v) => v.uid)), [valutazioni]);
+  // gli immobili già in pipeline si seguono nella loro pagina: qui darebbero solo fastidio
+  const inPipeline = useMemo(() => new Set(pipeline.map((p) => p.uid)), [pipeline]);
   const lista = useMemo(() => {
     if (!dataset) return [];
     const t = testo.trim().toLowerCase();
@@ -31,6 +35,7 @@ export default function Occasioni() {
       (!zona || a.microzona === zona) && (!fascia || a.fascia === fascia) && (!fonte || a.source === fonte) &&
       a.prezzo >= min && a.prezzo <= max &&
       (!nascondiScartati || !scartati.has(a.uid)) &&
+      (!nascondiPipeline || !inPipeline.has(a.uid)) &&
       (!nascondiNoAscensore || pianoAltoSenzaAscensore(a) == null) &&
       (!t || `${a.indirizzo} ${a.titolo} ${a.agenzia}`.toLowerCase().includes(t)));
     const cmp: Record<Ordine, (a: typeof l[0], b: typeof l[0]) => number> = {
@@ -40,7 +45,7 @@ export default function Occasioni() {
       giorni: (a, b) => (b.giorni_online ?? 0) - (a.giorni_online ?? 0),
     };
     return l.sort(cmp[ordine]);
-  }, [dataset, soglia, zona, fascia, fonte, nascondiScartati, ordine, testo, scartati, prezzoMin, prezzoMax, nascondiNoAscensore]);
+  }, [dataset, soglia, zona, fascia, fonte, nascondiScartati, ordine, testo, scartati, prezzoMin, prezzoMax, nascondiNoAscensore, nascondiPipeline, inPipeline]);
 
   if (!dataset) return null;
   const fonti = [...new Set(dataset.annunci.map((a) => a.source))];
@@ -122,6 +127,10 @@ export default function Occasioni() {
             <button type="button" className="text-brand-600 hover:underline" onClick={() => { setPrezzoMin(""); setPrezzoMax(""); }}>Togli filtro prezzo</button>
           )}
           <label className="inline-flex items-center gap-2"><input type="checkbox" checked={nascondiScartati} onChange={(e) => setNascondiScartati(e.target.checked)} />Nascondi "{STATI_VAL[4].label}"</label>
+          <label className="inline-flex items-center gap-2" title="Gli immobili segnati Interessante si seguono nella pagina Pipeline">
+            <input type="checkbox" checked={nascondiPipeline} onChange={(e) => setNascondiPipeline(e.target.checked)} />Nascondi quelli in Pipeline
+            {pipeline.length > 0 && <Link className="text-brand-600 hover:underline" to="/pipeline">({pipeline.length})</Link>}
+          </label>
           <label className="inline-flex items-center gap-2" title="Dal 3° piano in su senza ascensore, o con ascensore non indicato">
             <input type="checkbox" checked={nascondiNoAscensore} onChange={(e) => setNascondiNoAscensore(e.target.checked)} />Nascondi piani alti senza ascensore
           </label>
