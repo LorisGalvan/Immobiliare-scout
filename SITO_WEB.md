@@ -127,6 +127,8 @@ Il pulsante in basso a destra del sito apre una chat che risponde alle domande s
 Cosa sa fare la chat, oltre a cercare annunci con i filtri:
 - **trovare un annuncio preciso** dal codice (`idealista:35188972`), dal link o da un pezzo di indirizzo, anche se non è più online o è il doppione di un altro;
 - **mediane su misura**: per microzona, fascia o mq precisi, solo nuovo/ottimo (o altro stato), con l'elenco degli annunci usati;
+- **trovare la microzona di un indirizzo** (mappa OpenStreetMap) con gli annunci in vendita entro 300 m;
+- **leggere un link esterno** (es. un portale che il bot non segue) per ricavare prezzo, mq, piano e stato;
 - **conto del frazionamento** (o di una ristrutturazione e rivendita con 1 unità): valore delle unità, margine lordo, costi stimati,
   margine netto e prezzo massimo da offrire. I costi di default sono quelli di `config.yaml → frazionamento`
   (copiati in `supabase/functions/chiedi/calcoli.ts`: se li cambi, cambiali in tutti e due).
