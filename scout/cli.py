@@ -271,6 +271,7 @@ def _esegui(a, cfg, log):
         att = df[df["attivo"] == 1] if not df.empty else df
         print(f"annunci attivi valutati: {len(att)}; zona da verificare: {int(att['zona_dubbia'].sum()) if len(att) else 0}"
               f"; indirizzo dell'agenzia: {int(att['indirizzo_agenzia'].sum()) if len(att) else 0}")
+        _controllo_nuda(st)
         for uid in a.uid:
             r = st.conn.execute("SELECT * FROM annunci WHERE uid = ?", (uid,)).fetchone()
             if r is None:
@@ -301,3 +302,21 @@ def _comuni(cfg, quali):
 
 if __name__ == "__main__":
     main()
+
+
+def _controllo_nuda(st) -> None:
+    """Nel log: annunci scartati come nuda proprietà e annunci che ne parlano ma non sono stati
+    scartati (per controllare che il riconoscimento non perda casi né scarti per sbaglio)."""
+    import re
+    rows = st.conn.execute("SELECT uid, attivo, scartato, motivo_scarto, titolo, descrizione, tipologia, prezzo, mq "
+                           "FROM annunci").fetchall()
+    scartati = [r for r in rows if r["motivo_scarto"] == "nuda proprietà"]
+    print(f"\nnuda proprietà scartati: {len(scartati)} (attivi {sum(1 for r in scartati if r['attivo'] == 1)})")
+    largo = re.compile(r"nud[ao]|usufrutt|vitalizi", re.I)
+    for r in scartati + [r for r in rows if r["motivo_scarto"] != "nuda proprietà"
+                         and largo.search(f"{r['titolo']} {r['descrizione']} {r['tipologia']}")]:
+        testo = f"{r['titolo'] or ''} | {r['tipologia'] or ''} | {r['descrizione'] or ''}"
+        pezzi = ["..." + testo[max(0, m.start() - 80):m.end() + 80].replace("\n", " ") + "..."
+                 for m in list(largo.finditer(testo))[:2]]
+        print(f"  [{'SCARTATO' if r['motivo_scarto'] == 'nuda proprietà' else 'tenuto: ' + str(r['motivo_scarto'])}]"
+              f" {r['uid']} attivo={r['attivo']} {r['prezzo']} € {r['mq']} mq :: {' // '.join(pezzi)}")
