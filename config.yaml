@@ -184,6 +184,53 @@ controllo_agenzia:
   #    lon: 10.9916
   ignora: []               # uid da non segnalare mai (es. "immobiliare:123456"), se il bot sbaglia
 
+# Doppio controllo della zona di ogni annuncio (vedi scout/controllo_zona.py): se l'annuncio dice
+# "San Michele Extra" ma il punto sulla mappa è in Centro storico, o se il punto è quello generico
+# dove i portali mettono gli annunci senza indirizzo, l'annuncio resta sul sito con l'avviso
+# "zona da verificare" ma NON entra nelle mediane finché non si corregge.
+controllo_zona:
+  attivo: true
+  tolleranza_quartiere_m: 800    # distanza massima tra la microzona assegnata e il quartiere citato
+  tolleranza_comune_m: 500       # distanza massima tra la microzona assegnata e il comune citato
+  punto_generico_raggio_m: 15
+  punto_generico_min_immobili: 6       # immobili diversi nello stesso punto...
+  punto_generico_min_inserzionisti: 3  # ...di almeno tanti inserzionisti diversi, quasi tutti senza civico
+  # Correzione a mano: uid -> microzona giusta (l'annuncio torna nelle mediane con quella zona)
+  correzioni:
+    # Via Unità d'Italia senza civico: Wikicasa lo metteva in Piazza Bra (Centro storico m3)
+    "wikicasa:31363581": "44 S Michele Extra"
+  ignora: []               # uid da non segnalare mai, se il bot sbaglia
+  # Frazioni dei comuni dell'hinterland (il nome del comune si riconosce già da solo).
+  # Niente nomi che sono anche parole comuni (Pozzo, Settimo, Balconi...).
+  frazioni:
+    San Giovanni Lupatoto: [Raldon]
+    San Martino Buon Albergo: [Mambrotta, Marcellise, Ferrazze]
+    Villafranca di Verona: [Dossobuono, Rizza, Pizzoletta, Rosegaferro]
+    Bussolengo: [San Vito al Mantico]
+    Sona: [Lugagnano, Palazzolo, San Giorgio in Salici]
+    Sommacampagna: [Caselle, Custoza]
+    Pescantina: [Arcè]
+    Negrar di Valpolicella: [Arbizzano, Mazzano, Torbe, Prun]
+    Castel d'Azzano: [Beccacivetta]
+    Grezzana: [Stallavena, Azzago]
+    Lavagno: [San Briccio, Vago di Lavagno, San Pietro di Lavagno]
+    Buttapietra: [Marchesino]
+  # Quartieri e frazioni di Verona che non danno il nome a una microzona: centro indicativo e raggio.
+  # Si segnala solo se la microzona assegnata non arriva nemmeno dentro il cerchio.
+  luoghi:
+    - {nome: Borgo Roma, lat: 45.4100, lon: 10.9930, raggio_m: 2000}
+    - {nome: Golosine, lat: 45.4215, lon: 10.9590, raggio_m: 1500}
+    - {nome: Cadidavid, alias: ["Ca' di David"], lat: 45.3870, lon: 10.9800, raggio_m: 1500}
+    - {nome: Palazzina, lat: 45.4010, lon: 11.0080, raggio_m: 1500, serve_zona: true}
+    - {nome: Porto San Pancrazio, alias: [San Pancrazio], lat: 45.4280, lon: 11.0230, raggio_m: 1300}
+    - {nome: Madonna di Campagna, lat: 45.4320, lon: 11.0560, raggio_m: 1300}
+    - {nome: Montorio, lat: 45.4580, lon: 11.0650, raggio_m: 1800}
+    - {nome: Poiano, lat: 45.4700, lon: 11.0310, raggio_m: 1500}
+    - {nome: Quinto di Valpantena, lat: 45.4880, lon: 11.0420, raggio_m: 1800}
+    - {nome: Avesa, lat: 45.4710, lon: 10.9950, raggio_m: 1500}
+    - {nome: Quinzano, lat: 45.4660, lon: 10.9760, raggio_m: 1500}
+    - {nome: Parona, lat: 45.4790, lon: 10.9480, raggio_m: 1800}
+
 # ---------------------------------------------------------------------
 #  ANALISI
 # ---------------------------------------------------------------------

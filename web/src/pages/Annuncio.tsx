@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { prezzi as caricaPrezzi, salvaValutazione } from "../lib/data";
 import { data as fData, dataOra, eur, FONTE, num, pct, piano, STATO } from "../lib/format";
 import { copie } from "../lib/doppioni";
-import { indirizzoAgenzia } from "../lib/agenzia";
+import { indirizzoAgenzia, zonaDaVerificare } from "../lib/agenzia";
 import { useAuth, useData } from "../lib/store";
 import type { Prezzo, StatoValutazione } from "../lib/types";
 import GraficoPrezzi from "../components/GraficoPrezzi";
@@ -40,6 +40,7 @@ export default function Annuncio() {
   if (!a) return <Vuoto>Annuncio non trovato (forse rimosso da tempo).</Vuoto>;
 
   const sedeAgenzia = indirizzoAgenzia(a);
+  const zonaDubbia = zonaDaVerificare(a);
   const salva = async () => {
     if (!utente) return;
     await salvaValutazione({ uid, stato, nota: nota || null }, utente.id, utente.email);
@@ -66,6 +67,14 @@ export default function Annuncio() {
           <b>📍 Indirizzo dell'agenzia, non dell'immobile</b>: la posizione sulla mappa è quella dell'ufficio, quindi
           l'annuncio è escluso dalla valutazione della microzona (niente mediana, scostamento né occasione).
           {sedeAgenzia && <> Motivo: {sedeAgenzia}.</>} Chiedi all'agenzia dove si trova davvero.
+        </div>
+      )}
+      {zonaDubbia != null && (
+        <div className="mb-4 rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <b>🧭 Zona da verificare</b>: la posizione sulla mappa non torna con quello che dice l'annuncio, quindi
+          l'annuncio è escluso dalla valutazione della microzona (niente mediana, scostamento né occasione).
+          {zonaDubbia && <> Motivo: {zonaDubbia}.</>} Per correggerla scrivi la zona giusta in config.yaml
+          (controllo_zona → correzioni) o chiedi a Claude.
         </div>
       )}
       {(a.tipo_vendita === "asta" || a.tipo_vendita === "possibile_asta") && (

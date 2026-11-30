@@ -28,6 +28,7 @@ on:
           - "Apify: Wikicasa (circa 3-4 $)"
           - "Apify: Subito (circa 2-5 $)"
           - "solo microzone dei comuni nuovi (gratis, nessuna raccolta)"
+          - "controllo zone degli annunci (gratis, non modifica nulla)"
       comuni:
         description: "Quali comuni (i giri Apify costano in proporzione)"
         type: choice
@@ -110,6 +111,7 @@ jobs:
           case "$AZIONE" in "solo microzone"*)
             echo "Solo microzone: nessuna raccolta e nessuna pubblicazione."; echo "ok=false" >> "$GITHUB_OUTPUT"; exit 0 ;;
           esac
+          case "$AZIONE" in "controllo zone"*) echo "solo_controllo=true" >> "$GITHUB_OUTPUT" ;; esac
           if [ -n "$manca" ]; then
             if [ "${{ github.event_name }}" = "schedule" ]; then
               echo "::notice::Giro automatico saltato. $manca"
@@ -136,8 +138,12 @@ jobs:
               attivo: $TELEGRAM
           EOF
 
+      - name: Controllo zone degli annunci (non modifica nulla)
+        if: steps.pronto.outputs.ok == 'true' && steps.pronto.outputs.solo_controllo == 'true'
+        run: python -m scout controllo-zone --uid $SITI_MANUALI
+
       - name: Raccolta annunci
-        if: steps.pronto.outputs.ok == 'true'
+        if: steps.pronto.outputs.ok == 'true' && steps.pronto.outputs.solo_controllo != 'true'
         run: |
           case "$AZIONE" in
             "raccolta gratuita"*) SITI="subito,pvp" ;;
@@ -166,7 +172,7 @@ jobs:
           fi
 
       - name: Ricalcolo e pubblicazione sul sito
-        if: steps.pronto.outputs.ok == 'true'
+        if: steps.pronto.outputs.ok == 'true' && steps.pronto.outputs.solo_controllo != 'true'
         run: |
           if [ "$AZIONE" = "solo ricalcolo e pubblicazione" ] && [ -z "$SITI_MANUALI" ]; then
             python -m scout analizza --no-alert

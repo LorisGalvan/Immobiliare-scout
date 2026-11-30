@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { indirizzoAgenzia } from "../lib/agenzia";
+import { indirizzoAgenzia, zonaDaVerificare } from "../lib/agenzia";
 import { urlReport } from "../lib/data";
 import { dataOra, eur, num, pct } from "../lib/format";
 import { useData } from "../lib/store";
@@ -27,7 +27,8 @@ export default function Panoramica() {
     const fraz = [...dataset.frazionabili].sort((a, b) => b.margine_pct - a.margine_pct);
     const frazAperti = fraz.filter((f) => !scartati.has(f.uid));
     const sedeAgenzia = attivi.filter((a) => indirizzoAgenzia(a) != null);
-    return { sedeAgenzia, attivi, occ, nuoviSett, ribassi, med: ppm[Math.floor(ppm.length / 2)], fraz, frazAperti, team: perAnnuncio(valutazioni) };
+    const zonaDubbia = attivi.filter((a) => zonaDaVerificare(a) != null && indirizzoAgenzia(a) == null);
+    return { sedeAgenzia, zonaDubbia, attivi, occ, nuoviSett, ribassi, med: ppm[Math.floor(ppm.length / 2)], fraz, frazAperti, team: perAnnuncio(valutazioni) };
   }, [dataset, soglia, valutazioni]);
 
   if (!dataset || !s) return null;
@@ -65,6 +66,18 @@ export default function Panoramica() {
             mediane delle microzone, così non falsano la valutazione.
           </p>
           <ListaAnnunci annunci={s.sedeAgenzia} filtroInserzionista={false} />
+        </section>
+      )}
+
+      {s.zonaDubbia.length > 0 && (
+        <section className="mt-6">
+          <h2 className="mb-1 font-semibold text-amber-800">🧭 Da controllare: zona da verificare ({s.zonaDubbia.length})</h2>
+          <p className="mb-2 text-sm text-slate-500">
+            Annunci la cui posizione sulla mappa non torna con quello che scrive l'annuncio (es. dice San Michele Extra
+            ma il punto è in centro) o messi nel punto generico del comune. Sono esclusi dalle mediane delle microzone
+            finché la zona non viene corretta.
+          </p>
+          <ListaAnnunci annunci={s.zonaDubbia} filtroInserzionista={false} />
         </section>
       )}
 

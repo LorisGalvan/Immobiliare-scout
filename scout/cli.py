@@ -82,6 +82,8 @@ def main(argv=None):
     p.add_argument("file", nargs="?", default="web/public/demo.json")
 
     sub.add_parser("stato", help="statistiche del database")
+    p = sub.add_parser("controllo-zone", help="elenca gli annunci con la zona da verificare (non modifica nulla)")
+    p.add_argument("--uid", nargs="*", default=[], help="mostra i dettagli di questi annunci (es. wikicasa:31363581)")
     p = sub.add_parser("test-alert", help="invia un messaggio di prova su Telegram/email")
 
     p = sub.add_parser("archivio-carica", help="mette online (Supabase, spazio privato) l'archivio di questo PC")
@@ -258,6 +260,29 @@ def _esegui(a, cfg, log):
             print(dict(row))
         for row in st.conn.execute("SELECT * FROM esecuzioni ORDER BY id DESC LIMIT 10"):
             print(dict(row))
+
+    elif a.cmd == "controllo-zone":
+        from .analysis import prepara
+        from .pipeline import riassegna_zone
+        st = Storage(resolve(cfg, cfg["database"]))
+        zone = carica_zone(cfg)
+        riassegna_zone(st, zone, cfg)
+        df = prepara(st, cfg, [], zone)
+        att = df[df["attivo"] == 1] if not df.empty else df
+        print(f"annunci attivi valutati: {len(att)}; zona da verificare: {int(att['zona_dubbia'].sum()) if len(att) else 0}"
+              f"; indirizzo dell'agenzia: {int(att['indirizzo_agenzia'].sum()) if len(att) else 0}")
+        for uid in a.uid:
+            r = st.conn.execute("SELECT * FROM annunci WHERE uid = ?", (uid,)).fetchone()
+            if r is None:
+                print(f"{uid}: non trovato nell'archivio")
+                continue
+            d = dict(r)
+            riga = df[df["uid"] == uid] if not df.empty else df
+            print(f"\n{uid} | {d.get('url')}\n  zona {d.get('microzona')} | lat {d.get('lat')} lon {d.get('lon')} "
+                  f"precise {d.get('coord_precise')} | indirizzo {d.get('indirizzo')!r} | comune {d.get('comune')}"
+                  f"\n  agenzia {d.get('agenzia')} | {d.get('prezzo')} € {d.get('mq')} mq | scartato {d.get('scartato')} "
+                  f"{d.get('motivo_scarto') or ''}\n  titolo: {d.get('titolo')}\n  descrizione: {(d.get('descrizione') or '')[:900]}"
+                  f"\n  segnalazioni: {list(riga['flags'].iloc[0]) if len(riga) else 'rappresentato da un doppione'}")
 
     elif a.cmd == "test-alert":
         from .alerts import invia_email, invia_telegram
