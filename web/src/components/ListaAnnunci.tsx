@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { type CSSProperties, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { eur, FONTE, num, piano } from "../lib/format";
 import { nInserzionisti } from "../lib/doppioni";
 import { indirizzoAgenzia, zonaDaVerificare } from "../lib/agenzia";
 import { pianoAltoSenzaAscensore } from "../lib/ascensore";
 import { useData } from "../lib/store";
+import { useZoom } from "../lib/zoom";
 import type { Annuncio } from "../lib/types";
 import { nomeUtente, NESSUNA, perAnnuncio } from "../lib/valutazioni";
 import { BadgeStato, Scostamento, Vuoto } from "./ui";
@@ -24,7 +25,7 @@ export default function ListaAnnunci({ annunci: tutti, vuoto = "Nessun annuncio"
   const setIns = onInserzionista ?? setInsLocale;
   const annunci = filtroInserzionista ? tutti.filter((a) => passa(a, ins)) : tutti;
   const filtro = filtroInserzionista && tutti.length > 0 && (
-    <div className="mb-2 inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-sm" role="group" aria-label="Inserzionista">
+    <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-sm" role="group" aria-label="Inserzionista">
       {(Object.keys(ETICHETTE) as Inserzionista[]).map((k) => (
         <button key={k} type="button" onClick={() => setIns(k)} aria-pressed={ins === k}
           className={`rounded-md px-3 py-1 font-medium ${ins === k ? "bg-brand-700 text-white" : "text-slate-600 hover:bg-slate-100"}`}>
@@ -33,12 +34,39 @@ export default function ListaAnnunci({ annunci: tutti, vuoto = "Nessun annuncio"
       ))}
     </div>
   );
-  return <>{filtro}<Elenco annunci={annunci} vuoto={vuoto} mostraZona={mostraZona} /></>;
+  return (
+    <>
+      {tutti.length > 0 && (
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          {filtro}
+          <Zoom />
+        </div>
+      )}
+      <Elenco annunci={annunci} vuoto={vuoto} mostraZona={mostraZona} />
+    </>
+  );
+}
+
+/** − 100% +: rimpicciolisce o ingrandisce la lista, per vedere tutte le colonne insieme. */
+function Zoom() {
+  const { zoom, meno, piu, normale } = useZoom();
+  const btn = "rounded-md px-2.5 py-1 font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent";
+  return (
+    <div className="ml-auto inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5 text-sm" role="group" aria-label="Zoom della lista">
+      <span className="hidden px-2 text-xs text-slate-400 sm:inline">Zoom</span>
+      <button type="button" className={btn} onClick={meno} disabled={!meno} title="Rimpicciolisci: entrano più colonne e più righe" aria-label="Rimpicciolisci">−</button>
+      <button type="button" className="min-w-[3.5rem] rounded-md px-1 py-1 tabular-nums text-slate-700 hover:bg-slate-100 disabled:hover:bg-transparent"
+        onClick={normale} disabled={!normale} title={normale ? "Torna al 100%" : undefined}>{zoom}%</button>
+      <button type="button" className={btn} onClick={piu} disabled={!piu} title="Ingrandisci" aria-label="Ingrandisci">+</button>
+    </div>
+  );
 }
 
 function Elenco({ annunci, vuoto, mostraZona }: { annunci: Annuncio[]; vuoto: string; mostraZona: boolean }) {
   const nav = useNavigate();
   const { valutazioni } = useData();
+  const { zoom } = useZoom();
+  const scala = zoom === 100 ? undefined : ({ zoom: zoom / 100 } as CSSProperties);
   const team = perAnnuncio(valutazioni);
   const teamDi = (uid: string) => team.get(uid) ?? NESSUNA;
   const statoDi = (uid: string) => teamDi(uid).stato;
@@ -50,7 +78,7 @@ function Elenco({ annunci, vuoto, mostraZona }: { annunci: Annuncio[]; vuoto: st
     <>
       {/* La tabella scorre dentro il suo riquadro: così la riga dei nomi colonna resta sempre in vista. */}
       <div className="card hidden max-h-[calc(100vh-5rem)] overflow-auto md:block">
-        <table className="min-w-full divide-y divide-slate-100">
+        <table className="min-w-full divide-y divide-slate-100" style={scala}>
           <thead className="sticky top-0 z-10 bg-slate-50 shadow-[0_1px_0_0_theme(colors.slate.200)]">
             <tr>
               <th className="th">Scost.</th>
@@ -97,7 +125,7 @@ function Elenco({ annunci, vuoto, mostraZona }: { annunci: Annuncio[]; vuoto: st
           </tbody>
         </table>
       </div>
-      <div className="space-y-2 md:hidden">
+      <div className="space-y-2 md:hidden" style={scala}>
         {annunci.map((a) => (
           <button key={a.uid} onClick={() => nav(`/annuncio/${encodeURIComponent(a.uid)}`)}
             className={`card block w-full p-3 text-left ${a.attivo ? "" : "opacity-60"}`}>
