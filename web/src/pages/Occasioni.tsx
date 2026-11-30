@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { FONTE, eur, num } from "../lib/format";
 import { useData } from "../lib/store";
 import ListaAnnunci from "../components/ListaAnnunci";
+import { pianoAltoSenzaAscensore } from "../lib/ascensore";
 import { Legenda, STATI_VAL, Titolo } from "../components/ui";
 
 type Ordine = "scostamento" | "prezzo" | "recenti" | "giorni";
@@ -12,6 +13,7 @@ export default function Occasioni() {
   const [fascia, setFascia] = useState("");
   const [fonte, setFonte] = useState("");
   const [nascondiScartati, setNascondiScartati] = useState(true);
+  const [nascondiNoAscensore, setNascondiNoAscensore] = useState(false);
   const [ordine, setOrdine] = useState<Ordine>("scostamento");
   const [testo, setTesto] = useState("");
   const [prezzoMin, setPrezzoMin] = useState("");   // solo cifre, es. "150000"
@@ -29,6 +31,7 @@ export default function Occasioni() {
       (!zona || a.microzona === zona) && (!fascia || a.fascia === fascia) && (!fonte || a.source === fonte) &&
       a.prezzo >= min && a.prezzo <= max &&
       (!nascondiScartati || !scartati.has(a.uid)) &&
+      (!nascondiNoAscensore || pianoAltoSenzaAscensore(a) == null) &&
       (!t || `${a.indirizzo} ${a.titolo} ${a.agenzia}`.toLowerCase().includes(t)));
     const cmp: Record<Ordine, (a: typeof l[0], b: typeof l[0]) => number> = {
       scostamento: (a, b) => a.scostamento_pct! - b.scostamento_pct!,
@@ -37,7 +40,7 @@ export default function Occasioni() {
       giorni: (a, b) => (b.giorni_online ?? 0) - (a.giorni_online ?? 0),
     };
     return l.sort(cmp[ordine]);
-  }, [dataset, soglia, zona, fascia, fonte, nascondiScartati, ordine, testo, scartati, prezzoMin, prezzoMax]);
+  }, [dataset, soglia, zona, fascia, fonte, nascondiScartati, ordine, testo, scartati, prezzoMin, prezzoMax, nascondiNoAscensore]);
 
   if (!dataset) return null;
   const fonti = [...new Set(dataset.annunci.map((a) => a.source))];
@@ -119,6 +122,9 @@ export default function Occasioni() {
             <button type="button" className="text-brand-600 hover:underline" onClick={() => { setPrezzoMin(""); setPrezzoMax(""); }}>Togli filtro prezzo</button>
           )}
           <label className="inline-flex items-center gap-2"><input type="checkbox" checked={nascondiScartati} onChange={(e) => setNascondiScartati(e.target.checked)} />Nascondi "{STATI_VAL[4].label}"</label>
+          <label className="inline-flex items-center gap-2" title="Dal 3° piano in su senza ascensore, o con ascensore non indicato">
+            <input type="checkbox" checked={nascondiNoAscensore} onChange={(e) => setNascondiNoAscensore(e.target.checked)} />Nascondi piani alti senza ascensore
+          </label>
         </div>
       </div>
       <ListaAnnunci annunci={lista} vuoto="Nessun annuncio con questi filtri." />
