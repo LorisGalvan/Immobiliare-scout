@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
+import { useFiltri } from "../lib/filtri";
 import { useNavigate } from "react-router-dom";
 import { useData } from "../lib/store";
 import Mappa, { LegendaScala } from "../components/Mappa";
@@ -7,7 +8,9 @@ import { Titolo } from "../components/ui";
 export default function MappaPage() {
   const { dataset, soglia } = useData();
   const nav = useNavigate();
-  const [tutti, setTutti] = useState(false);
+  const { f, imposta } = useFiltri("mappa", { tutti: false });
+  const { tutti } = f;
+  const setTutti = (v: boolean) => imposta("tutti", v);
   const valori = useMemo(() => {
     const m: Record<string, number> = {};
     dataset?.mediane.forEach((r) => { m[r.microzona] = r.mediana_zona; });

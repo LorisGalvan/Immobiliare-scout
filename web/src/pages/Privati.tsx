@@ -1,20 +1,28 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
+import { useFiltri } from "../lib/filtri";
 import { FONTE } from "../lib/format";
 import { useData } from "../lib/store";
 import ListaAnnunci from "../components/ListaAnnunci";
-import { Titolo } from "../components/ui";
+import { AzzeraFiltri, Titolo } from "../components/ui";
 
 type Ordine = "scostamento" | "recenti" | "giorni" | "prezzo";
 
 /** Annunci di privati (senza agenzia): contatti diretti con chi vende, su tutto il mercato libero. */
 export default function Privati() {
   const { dataset } = useData();
-  const [zona, setZona] = useState("");
-  const [fonte, setFonte] = useState("");
-  const [prezzoMax, setPrezzoMax] = useState("");
-  const [soloSotto, setSoloSotto] = useState(false);
-  const [ordine, setOrdine] = useState<Ordine>("scostamento");
-  const [testo, setTesto] = useState("");
+  // restano salvati quando si cambia pagina o si ricarica
+  const { f, imposta, azzera, attivi } = useFiltri("privati", {
+    zona: "", fonte: "", prezzoMax: "", soloSotto: false, ordine: "scostamento", testo: "",
+  });
+  const { fonte, prezzoMax, soloSotto, testo } = f;
+  const ordine = f.ordine as Ordine;
+  const zona = dataset?.zone.some((z) => z.nome === f.zona) ? f.zona : "";
+  const setZona = (v: string) => imposta("zona", v);
+  const setFonte = (v: string) => imposta("fonte", v);
+  const setPrezzoMax = (v: string) => imposta("prezzoMax", v);
+  const setSoloSotto = (v: boolean) => imposta("soloSotto", v);
+  const setOrdine = (v: Ordine) => imposta("ordine", v);
+  const setTesto = (v: string) => imposta("testo", v);
 
   const privati = useMemo(() => dataset?.annunci.filter((a) => a.attivo && a.privato) ?? [], [dataset]);
   const lista = useMemo(() => {
@@ -31,7 +39,7 @@ export default function Privati() {
       giorni: (a, b) => (b.giorni_online ?? 0) - (a.giorni_online ?? 0),
       prezzo: (a, b) => a.prezzo - b.prezzo,
     };
-    return [...l].sort(cmp[ordine]);
+    return [...l].sort(cmp[ordine] ?? cmp.scostamento);
   }, [privati, zona, fonte, prezzoMax, soloSotto, ordine, testo]);
 
   if (!dataset) return null;
@@ -77,6 +85,7 @@ export default function Privati() {
         <label className="inline-flex items-center gap-2 self-end pb-2 text-sm">
           <input type="checkbox" checked={soloSotto} onChange={(e) => setSoloSotto(e.target.checked)} />Solo sotto mercato
         </label>
+        <div className="col-span-2 self-end pb-1 sm:col-span-3 lg:col-span-6 empty:hidden"><AzzeraFiltri attivi={attivi} onClick={azzera} /></div>
       </div>
       <ListaAnnunci annunci={lista} filtroInserzionista={false} vuoto="Nessun annuncio di privati con questi filtri." />
     </>

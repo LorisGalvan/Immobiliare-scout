@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useFiltri } from "../lib/filtri";
 import { Link } from "react-router-dom";
 import { aggiornaPipeline, aggiungiNota, cancellaNota } from "../lib/data";
 import { data as fData, dataOra, eur, FONTE, num } from "../lib/format";
@@ -13,7 +14,9 @@ const ORDINE = Object.fromEntries(FASI.map((f, i) => [f.v, i])) as Record<FasePi
 
 export default function Pipeline() {
   const { pipeline, note, errorePipeline, dataset } = useData();
-  const [filtro, setFiltro] = useState<Filtro>("in_corso");
+  const { f, imposta } = useFiltri("pipeline", { fase: "in_corso" });
+  const filtro = (f.fase === "in_corso" || FASI.some((x) => x.v === f.fase) ? f.fase : "in_corso") as Filtro;
+  const setFiltro = (v: Filtro) => imposta("fase", v);
 
   const vivi = useMemo(() => {
     const m = new Map<string, Annuncio>();

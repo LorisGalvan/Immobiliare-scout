@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
+import { useFiltri } from "../lib/filtri";
 import { Link } from "react-router-dom";
 import { num } from "../lib/format";
 import { useData } from "../lib/store";
@@ -6,7 +7,9 @@ import { Titolo } from "../components/ui";
 
 export default function Microzone() {
   const { dataset, soglia } = useData();
-  const [ord, setOrd] = useState<"nome" | "mediana" | "occasioni">("nome");
+  const { f, imposta } = useFiltri("microzone", { ord: "nome" });
+  const ord = f.ord as "nome" | "mediana" | "occasioni";
+  const setOrd = (v: typeof ord) => imposta("ord", v);
   const righe = useMemo(() => {
     if (!dataset) return [];
     return dataset.zone.map((z, i) => {

@@ -15,9 +15,13 @@ const ETICHETTE: Record<Inserzionista, string> = { tutti: "Tutti", privati: "Pri
 const passa = (a: Annuncio, f: Inserzionista) => f === "tutti" || (f === "privati" ? !!a.privato : !a.privato);
 
 /** Tabella su desktop, schede su telefono. Sopra, il filtro Tutti / Privati / Agenzie. */
-export default function ListaAnnunci({ annunci: tutti, vuoto = "Nessun annuncio", mostraZona = true, filtroInserzionista = true }:
-  { annunci: Annuncio[]; vuoto?: string; mostraZona?: boolean; filtroInserzionista?: boolean }) {
-  const [ins, setIns] = useState<Inserzionista>("tutti");
+export default function ListaAnnunci({ annunci: tutti, vuoto = "Nessun annuncio", mostraZona = true, filtroInserzionista = true, inserzionista, onInserzionista }:
+  { annunci: Annuncio[]; vuoto?: string; mostraZona?: boolean; filtroInserzionista?: boolean;
+    /** se la pagina vuole ricordarsi la scelta, la tiene lei */
+    inserzionista?: string; onInserzionista?: (v: Inserzionista) => void }) {
+  const [insLocale, setInsLocale] = useState<Inserzionista>("tutti");
+  const ins: Inserzionista = inserzionista && inserzionista in ETICHETTE ? (inserzionista as Inserzionista) : onInserzionista ? "tutti" : insLocale;
+  const setIns = onInserzionista ?? setInsLocale;
   const annunci = filtroInserzionista ? tutti.filter((a) => passa(a, ins)) : tutti;
   const filtro = filtroInserzionista && tutti.length > 0 && (
     <div className="mb-2 inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-sm" role="group" aria-label="Inserzionista">

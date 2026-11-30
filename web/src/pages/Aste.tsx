@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
+import { useFiltri } from "../lib/filtri";
 import { useNavigate } from "react-router-dom";
 import { data, eur, FONTE, num } from "../lib/format";
 import { useData } from "../lib/store";
 import type { Annuncio } from "../lib/types";
-import { Scostamento, Titolo, Vuoto } from "../components/ui";
+import { AzzeraFiltri, Scostamento, Titolo, Vuoto } from "../components/ui";
 
 type Ordine = "scostamento" | "minima" | "data" | "prezzo";
 
@@ -15,11 +16,18 @@ const TIPO: Record<string, { label: string; cls: string }> = {
 export default function Aste() {
   const { dataset } = useData();
   const nav = useNavigate();
-  const [tipo, setTipo] = useState("");
-  const [zona, setZona] = useState("");
-  const [soglia, setSoglia] = useState(0);
-  const [soloFuture, setSoloFuture] = useState(true);
-  const [ordine, setOrdine] = useState<Ordine>("scostamento");
+  // restano salvati quando si cambia pagina o si ricarica
+  const { f, imposta, azzera, attivi } = useFiltri("aste", {
+    tipo: "", zona: "", soglia: 0, soloFuture: true, ordine: "scostamento",
+  });
+  const { tipo, soglia, soloFuture } = f;
+  const ordine = f.ordine as Ordine;
+  const zona = dataset?.zone.some((z) => z.nome === f.zona) ? f.zona : "";
+  const setTipo = (v: string) => imposta("tipo", v);
+  const setZona = (v: string) => imposta("zona", v);
+  const setSoglia = (v: number) => imposta("soglia", v);
+  const setSoloFuture = (v: boolean) => imposta("soloFuture", v);
+  const setOrdine = (v: Ordine) => imposta("ordine", v);
   const oggi = new Date().toISOString().slice(0, 10);
 
   const lista = useMemo(() => {
@@ -35,7 +43,7 @@ export default function Aste() {
       data: (a, b) => (a.data_asta ?? "9999").localeCompare(b.data_asta ?? "9999"),
       prezzo: (a, b) => a.prezzo - b.prezzo,
     };
-    return l.sort(cmp[ordine]);
+    return l.sort(cmp[ordine] ?? cmp.scostamento);
   }, [dataset, tipo, zona, soglia, soloFuture, ordine, oggi]);
 
   if (!dataset) return null;
@@ -76,6 +84,7 @@ export default function Aste() {
         <label className="inline-flex items-center gap-2 self-end pb-2 text-sm">
           <input type="checkbox" checked={soloFuture} onChange={(e) => setSoloFuture(e.target.checked)} />Nascondi aste passate
         </label>
+        <div className="col-span-2 sm:col-span-3 lg:col-span-5 empty:hidden"><AzzeraFiltri attivi={attivi} onClick={azzera} /></div>
       </div>
       {!lista.length ? <Vuoto>Nessuna asta con questi filtri.</Vuoto> : (
         <div className="grid gap-3 md:grid-cols-2">
