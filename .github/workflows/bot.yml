@@ -26,6 +26,7 @@ on:
           - "Apify: Immobiliare (circa 2-5 $)"
           - "Apify: Idealista + Casa.it (circa 2 $)"
           - "Apify: Wikicasa (circa 3-4 $)"
+          - "Apify: Subito (circa 2-5 $)"
           - "solo microzone dei comuni nuovi (gratis, nessuna raccolta)"
       comuni:
         description: "Quali comuni (i giri Apify costano in proporzione)"
@@ -143,6 +144,7 @@ jobs:
             "Apify: Immobiliare"*) SITI="immobiliare_apify" ;;
             "Apify: Idealista"*) SITI="idealista_apify,casa_apify" ;;
             "Apify: Wikicasa"*) SITI="wikicasa_apify" ;;
+            "Apify: Subito"*) SITI="subito_apify" ;;
             *) SITI="" ;;
           esac
           [ -n "$SITI_MANUALI" ] && SITI="$SITI_MANUALI"

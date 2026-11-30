@@ -16,7 +16,7 @@ from .geo.geocode import Geocoder
 from .geo.microzones import MicrozoneSet
 from .mappa import mappa_analisi
 from .models import Listing
-from .scrapers import apify_facebook, apify_immobiliare, apify_portali, apify_wikicasa, idealista, immobiliare, pvp, subito
+from .scrapers import apify_facebook, apify_immobiliare, apify_portali, apify_subito, apify_wikicasa, idealista, immobiliare, pvp, subito
 from .scrapers.base import PoliteClient
 from .storage import Storage
 from .territori import comuni_hinterland, file_zone, nome_breve, norm, principale, tutti_i_comuni, variante
@@ -89,7 +89,7 @@ def ingest(cfg, storage: Storage, listings: list[Listing], zone: MicrozoneSet,
 
 # siti letti tramite Apify: i comuni partono in parallelo (ognuno è un'esecuzione separata su Apify)
 SITI_APIFY = {"immobiliare_apify": "immobiliare", "idealista_apify": "idealista", "casa_apify": "casa",
-              "wikicasa_apify": "wikicasa", "facebook_apify": "facebook"}
+              "wikicasa_apify": "wikicasa", "facebook_apify": "facebook", "subito_apify": "subito"}
 
 
 def _scrape_comune(sito: str, c: dict, client: PoliteClient, zone: MicrozoneSet,
@@ -106,6 +106,8 @@ def _scrape_comune(sito: str, c: dict, client: PoliteClient, zone: MicrozoneSet,
         return apify_wikicasa.scrape(c)
     if sito == "facebook_apify":
         return apify_facebook.scrape(c) if principale_ else None
+    if sito == "subito_apify":
+        return apify_subito.scrape(c)
     blocchi_prima = sum(client.blocchi.values())
     if sito == "immobiliare":
         res = immobiliare.scrape(c, client, poligoni if principale_ else None)
