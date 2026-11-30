@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { prezzi as caricaPrezzi, salvaValutazione } from "../lib/data";
+import { pianoAltoSenzaAscensore } from "../lib/ascensore";
 import { data as fData, dataOra, eur, FONTE, num, pct, piano, STATO } from "../lib/format";
 import { copie } from "../lib/doppioni";
 import { indirizzoAgenzia, zonaDaVerificare } from "../lib/agenzia";
@@ -156,6 +157,12 @@ export default function Annuncio() {
             <dl className="divide-y divide-slate-100">
               <Riga k="Piano" v={piano(a.piano)} />
               <Riga k="Ascensore" v={a.ascensore == null ? "–" : a.ascensore ? "Sì" : "No"} />
+              {pianoAltoSenzaAscensore(a) && (
+                <div className="rounded-lg bg-rose-50 px-2 py-1.5 text-sm text-rose-800">
+                  🪜 <b>{pianoAltoSenzaAscensore(a)}</b>: dal 3° piano senza ascensore l'appartamento si rivende male.
+                  Lo sconto sulla mediana potrebbe essere solo apparente.
+                </div>
+              )}
               <Riga k="Bagni" v={a.bagni ?? "–"} />
               <Riga k="Locali" v={a.locali ?? "–"} />
               <Riga k="Stato" v={a.stato ? STATO[a.stato] ?? a.stato : "–"} />

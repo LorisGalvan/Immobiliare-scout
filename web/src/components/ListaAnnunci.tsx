@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { eur, FONTE, num, piano } from "../lib/format";
 import { nInserzionisti } from "../lib/doppioni";
 import { indirizzoAgenzia, zonaDaVerificare } from "../lib/agenzia";
+import { pianoAltoSenzaAscensore } from "../lib/ascensore";
 import { useData } from "../lib/store";
 import type { Annuncio } from "../lib/types";
 import { nomeUtente, NESSUNA, perAnnuncio } from "../lib/valutazioni";
@@ -43,9 +44,10 @@ function Elenco({ annunci, vuoto, mostraZona }: { annunci: Annuncio[]; vuoto: st
   if (!annunci.length) return <Vuoto>{vuoto}</Vuoto>;
   return (
     <>
-      <div className="card hidden overflow-x-auto md:block">
+      {/* La tabella scorre dentro il suo riquadro: così la riga dei nomi colonna resta sempre in vista. */}
+      <div className="card hidden max-h-[calc(100vh-5rem)] overflow-auto md:block">
         <table className="min-w-full divide-y divide-slate-100">
-          <thead className="bg-slate-50">
+          <thead className="sticky top-0 z-10 bg-slate-50 shadow-[0_1px_0_0_theme(colors.slate.200)]">
             <tr>
               <th className="th">Scost.</th>
               {mostraZona && <th className="th">Microzona</th>}
@@ -74,7 +76,7 @@ function Elenco({ annunci, vuoto, mostraZona }: { annunci: Annuncio[]; vuoto: st
                 </td>
                 <td className="td text-right tabular-nums">{num(a.prezzo_mq)}</td>
                 <td className="td text-right tabular-nums text-slate-500">{num(a.riferimento_mq)}</td>
-                <td className="td">{piano(a.piano)}</td>
+                <td className="td whitespace-nowrap">{piano(a.piano)}<SenzaAscensore a={a} breve /></td>
                 <td className="td max-w-[13rem] truncate text-slate-600">
                   <Copie a={a} />
                   {a.privato ? <span className="chip bg-violet-100 text-violet-800">Privato</span> : a.agenzia ?? "–"}
@@ -108,6 +110,7 @@ function Elenco({ annunci, vuoto, mostraZona }: { annunci: Annuncio[]; vuoto: st
               <span className="text-slate-500">{num(a.prezzo_mq)} €/mq</span>
               {(a.ribasso_pct ?? 0) < 0 && <span className="text-xs text-rose-600">↓{Math.abs(a.ribasso_pct!).toFixed(0)}%</span>}
               {a.privato && <span className="chip bg-violet-100 text-violet-800">Privato</span>}
+              <SenzaAscensore a={a} />
               <Copie a={a} />
               <BadgeStato stato={statoDi(a.uid)} />
               {teamDi(a.uid).autore && <span className="text-xs text-slate-400">{teamDi(a.uid).autore}</span>}
@@ -145,6 +148,19 @@ function SedeAgenzia({ a }: { a: Annuncio }) {
   return (
     <span className="chip mr-1 bg-orange-100 text-orange-800" title={`Indirizzo dell'agenzia, non dell'immobile: escluso dalla valutazione della microzona. ${motivo}`}>
       📍 sede agenzia
+    </span>
+  );
+}
+
+/** "🪜 senza ascensore": dal 3° piano in su, senza ascensore (o non citato), si rivende male. */
+export function SenzaAscensore({ a, breve = false }: { a: Annuncio; breve?: boolean }) {
+  const motivo = pianoAltoSenzaAscensore(a);
+  if (motivo == null) return null;
+  const certo = motivo.includes("senza ascensore");
+  return (
+    <span className={`chip ml-1 ${certo ? "bg-rose-100 text-rose-800" : "bg-amber-100 text-amber-800"}`}
+      title={`${motivo}: piano alto senza ascensore si rivende male, verifica prima di fare un'offerta.`}>
+      🪜 {certo ? "no ascensore" : breve ? "ascensore?" : "ascensore non indicato"}
     </span>
   );
 }
