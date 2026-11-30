@@ -50,3 +50,18 @@ def test_nuda_proprieta_scartata(titolo, descr, scarta):
     assert (motivo == "nuda proprietà") is scarta, (ok, motivo)
     if scarta:
         assert not ok
+
+
+@_pytest.mark.parametrize("descr,scarta", [
+    ("IMMOBILE_RESIDENZIALE Diritto di usufrutto per la quota di 1/1 di porzione di fabbricato", True),
+    ("Tribunale di Verona. Vendita dell'usufrutto di un appartamento", True),
+    ("Verificare l'asta perché gli immobili possono avere problemi ( usufrutto, abusi edilizi ecc. )", False),
+    ("Requisiti: non essere titolari dei diritti di proprietà, usufrutto o abitazione su altro immobile", False),
+    ("Piena proprietà, libero da usufrutto", False),
+])
+def test_solo_usufrutto_scartato(descr, scarta):
+    from scout.cleaning import valida
+    from scout.models import Listing
+    l = Listing(source="x", source_id="1", url="u", titolo="Appartamento", descrizione=descr, prezzo=150000, mq=80)
+    ok, motivo = valida(l, {"pulizia": {}})
+    assert (motivo == "solo usufrutto") is scarta, (ok, motivo)

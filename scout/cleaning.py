@@ -21,8 +21,20 @@ _NUDA = re.compile(
     r"|\busufruttuari[oae]\b", re.I)
 
 
+# vendita del solo usufrutto (tipico delle aste: "Diritto di usufrutto per la quota di 1/1"): stesso discorso,
+# l'immobile non diventa mai davvero nostro. Non basta la parola "usufrutto" da sola
+# ("verificare se ci sono problemi: usufrutto, abusi...", "libero da usufrutto").
+_SOLO_USUFRUTTO = re.compile(
+    r"\bdiritto\s+(?:di\s+|d['’]\s?)?usufrutto\s+(?:per\s+(?:la\s+)?quota|pari\s+a|(?:di|per)\s+1\s*/\s*1)"
+    r"|\b(?:vendita|cessione)\s+(?:del(?:l['’])?\s?|di\s+)usufrutto\b", re.I)
+
+
 def nuda_proprieta(testo: str | None) -> bool:
     return bool(_NUDA.search(testo or ""))
+
+
+def solo_usufrutto(testo: str | None) -> bool:
+    return bool(_SOLO_USUFRUTTO.search(testo or ""))
 
 
 def valida(l: Listing, cfg: dict) -> tuple[bool, str | None]:
@@ -38,6 +50,8 @@ def valida(l: Listing, cfg: dict) -> tuple[bool, str | None]:
     testo = f"{l.titolo} {l.descrizione}".lower()
     if nuda_proprieta(f"{l.titolo or ''} {l.descrizione or ''} {l.tipologia or ''}"):
         return False, "nuda proprietà"
+    if solo_usufrutto(f"{l.titolo or ''} {l.descrizione or ''}"):
+        return False, "solo usufrutto"
     if not l.prezzo or l.prezzo <= 1000:
         return False, "prezzo mancante"
     if l.tipologia and any(t in l.tipologia.lower() for t in TIPOLOGIE_NO):
