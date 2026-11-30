@@ -310,13 +310,15 @@ def _controllo_nuda(st) -> None:
     import re
     rows = st.conn.execute("SELECT uid, attivo, scartato, motivo_scarto, titolo, descrizione, tipologia, prezzo, mq "
                            "FROM annunci").fetchall()
-    scartati = [r for r in rows if r["motivo_scarto"] == "nuda proprietà"]
-    print(f"\nnuda proprietà scartati: {len(scartati)} (attivi {sum(1 for r in scartati if r['attivo'] == 1)})")
+    motivi = ("nuda proprietà", "solo usufrutto")
+    scartati = [r for r in rows if r["motivo_scarto"] in motivi]
+    print(f"\nnuda proprietà / solo usufrutto scartati: {len(scartati)} "
+          f"(attivi {sum(1 for r in scartati if r['attivo'] == 1)})")
     largo = re.compile(r"nud[ao]|usufrutt|vitalizi", re.I)
-    for r in scartati + [r for r in rows if r["motivo_scarto"] != "nuda proprietà"
+    for r in scartati + [r for r in rows if r["motivo_scarto"] not in motivi
                          and largo.search(f"{r['titolo']} {r['descrizione']} {r['tipologia']}")]:
         testo = f"{r['titolo'] or ''} | {r['tipologia'] or ''} | {r['descrizione'] or ''}"
         pezzi = ["..." + testo[max(0, m.start() - 80):m.end() + 80].replace("\n", " ") + "..."
                  for m in list(largo.finditer(testo))[:2]]
-        print(f"  [{'SCARTATO' if r['motivo_scarto'] == 'nuda proprietà' else 'tenuto: ' + str(r['motivo_scarto'])}]"
+        print(f"  [{'SCARTATO ' + r['motivo_scarto'] if r['motivo_scarto'] in motivi else 'tenuto: ' + str(r['motivo_scarto'])}]"
               f" {r['uid']} attivo={r['attivo']} {r['prezzo']} € {r['mq']} mq :: {' // '.join(pezzi)}")
