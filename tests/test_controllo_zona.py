@@ -134,3 +134,12 @@ def test_con_civico_la_posizione_e_affidabile():
     l = L("12", titolo="Trilocale via Gardesane 148, Chievo, Verona", indirizzo="Via Gardesane")
     l2 = L("13", "Nel cuore di San Michele Extra, terra-cielo.", indirizzo="Via Unità d'Italia 120")
     assert controlla([l, l2], ZONE, CFG) == {}
+
+
+def test_zona_scritta_dal_portale_non_conta():
+    l = Listing(source="idealista", source_id="1", indirizzo="Appartamento a Borgo Roma, Verona",
+                descrizione="Corte di pregio a 5 km dal centro.", lat=CENTRO[0], lon=CENTRO[1],
+                microzona="Centro storico m1", agenzia="X", prezzo=1, mq=1)
+    assert controlla([l], ZONE, CFG) == {}
+    l.descrizione = "Nel cuore di San Michele Extra, bilocale."
+    assert controlla([l], ZONE, CFG)

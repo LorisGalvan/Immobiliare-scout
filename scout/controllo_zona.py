@@ -194,6 +194,9 @@ _CIVICO_TITOLO = re.compile(r"\b(?:via|viale|corso|piazza|piazzale|vicolo|strada
                             r")\s+[^,\d]{3,40}?\s(\d{1,4})\s?[a-z]?\b", re.I)
 
 
+_ZONE_DEL_PORTALE = ("immobiliare", "idealista")
+
+
 def ha_civico(l: Listing) -> bool:
     """Indirizzo con numero civico (nell'indirizzo o nel titolo): la posizione è quella vera."""
     return bool(via_civico(l.indirizzo)[1] or _CIVICO_TITOLO.search(l.titolo or ""))
@@ -202,7 +205,12 @@ def ha_civico(l: Listing) -> bool:
 def _luogo_nel_testo(l: Listing, posti: list[Luogo], forma_zona, principale: bool) -> str | None:
     """Si confronta il luogo con la MICROZONA assegnata, non col punto preciso: se la microzona
     tocca il luogo citato (es. una zona grande che contiene Montorio) la valutazione è giusta."""
-    testo = f"{l.titolo or ''}. {l.indirizzo or ''}. {l.descrizione or ''}"
+    # Immobiliare e Idealista aggiungono a titolo e indirizzo il nome di una loro zona larga
+    # ("Chievo" anche per via Gardesane, "Borgo Roma" fino a Cadidavid): conta solo la descrizione
+    if l.source.startswith(_ZONE_DEL_PORTALE):
+        testo = l.descrizione or ""
+    else:
+        testo = f"{l.titolo or ''}. {l.indirizzo or ''}. {l.descrizione or ''}"
     citati = []
     for luogo in posti:
         if luogo.solo_principale and not principale:
@@ -234,11 +242,11 @@ def _punti_generici(listings: list[Listing], cfg: dict) -> dict[str, str]:
                   for x in celle.get((round(k[0], 4), round(k[1], 4)), []) if distanza_m(l0, x) <= raggio]
         immobili = {(round((x.mq or 0) / 5), round((x.prezzo or 0) / 5000)) for x in vicini}
         inserzionisti = {"privato" if x.privato else (nome_agenzia(x.agenzia) or x.source) for x in vicini}
-        senza_civico = sum(1 for x in vicini if not via_civico(x.indirizzo)[1])
-        if len(immobili) < min_imm or len(inserzionisti) < min_ins or senza_civico * 2 < len(vicini):
+        senza_civico = [x for x in vicini if not ha_civico(x)]
+        if len(immobili) < min_imm or len(inserzionisti) < min_ins or len(senza_civico) * 2 < len(vicini):
             continue
         visti.add(chiave)
-        for x in vicini:
+        for x in senza_civico:      # chi ha via e civico è davvero lì
             trovati.setdefault(x.uid, f"posizione generica: {len(immobili)} immobili di {len(inserzionisti)} "
                                       f"inserzionisti diversi nello stesso punto ({x.microzona}), senza indirizzo preciso")
     return trovati
