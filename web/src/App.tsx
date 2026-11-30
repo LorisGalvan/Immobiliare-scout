@@ -5,6 +5,7 @@ import Layout from "./components/Layout";
 import Login from "./pages/Login";
 import Panoramica from "./pages/Panoramica";
 import Occasioni from "./pages/Occasioni";
+import Pipeline from "./pages/Pipeline";
 import MappaPage from "./pages/MappaPage";
 import Microzone from "./pages/Microzone";
 import Zona from "./pages/Zona";
@@ -31,6 +32,7 @@ function Contenuto() {
     <Routes>
       <Route path="/" element={<Panoramica />} />
       <Route path="/occasioni" element={<Occasioni />} />
+      <Route path="/pipeline" element={<Pipeline />} />
       <Route path="/mappa" element={<MappaPage />} />
       <Route path="/microzone" element={<Microzone />} />
       <Route path="/microzone/:nome" element={<Zona />} />

@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { prezzi as caricaPrezzi, salvaValutazione } from "../lib/data";
+import { entraInPipeline, prezzi as caricaPrezzi, salvaValutazione } from "../lib/data";
+import { etichettaFase, FASE_DA_STATO, schedaDa } from "../lib/pipeline";
 import { pianoAltoSenzaAscensore } from "../lib/ascensore";
 import { data as fData, dataOra, eur, FONTE, num, pct, piano, STATO } from "../lib/format";
 import { copie } from "../lib/doppioni";
 import { indirizzoAgenzia, zonaDaVerificare } from "../lib/agenzia";
 import { useAuth, useData } from "../lib/store";
-import type { Prezzo, StatoValutazione } from "../lib/types";
+import type { FasePipeline, Prezzo, StatoValutazione } from "../lib/types";
 import GraficoPrezzi from "../components/GraficoPrezzi";
 import Mappa from "../components/Mappa";
 import { BadgeStato, ICONE, Icona, Scostamento, STATI_VAL, Vuoto } from "../components/ui";
@@ -18,7 +19,7 @@ function Riga({ k, v }: { k: string; v: React.ReactNode }) {
 export default function Annuncio() {
   const { uid = "" } = useParams();
   const nav = useNavigate();
-  const { dataset, valutazioni, ricaricaValutazioni } = useData();
+  const { dataset, valutazioni, ricaricaValutazioni, pipeline, note, errorePipeline, ricaricaPipeline } = useData();
   const { utente } = useAuth();
   const [storia, setStoria] = useState<Prezzo[]>([]);
   const a = dataset?.annunci.find((x) => x.uid === uid) ?? dataset?.aste.find((x) => x.uid === uid);
@@ -28,6 +29,8 @@ export default function Annuncio() {
   const [stato, setStato] = useState<StatoValutazione | null>(null);
   const [nota, setNota] = useState("");
   const [salvato, setSalvato] = useState(false);
+  const inPipeline = pipeline.find((p) => p.uid === uid);
+  const nNote = note.filter((n) => n.uid === uid).length;
 
   useEffect(() => { caricaPrezzi(uid).then(setStoria).catch(() => setStoria([])); }, [uid]);
   useEffect(() => { setStato(mie?.stato ?? null); setNota(mie?.nota ?? ""); }, [mie?.stato, mie?.nota, uid]);
@@ -38,7 +41,14 @@ export default function Annuncio() {
   const evid = useMemo(() => new Set([uid]), [uid]);
 
   if (!dataset) return null;
-  if (!a) return <Vuoto>Annuncio non trovato (forse rimosso da tempo).</Vuoto>;
+  if (!a) {
+    return (
+      <Vuoto>
+        Annuncio non trovato (forse rimosso da tempo).
+        {inPipeline && <> È nella <Link className="text-brand-600 hover:underline" to="/pipeline">Pipeline</Link>, con la sua scheda e le note.</>}
+      </Vuoto>
+    );
+  }
 
   const sedeAgenzia = indirizzoAgenzia(a);
   const zonaDubbia = zonaDaVerificare(a);
@@ -46,9 +56,20 @@ export default function Annuncio() {
     if (!utente) return;
     await salvaValutazione({ uid, stato, nota: nota || null }, utente.id, utente.email);
     ricaricaValutazioni();
+    // Interessante / Visitato / In trattativa: l'immobile passa nella pagina Pipeline
+    const fase = stato ? FASE_DA_STATO[stato] : undefined;
+    if (fase && !inPipeline && !errorePipeline) await mettiInPipeline(fase);
     setSalvato(true);
     setTimeout(() => setSalvato(false), 2000);
   };
+
+  async function mettiInPipeline(fase: FasePipeline) {
+    if (!utente || !a) return;
+    try {
+      await entraInPipeline(uid, a.territorio, fase, schedaDa(a), utente.email);
+      await ricaricaPipeline();
+    } catch { /* tabella non ancora creata: la pagina Pipeline lo spiega */ }
+  }
 
   return (
     <>
@@ -128,6 +149,21 @@ export default function Annuncio() {
         </div>
 
         <div className="space-y-4">
+          {!errorePipeline && (
+            <div className="card flex flex-wrap items-center gap-2 p-3 text-sm">
+              {inPipeline ? (
+                <>
+                  <span>In <b>Pipeline</b>: {etichettaFase(inPipeline.fase)}{nNote ? ` · ${nNote} note` : ""}</span>
+                  <Link className="btn-ghost ml-auto border border-slate-200 px-2 py-1 text-xs" to="/pipeline">Apri Pipeline</Link>
+                </>
+              ) : (
+                <>
+                  <span className="text-slate-500">Non è in Pipeline</span>
+                  <button className="btn-ghost ml-auto border border-slate-200 px-2 py-1 text-xs" onClick={() => mettiInPipeline("da_analizzare")}>Metti in Pipeline</button>
+                </>
+              )}
+            </div>
+          )}
           <div className="card p-4">
             <h2 className="mb-2 font-semibold">Valutazione del team</h2>
             <div className="mb-3 flex flex-wrap gap-1.5">

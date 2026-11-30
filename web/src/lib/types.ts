@@ -126,3 +126,44 @@ export interface Dataset {
   soglia: number;
   fasce: string[];
 }
+
+// ---------------------------------------------------------------- Pipeline (migrazione 004)
+export type FasePipeline = "da_analizzare" | "da_visitare" | "visitato" | "offerta" | "comprato" | "scartato";
+
+/** "Foto" dell'annuncio presa quando entra in pipeline: resta anche se il portale lo toglie. */
+export interface SchedaPipeline {
+  indirizzo?: string | null;
+  titolo?: string | null;
+  microzona?: string | null;
+  fascia?: string | null;
+  prezzo?: number | null;
+  mq?: number | null;
+  prezzo_mq?: number | null;
+  scostamento_pct?: number | null;
+  url?: string | null;
+  source?: string | null;
+  agenzia?: string | null;
+  privato?: boolean | null;
+  piano?: string | null;
+}
+
+export interface VocePipeline {
+  uid: string;
+  territorio: string | null;
+  fase: FasePipeline;
+  scheda: SchedaPipeline;
+  prossimo_passo: string | null;
+  entrato: string;
+  aggiornato: string;
+  aggiornato_da: string | null;
+}
+
+export interface NotaPipeline {
+  id: number;
+  uid: string;
+  user_id: string;
+  user_email: string | null;
+  testo: string;
+  fase: FasePipeline | null;
+  creato: string;
+}
