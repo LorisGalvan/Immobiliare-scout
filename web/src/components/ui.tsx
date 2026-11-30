@@ -120,3 +120,15 @@ export const ICONE = {
   cartella: "M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2zM8 13h8",
   martello: "M14 4l6 6M11 7l6 6M12.5 5.5l-6 6 3 3 6-6M8 13l-5 5 2 2 5-5M4 21h9",
 };
+
+/** Rimette i filtri della pagina com'erano all'inizio. Compare solo se qualcosa è cambiato. */
+export function AzzeraFiltri({ attivi, onClick, className = "" }: { attivi: number; onClick: () => void; className?: string }) {
+  if (!attivi) return null;
+  return (
+    <button type="button" onClick={onClick}
+      className={`chip border border-rose-200 bg-rose-50 px-3 py-1 text-rose-700 hover:bg-rose-100 ${className}`}
+      title="I filtri restano salvati anche se cambi pagina o ricarichi: questo li rimette com'erano all'inizio">
+      ✕ Azzera filtri ({attivi})
+    </button>
+  );
+}

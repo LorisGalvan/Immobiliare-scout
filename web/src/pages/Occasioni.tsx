@@ -1,25 +1,35 @@
 import { useMemo, useState } from "react";
+import { useFiltri } from "../lib/filtri";
 import { Link } from "react-router-dom";
 import { FONTE, eur, num } from "../lib/format";
 import { useData } from "../lib/store";
 import ListaAnnunci from "../components/ListaAnnunci";
 import { pianoAltoSenzaAscensore } from "../lib/ascensore";
-import { Legenda, STATI_VAL, Titolo } from "../components/ui";
+import { AzzeraFiltri, Legenda, STATI_VAL, Titolo } from "../components/ui";
 
 type Ordine = "scostamento" | "prezzo" | "recenti" | "giorni";
 
 export default function Occasioni() {
   const { dataset, soglia, setSoglia, valutazioni, pipeline } = useData();
-  const [zona, setZona] = useState("");
-  const [fascia, setFascia] = useState("");
-  const [fonte, setFonte] = useState("");
-  const [nascondiScartati, setNascondiScartati] = useState(true);
-  const [nascondiPipeline, setNascondiPipeline] = useState(true);
-  const [nascondiNoAscensore, setNascondiNoAscensore] = useState(false);
-  const [ordine, setOrdine] = useState<Ordine>("scostamento");
-  const [testo, setTesto] = useState("");
-  const [prezzoMin, setPrezzoMin] = useState("");   // solo cifre, es. "150000"
-  const [prezzoMax, setPrezzoMax] = useState("");
+  // restano salvati quando si cambia pagina o si ricarica (prezzi: solo cifre, es. "150000")
+  const { f, imposta, azzera, attivi } = useFiltri("occasioni", {
+    zona: "", fascia: "", fonte: "", nascondiScartati: true, nascondiPipeline: true, nascondiNoAscensore: false,
+    ordine: "scostamento", testo: "", prezzoMin: "", prezzoMax: "", inserzionista: "tutti",
+  });
+  const { fascia, fonte, nascondiScartati, nascondiPipeline, nascondiNoAscensore, testo, prezzoMin, prezzoMax } = f;
+  const ordine = f.ordine as Ordine;
+  // una microzona salvata che non c'è più (es. cambiato territorio) non deve svuotare la lista
+  const zona = dataset?.zone.some((z) => z.nome === f.zona) ? f.zona : "";
+  const setZona = (v: string) => imposta("zona", v);
+  const setFascia = (v: string) => imposta("fascia", v);
+  const setFonte = (v: string) => imposta("fonte", v);
+  const setNascondiScartati = (v: boolean) => imposta("nascondiScartati", v);
+  const setNascondiPipeline = (v: boolean) => imposta("nascondiPipeline", v);
+  const setNascondiNoAscensore = (v: boolean) => imposta("nascondiNoAscensore", v);
+  const setOrdine = (v: Ordine) => imposta("ordine", v);
+  const setTesto = (v: string) => imposta("testo", v);
+  const setPrezzoMin = (v: string) => imposta("prezzoMin", v);
+  const setPrezzoMax = (v: string) => imposta("prezzoMax", v);
   const [filtriAperti, setFiltriAperti] = useState(() => window.innerWidth >= 768);
 
   const scartati = useMemo(() => new Set(valutazioni.filter((v) => v.stato === "scartato").map((v) => v.uid)), [valutazioni]);
@@ -44,7 +54,7 @@ export default function Occasioni() {
       recenti: (a, b) => (b.first_seen ?? "").localeCompare(a.first_seen ?? ""),
       giorni: (a, b) => (b.giorni_online ?? 0) - (a.giorni_online ?? 0),
     };
-    return l.sort(cmp[ordine]);
+    return l.sort(cmp[ordine] ?? cmp.scostamento);
   }, [dataset, soglia, zona, fascia, fonte, nascondiScartati, ordine, testo, scartati, prezzoMin, prezzoMax, nascondiNoAscensore, nascondiPipeline, inPipeline]);
 
   if (!dataset) return null;
@@ -61,7 +71,7 @@ export default function Occasioni() {
         Occasioni <span className="text-slate-400">({lista.length})</span>
       </Titolo>
       <button className="btn-ghost mb-2 w-full border border-slate-200 bg-white md:hidden" onClick={() => setFiltriAperti(!filtriAperti)}>
-        {filtriAperti ? "Nascondi filtri" : `Filtri · soglia ${soglia}%${filtroPrezzo}`}
+        {filtriAperti ? "Nascondi filtri" : `Filtri · soglia ${soglia}%${filtroPrezzo}${attivi ? ` · ${attivi} attivi` : ""}`}
       </button>
       <div className={`card mb-4 grid-cols-2 gap-3 p-3 sm:grid-cols-3 lg:grid-cols-9 ${filtriAperti ? "grid" : "hidden md:grid"}`}>
         <div className="col-span-2 sm:col-span-3 lg:col-span-2">
@@ -134,9 +144,11 @@ export default function Occasioni() {
           <label className="inline-flex items-center gap-2" title="Dal 3° piano in su senza ascensore, o con ascensore non indicato">
             <input type="checkbox" checked={nascondiNoAscensore} onChange={(e) => setNascondiNoAscensore(e.target.checked)} />Nascondi piani alti senza ascensore
           </label>
+          <AzzeraFiltri attivi={attivi} onClick={azzera} className="ml-auto" />
         </div>
       </div>
-      <ListaAnnunci annunci={lista} vuoto="Nessun annuncio con questi filtri." />
+      <ListaAnnunci annunci={lista} vuoto="Nessun annuncio con questi filtri."
+        inserzionista={f.inserzionista} onInserzionista={(v) => imposta("inserzionista", v)} />
     </>
   );
 }
