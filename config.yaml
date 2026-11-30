@@ -196,8 +196,9 @@ controllo_zona:
   punto_generico_min_immobili: 6       # immobili diversi nello stesso punto...
   punto_generico_min_inserzionisti: 3  # ...di almeno tanti inserzionisti diversi, quasi tutti senza civico
   # Correzione a mano: uid -> microzona giusta (l'annuncio torna nelle mediane con quella zona)
-  correzioni: {}
-  #  "wikicasa:12345678": "44 S Michele Extra"
+  correzioni:
+    # Via Unità d'Italia senza civico: Wikicasa lo metteva in Piazza Bra (Centro storico m3)
+    "wikicasa:31363581": "44 S Michele Extra"
   ignora: []               # uid da non segnalare mai, se il bot sbaglia
   # Frazioni dei comuni dell'hinterland (il nome del comune si riconosce già da solo).
   # Niente nomi che sono anche parole comuni (Pozzo, Settimo, Balconi...).
