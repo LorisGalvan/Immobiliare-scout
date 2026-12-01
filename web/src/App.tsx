@@ -6,6 +6,7 @@ import Login from "./pages/Login";
 import Panoramica from "./pages/Panoramica";
 import Occasioni from "./pages/Occasioni";
 import Pipeline from "./pages/Pipeline";
+import Vendite from "./pages/Vendite";
 import MappaPage from "./pages/MappaPage";
 import Microzone from "./pages/Microzone";
 import Zona from "./pages/Zona";
@@ -40,6 +41,7 @@ function Contenuto() {
       <Route path="/ribassi" element={<Ribassi />} />
       <Route path="/privati" element={<Privati />} />
       <Route path="/aste" element={<Aste />} />
+      <Route path="/vendite" element={<Vendite />} />
       <Route path="/annuncio/:uid" element={<Annuncio />} />
       <Route path="/password" element={<ImpostaPassword />} />
       <Route path="*" element={<Vuoto>Pagina non trovata.</Vuoto>} />

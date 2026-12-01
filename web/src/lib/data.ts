@@ -1,6 +1,6 @@
 import { DEMO, supabase } from "./supabase";
 import type {
-  Annuncio, Dataset, Esecuzione, FasePipeline, Frazionabile, Mediana, NotaPipeline, Prezzo, SchedaPipeline, Valutazione,
+  Annuncio, ControlloFonte, Dataset, Esecuzione, Venduto, FasePipeline, Frazionabile, Mediana, NotaPipeline, Prezzo, SchedaPipeline, Valutazione,
   VocePipeline, Zona,
 } from "./types";
 
@@ -185,4 +185,28 @@ export async function cancellaNota(id: number) {
   }
   const { error } = await supabase!.from("pipeline_note").delete().eq("id", id);
   if (error) throw error;
+}
+
+// ---------------------------------------------------------------- Trend vendite (migrazione 005)
+// Tabelle "vendite" e "controlli_fonti": il bot le ripubblica a ogni giro dal suo archivio.
+export async function vendite(territorio: string): Promise<{ vendite: Venduto[]; controlli: ControlloFonte[] }> {
+  if (DEMO) {
+    // demo: gli annunci "rimossi di recente" fanno da immobili spariti
+    const d = await demo();
+    const v = d.annunci.filter((a) => !a.attivo && a.removed_at && !eAsta(a)).map((a): Venduto => ({
+      uid: a.uid, territorio: d.territorio, comune: null, microzona: a.microzona, tipologia: null, fascia: a.fascia,
+      mq: a.mq, locali: a.locali, piano: a.piano, stato: a.stato, privato: a.privato, agenzia: a.agenzia,
+      titolo: a.titolo, indirizzo: a.indirizzo, url: a.url, source: a.source, fonti: [a.source], lat: a.lat, lon: a.lon,
+      prezzo_iniziale: a.prezzo_iniziale ?? a.prezzo, prezzo_finale: a.prezzo, prezzo_mq_finale: a.prezzo_mq,
+      ribasso_pct: a.ribasso_pct, n_ribassi: (a.ribasso_pct ?? 0) < 0 ? 1 : 0, first_seen: a.first_seen,
+      last_seen: a.last_seen, removed_at: a.removed_at!, giorni_online: a.giorni_online, doppioni: a.doppioni,
+    }));
+    return { vendite: v, controlli: [] };
+  }
+  const eq = (q: any) => q.eq("territorio", territorio);
+  const [v, c] = await Promise.all([
+    tutte<Venduto>("vendite", (q) => eq(q).order("removed_at", { ascending: false })),
+    tutte<ControlloFonte>("controlli_fonti", eq),
+  ]);
+  return { vendite: v, controlli: c };
 }

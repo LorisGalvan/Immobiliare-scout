@@ -35,9 +35,14 @@ COL_MEDIANE = ["microzona", "fascia", "n", "mediana_mq", "media_mq", "mediana_zo
 COL_FRAZ = ["uid", "n_unita", "mq_unita", "mediana_piccole_mq", "n_campione_piccole", "valore_post",
             "costo_lavori", "costo_impianti_oneri", "costi_transazione", "costi_totali", "margine",
             "margine_pct", "indizi", "punteggio_indizi"]
-INTERI = {"bagni", "locali", "giorni_online", "n", "n_zona", "n_unita", "n_campione_piccole", "punteggio_indizi"}
+# immobili spariti da tutti i portali (pagina "Trend vendite", migrazione 005)
+COL_VENDITE = ["uid", "comune", "microzona", "tipologia", "fascia", "mq", "locali", "piano", "stato", "privato",
+               "agenzia", "titolo", "indirizzo", "url", "source", "fonti", "lat", "lon", "prezzo_iniziale",
+               "prezzo_finale", "prezzo_mq_finale", "ribasso_pct", "n_ribassi", "first_seen", "last_seen",
+               "removed_at", "giorni_online", "doppioni"]
+INTERI = {"n_ribassi", "bagni", "locali", "giorni_online", "n", "n_zona", "n_unita", "n_campione_piccole", "punteggio_indizi"}
 BOOL = {"ascensore", "privato", "occasione", "attivo"}
-DATE = {"data_pubblicazione", "first_seen", "last_seen", "removed_at", "data_asta"}
+DATE = {"data_pubblicazione", "first_seen", "last_seen", "removed_at", "data_asta", "ultimo_giro", "ultimo_completo"}
 
 
 def _clean(v, col=None):
@@ -76,7 +81,7 @@ def righe(df: pd.DataFrame, cols: list[str], extra: dict) -> list[dict]:
     out = []
     for rec in df.to_dict("records"):
         r = {c: _clean(rec.get(c), c) for c in cols}
-        for k in ("flags", "doppioni", "indizi_vendita"):
+        for k in ("flags", "doppioni", "indizi_vendita", "fonti"):
             if k in r and not isinstance(r[k], list):
                 r[k] = []
         r.update(extra)
@@ -98,6 +103,12 @@ def costruisci_payload(cfg, storage, risultato: dict, zone, run_id: str) -> dict
     prezzi = [{"uid": r["uid"], "data": r["data"], "prezzo": r["prezzo"]}
               for r in storage.conn.execute("SELECT uid, data, prezzo FROM prezzi").fetchall()
               if r["uid"] in uids]
+    from .vendite import calcola, controlli_fonti
+    vendite = righe(calcola(storage, cfg), COL_VENDITE, {"territorio": terr, "run_id": run_id})
+    controlli = [{"territorio": terr, "fonte": c["fonte"], "ultimo_giro": _clean(c["ultimo_giro"], "ultimo_giro"),
+                  "ultimo_completo": _clean(c["ultimo_completo"], "ultimo_completo"),
+                  "rimossi_totali": int(c["rimossi_totali"] or 0), "run_id": run_id}
+                 for c in controlli_fonti(storage) if c["fonte"]]
     from shapely.geometry import mapping
     zone_rows = [{"territorio": terr, "nome": z.nome, "geojson": mapping(z.geom), "ordine": i,
                   "props": {k: v for k, v in z.props.items() if isinstance(v, (str, int, float))}}
@@ -113,6 +124,8 @@ def costruisci_payload(cfg, storage, risultato: dict, zone, run_id: str) -> dict
         "prezzi": prezzi,
         "mediane": righe(med, COL_MEDIANE, {"territorio": terr, "run_id": run_id}),
         "frazionabili": righe(fraz, COL_FRAZ, {"territorio": terr, "run_id": run_id}),
+        "vendite": vendite,
+        "controlli_fonti": controlli,
     }
 
 
@@ -216,6 +229,12 @@ def pubblica(cfg, storage, risultato: dict, zone) -> bool:
     sb.delete("mediane", {"territorio": f"eq.{terr}", "run_id": f"neq.{run_id}"})
     sb.upsert("frazionabili", p["frazionabili"], "uid")
     sb.delete("frazionabili", {"territorio": f"eq.{terr}", "run_id": f"neq.{run_id}"})
+    try:
+        sb.upsert("vendite", p["vendite"], "uid")
+        sb.delete("vendite", {"territorio": f"eq.{terr}", "run_id": f"neq.{run_id}"})
+        sb.upsert("controlli_fonti", p["controlli_fonti"], "territorio,fonte")
+    except RuntimeError as e:   # tabelle non ancora create: il resto del sito si aggiorna comunque
+        log.warning("Trend vendite non pubblicato (manca supabase/migrazione_005_vendite.sql?): %s", e)
     report = None
     if risultato.get("excel") and Path(risultato["excel"]).exists():
         report = f"{terr}/{Path(risultato['excel']).name}"
@@ -224,6 +243,6 @@ def pubblica(cfg, storage, risultato: dict, zone) -> bool:
     sb.insert("esecuzioni", {"territorio": terr, "run_id": run_id, "annunci": len(p["annunci"]),
                              "occasioni": int(sum(1 for a in p["annunci"] if a.get("occasione"))),
                              "frazionabili": len(p["frazionabili"]), "report_xlsx": report})
-    log.info("pubblicati su Supabase: %d annunci, %d mediane, %d frazionabili",
-             len(p["annunci"]), len(p["mediane"]), len(p["frazionabili"]))
+    log.info("pubblicati su Supabase: %d annunci, %d mediane, %d frazionabili, %d immobili spariti dai portali",
+             len(p["annunci"]), len(p["mediane"]), len(p["frazionabili"]), len(p["vendite"]))
     return True
