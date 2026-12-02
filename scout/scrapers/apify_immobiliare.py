@@ -41,6 +41,10 @@ class ApifyErrore(RuntimeError):
 FERMATO_PRESTO = ("Stopping this search", "Search request failed")
 
 
+# sotto questa cifra non si avvia nulla (un avvio costa da 0,0001 a 0,005 $)
+MINIMO = 0.005
+
+
 class Budget:
     """Spesa massima di tutto il giro, fatta rispettare da Apify (``maxTotalChargeUsd`` di ogni esecuzione).
     Le esecuzioni in parallelo si dividono il residuo: ognuna prenota la sua parte all'avvio e
@@ -58,10 +62,10 @@ class Budget:
             return None
         with self.cond:
             fine = time.time() + attesa_max_s
-            while self.massimo - self.speso - self.prenotato < 0.05 and self.prenotato > 0 and time.time() < fine:
+            while self.massimo - self.speso - self.prenotato < MINIMO and self.prenotato > 0 and time.time() < fine:
                 self.cond.wait(timeout=30)
-            quota = round(self.massimo - self.speso - self.prenotato, 2)
-            if quota < 0.05:
+            quota = round(self.massimo - self.speso - self.prenotato, 4)
+            if quota < MINIMO:
                 raise ApifyErrore(f"spesa massima del giro raggiunta ({self.speso:.2f} $ su {self.massimo:.2f} $): "
                                   "esecuzione non avviata")
             self.prenotato += quota
