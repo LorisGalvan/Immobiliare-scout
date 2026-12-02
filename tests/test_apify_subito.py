@@ -42,3 +42,19 @@ def test_riga_senza_prezzo_scartata():
 def test_senza_token(monkeypatch):
     monkeypatch.delenv("SCOUT_APIFY_TOKEN", raising=False)
     assert apify_subito.scrape(_cfg()) == ([], False)
+
+
+def test_riga_memo23_dicembre_2026():
+    """Formato reale di memo23/subito-real-estate-scraper (giro del 2/12/2026): urn + features di testi."""
+    r = {"type": "listing", "listingId": "666104359", "urn": "id:ad:5ec336f4-194f:list:666104359",
+         "title": "Vende nuova costruzione appartamenti", "description": "San Giovanni Lupatoto, garage doppio",
+         "price": 320000, "priceRaw": "320000 €", "category": "Appartamenti",
+         "features": {"price": "320000 €", "size": "141 mq", "elevator": "Sì", "floor": "Rialzato",
+                      "building_condition": "Nuova costruzione", "room": "3", "bathrooms": "2"},
+         "town": "San Giovanni Lupatoto", "advertiserIsCompany": False, "advertiserName": None,
+         "publishedAt": "2026-12-02 13:03:50",
+         "listingUrl": "https://www.subito.it/appartamenti/vende-nuova-costruzione-appartamenti-verona-666104359.htm"}
+    l = apify_subito.a_listing(r)
+    assert l.uid == "subito:666104359" and l.prezzo == 320000 and l.mq == 141
+    assert l.locali == 3 and l.bagni == 2 and l.ascensore is True and l.privato is True
+    assert l.data_pubblicazione == "2026-12-02" and l.url.endswith("666104359.htm")
