@@ -13,6 +13,7 @@ def test_input_con_url_di_ricerca_per_fascia():
     assert urls and all(u.startswith("https://www.subito.it/annunci-veneto/vendita/") for u in urls)
     assert len(urls) == len(apify_subito.url_ricerca(_cfg())) > 1   # Verona spezzata in fasce
     assert inp["proxyConfiguration"]["apifyProxyCountry"] == "IT"
+    assert inp["searchUrls"] == urls                     # campo obbligatorio dell'actor memo23 (elenco di testi)
 
 
 def test_oggetto_originale_subito():

@@ -69,6 +69,10 @@ def main(argv=None):
     p.add_argument("--comuni", help="tutti (default), verona, hinterland, oppure nomi separati da virgola")
     p.add_argument("--riepilogo", help="file in cui aggiungere la tabella in Markdown (pagina del giro su GitHub)")
 
+    p = sub.add_parser("apify-diagnosi", help="legge da Apify log e input di esecuzioni già fatte o lo schema "
+                                              "di input di un actor (gratis, non avvia nulla)")
+    p.add_argument("voci", nargs="*", help="id di esecuzioni Apify e/o actor (utente/nome)")
+
     p = sub.add_parser("importa-html", help="importa pagine di ricerca salvate dal browser")
     p.add_argument("cartella")
     p.add_argument("--archivia", action="store_true",
@@ -226,7 +230,25 @@ def _esegui(a, cfg, log):
                 sys.exit(f"ERRORE: costo stimato {totale(voci)[0]:.2f} $ oltre la spesa massima scelta "
                          f"({a.spesa_max:.2f} $): giro NON lanciato, nessuna spesa. Scegli meno comuni o "
                          f"meno portali, oppure alza la spesa massima.")
+            if a.spesa_max is not None:
+                # tetto vero, fatto rispettare da Apify: il giro intero non può spendere di più
+                from .scrapers import apify_immobiliare
+                apify_immobiliare.BUDGET = apify_immobiliare.Budget(a.spesa_max)
         scrape_tutto(cfg, st, carica_zone(cfg), siti, comuni)
+        if siti and any(s.endswith("_apify") for s in siti):
+            from .scrapers.apify_immobiliare import BUDGET
+            if BUDGET.massimo is not None:
+                log.info("spesa Apify di questo giro: %.2f $ (massimo %.2f $)", BUDGET.speso, BUDGET.massimo)
+
+    elif a.cmd == "apify-diagnosi":
+        from .apify_diagnosi import diagnosi
+        from .scrapers.apify_immobiliare import token
+        tok = token(cfg)
+        if not tok:
+            sys.exit("ERRORE: manca il token Apify (SCOUT_APIFY_TOKEN)")
+        voci = a.voci or [get(cfg, "apify.attore", "crawloop/immobiliare-it-scraper"),
+                          get(cfg, "subito_apify.attore", "memo23/subito-real-estate-scraper")]
+        print("\n".join(diagnosi(tok, voci)))
 
     elif a.cmd == "stima-costo":
         from .stima_costo import stima, testo

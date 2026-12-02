@@ -52,17 +52,25 @@ class _R:
 
 
 class _Sessione:
-    def __init__(self, righe, stati=("RUNNING", "SUCCEEDED")):
-        self.headers, self.righe, self.stati = {}, righe, list(stati)
+    def __init__(self, righe, stati=("RUNNING", "SUCCEEDED"), log_actor="Finished. Total listings saved: 3",
+                 costo=0.2):
+        self.headers, self.righe, self.stati, self.log_actor, self.costo = {}, righe, list(stati), log_actor, costo
+        self.params = []
 
     def post(self, url, json, timeout, params=None):
         assert params and params["timeout"] > 300          # timeout della run passato ad Apify
         assert "/acts/crawloop~immobiliare-it-scraper/runs" in url
+        self.params.append(params)
         return _R({"data": {"id": "r1", "status": "READY", "defaultDatasetId": "d1"}})
 
     def get(self, url, params=None, timeout=None):
+        if url.endswith("/log"):
+            r = _R(None)
+            r.text = self.log_actor
+            return r
         if "/actor-runs/" in url:
-            return _R({"data": {"id": "r1", "status": self.stati.pop(0), "defaultDatasetId": "d1", "usageTotalUsd": 0.2}})
+            return _R({"data": {"id": "r1", "status": self.stati.pop(0), "defaultDatasetId": "d1",
+                                "usageTotalUsd": self.costo}})
         return _R(self.righe[params["offset"]:params["offset"] + params["limit"]])
 
 
@@ -95,6 +103,8 @@ class _Sess:
 
     def get(self, url, **k):
         import requests
+        if url.endswith("/log"):
+            return _R(None)
         self.n += 1
         if "actor-runs" in url:
             if self.n == 2:
@@ -114,3 +124,46 @@ def test_run_in_timeout_tiene_gli_annunci():
     s = _Sessione([{"id": "1"}, {"id": "2"}], stati=("RUNNING", "TIMED-OUT"))
     righe = ap.esegui_actor("tok", "crawloop/immobiliare-it-scraper", {}, sessione=s, pausa_s=0)
     assert len(righe) == 2 and righe.parziale is True
+
+
+def test_ricerca_fermata_dal_portale_e_parziale():
+    """Immobiliare blocca le pagine dopo la prima: l'actor finisce "SUCCEEDED" ma il suo log dice che si è
+    fermato. Gli annunci letti restano, ma il giro non deve far sparire gli altri."""
+    log_actor = "Search reports 212 listings across 9 pages\nSearch request failed at page 2. Stopping this search."
+    s = _Sessione([{"id": "1"}], log_actor=log_actor)
+    righe = ap.esegui_actor("tok", "crawloop/immobiliare-it-scraper", {}, sessione=s, pausa_s=0)
+    assert len(righe) == 1 and righe.parziale is True
+    s = _Sessione([{"id": "1"}])
+    assert ap.esegui_actor("tok", "crawloop/immobiliare-it-scraper", {}, sessione=s, pausa_s=0).parziale is False
+
+
+def test_spesa_massima_passata_ad_apify(monkeypatch):
+    budget = ap.Budget(1.0)
+    monkeypatch.setattr(ap, "BUDGET", budget)
+    s = _Sessione([{"id": "1"}], costo=0.3)
+    ap.esegui_actor("tok", "crawloop/immobiliare-it-scraper", {}, sessione=s, pausa_s=0)
+    assert s.params[0]["maxTotalChargeUsd"] == 1.0
+    assert budget.speso == 0.3 and budget.prenotato == 0
+    # la seconda esecuzione ha solo il residuo; se arriva al tetto l'elenco è parziale
+    s = _Sessione([{"id": "1"}], costo=0.7)
+    righe = ap.esegui_actor("tok", "crawloop/immobiliare-it-scraper", {}, sessione=s, pausa_s=0)
+    assert s.params[0]["maxTotalChargeUsd"] == 0.7 and righe.parziale is True
+    # finito il budget non parte più nulla (nessuna spesa)
+    import pytest
+    with pytest.raises(ap.ApifyErrore):
+        ap.esegui_actor("tok", "crawloop/immobiliare-it-scraper", {}, sessione=_Sessione([]), pausa_s=0)
+
+
+def test_spesa_divisa_tra_esecuzioni_in_parallelo():
+    b = ap.Budget(1.0)
+    q1 = b.prenota()
+    assert q1 == 1.0
+    import threading
+    quote = []
+    t = threading.Thread(target=lambda: quote.append(b.prenota()))
+    t.start()
+    t.join(0.2)
+    assert not quote                                   # aspetta che la prima restituisca il non speso
+    b.chiudi(q1, 0.4)
+    t.join(5)
+    assert quote == [0.6]
