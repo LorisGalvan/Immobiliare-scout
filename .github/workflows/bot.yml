@@ -49,6 +49,10 @@ on:
         description: "Spesa massima in dollari per i giri Apify: se la stima la supera il giro non parte"
         required: false
         default: "5"
+      recupera_run:
+        description: "Facoltativo, per esperti: id di un'esecuzione Apify già pagata da riscaricare gratis (un solo comune)"
+        required: false
+        default: ""
       siti:
         description: "Facoltativo, per esperti: elenco siti (es. subito,pvp). Se compilato vale al posto della scelta sopra"
         required: false
@@ -76,6 +80,7 @@ jobs:
       COMUNI: ${{ github.event.inputs.comuni || 'Verona e hinterland' }}
       ELENCO_COMUNI: ${{ github.event.inputs.elenco_comuni }}
       SPESA_MAX: ${{ github.event.inputs.spesa_max || '5' }}
+      SCOUT_APIFY_RUN: ${{ github.event.inputs.recupera_run }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

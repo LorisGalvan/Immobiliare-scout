@@ -35,6 +35,13 @@ def esecuzione(s: requests.Session, run_id: str, righe_log: int = 80) -> list[st
     except (requests.RequestException, ValueError, KeyError) as e:
         out.append(f"    input non leggibile ({e})")
     try:
+        righe = _get(s, f"/datasets/{run['defaultDatasetId']}/items",
+                     params={"clean": "true", "format": "json", "limit": 2}).json()
+        for i, r in enumerate(righe or [], 1):
+            out.append(f"    riga {i} del risultato: " + json.dumps(r, ensure_ascii=False)[:3000])
+    except (requests.RequestException, ValueError, KeyError) as e:
+        out.append(f"    righe non leggibili ({e})")
+    try:
         testo = _get(s, f"/actor-runs/{run_id}/log").text.splitlines()
         out.append(f"    ultime {min(righe_log, len(testo))} righe del log dell'actor:")
         out += ["      " + r[:300] for r in testo[-righe_log:]]

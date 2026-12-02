@@ -52,7 +52,7 @@ _AGENZIA = re.compile(r"agenz|azienda|company|professional|business|shop|pro\b",
 
 
 def _privato(r: dict) -> bool | None:
-    for k in ("isCompany", "company", "advertiser.company", "seller.isCompany", "isProfessional"):
+    for k in ("isCompany", "advertiserIsCompany", "company", "advertiser.company", "seller.isCompany", "isProfessional"):
         v = _g(r, k)
         if isinstance(v, bool):
             return not v
@@ -71,17 +71,25 @@ def _privato(r: dict) -> bool | None:
     return None
 
 
+def _originale(r) -> bool:
+    """Oggetto originale di Subito: ``features`` con dentro {"values": [...]} (non testi semplici)."""
+    f = r.get("features") if isinstance(r, dict) else None
+    return (isinstance(r.get("urn"), str) and isinstance(f, dict) and bool(f)
+            and all(isinstance(v, dict) for v in f.values()))
+
+
 def a_listing(r: dict) -> Listing | None:
     if not isinstance(r, dict):
         return None
     # 1) oggetto originale di Subito (come nella pagina): stessa conversione della lettura diretta
-    if isinstance(r.get("urn"), str) and "features" in r:
+    if _originale(r):
         return subito.parse_item(r)
     for k in ("item", "ad", "raw"):
-        if isinstance(r.get(k), dict) and isinstance(r[k].get("urn"), str) and "features" in r[k]:
+        if isinstance(r.get(k), dict) and _originale(r[k]):
             return subito.parse_item(r[k])
+    # memo23 (dicembre 2026): righe piatte con "features" fatte di testi ("size": "60 mq", "room": "2")
     # 2) riga piatta
-    url = str(_g(r, "url", "link", "urls.default") or "")
+    url = str(_g(r, "url", "listingUrl", "link", "urls.default") or "")
     m = re.search(r"(\d{6,})\.htm", url)
     urn = str(_g(r, "urn") or "")
     m2 = re.search(r"(\d+)$", urn)
@@ -93,7 +101,7 @@ def a_listing(r: dict) -> Listing | None:
     titolo = str(_g(r, "title", "subject", "name") or "")
     body = str(_g(r, "description", "body", "text") or "")
     privato = _privato(r)
-    ag = _g(r, "advertiser.name", "seller.name", "agencyName", "agency.name", "shopName", "companyName")
+    ag = _g(r, "advertiserName", "advertiser.name", "seller.name", "agencyName", "agency.name", "shopName", "companyName")
     asc = _g(r, "elevator", "features.elevator")
     data = str(_g(r, "date", "publishedAt", "publicationDate", "createdAt") or "")
     return Listing(
@@ -102,7 +110,7 @@ def a_listing(r: dict) -> Listing | None:
         piano=piano(_g(r, "floor", "features.floor")),
         ascensore=si_no(asc) if isinstance(asc, str) else (asc if isinstance(asc, bool) else None),
         bagni=int(num(_g(r, "bathrooms", "features.bathrooms")) or 0) or None,
-        locali=int(num(_g(r, "rooms", "features.rooms", "room")) or 0) or None,
+        locali=int(num(_g(r, "rooms", "features.rooms", "room", "features.room")) or 0) or None,
         stato=stato(_g(r, "condition", "buildingCondition", "features.building_condition")),
         stato_raw=_g(r, "condition", "buildingCondition", "features.building_condition"),
         privato=privato, agenzia=ag if privato is False else None,
@@ -130,7 +138,15 @@ def scrape(cfg: dict) -> tuple[list[Listing], bool]:
     except (ApifyErrore, requests.RequestException) as e:
         log.error("Subito (Apify): %s", e)
         return [], False
-    res = {l.uid: l for l in map(a_listing, righe) if l}
+    res = {}
+    for r in righe:
+        try:
+            l = a_listing(r)
+        except Exception as e:                 # una riga strana non deve far perdere un giro già pagato
+            log.warning("Subito (Apify): riga non convertita (%s)", e)
+            continue
+        if l:
+            res[l.uid] = l
     # campi dell'actor: servono a sistemare la conversione dopo il primo giro
     chiavi = Counter(k for x in righe if isinstance(x, dict) for k in x)
     log.info("Subito (Apify): campi delle righe: %s", ", ".join(k for k, _ in chiavi.most_common(40)))
