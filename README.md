@@ -453,6 +453,12 @@ comune (es. "Villafranca m3"), quindi mediane, occasioni, aste e frazionabili re
   Ogni comune ha limiti propri più bassi (`hinterland.max_annunci`, una ricerca unica senza fasce di prezzo),
   Wikicasa resta solo per Verona (`wikicasa_pagine: 0`). Un giro su un solo gruppo di comuni non segna come
   rimossi gli annunci degli altri.
+- **Solo alcuni comuni, con stima del costo**: Run workflow → azione "stima costo Apify (gratis, non raccoglie
+  nulla)", comuni "solo i comuni scritti qui sotto" e nella casella i nomi (es. `Villafranca, San Giovanni Lupatoto`).
+  La tabella della stima compare nella pagina del giro. Poi stesso modulo con "Apify: tutti i portali": la stima
+  si ripete e, se supera la "spesa massima" (default 5 $), il giro si ferma prima di spendere. La stima usa gli
+  annunci già in archivio o, per i comuni mai letti, gli abitanti (`stima_costi` in config.yaml, con i prezzi
+  indicativi degli actor). Da riga di comando: `python -m scout stima-costo --comuni villafranca,lupatoto`.
 - **Giro gratuito del mattino** (Subito + aste PVP): comprende già tutti i comuni. Le aste del PVP si dividono
   per comune leggendo la città del lotto (Villafranca di Verona non viene più contata come Verona).
 - Dal PC: `python -m scout scrape --comuni hinterland` (oppure `verona`, o nomi separati da virgola);

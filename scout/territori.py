@@ -110,6 +110,8 @@ def variante(cfg: dict, nome: str) -> dict:
     w = v.setdefault("wikicasa", {})
     w["slug"] = s
     w["pagine"] = int(c.get("wikicasa_pagine", h.get("wikicasa_pagine", 0)))
+    sa = v.setdefault("subito_apify", {})
+    sa["max_annunci"] = int(c.get("max_annunci", h.get("max_annunci", 1000)))
     pa = v.setdefault("portali_apify", {})
     for portale in ("idealista", "casa"):
         pa[portale] = {**(pa.get(portale) or {}), "luogo": c.get("idealista_luogo", c["nome"]),
