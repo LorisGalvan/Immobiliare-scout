@@ -36,6 +36,57 @@ class ApifyErrore(RuntimeError):
     pass
 
 
+# righe del log dell'actor che dicono che la ricerca si è fermata prima della fine (es. Immobiliare
+# che blocca le pagine successive): gli annunci letti valgono, ma l'elenco non è completo
+FERMATO_PRESTO = ("Stopping this search", "Search request failed")
+
+
+class Budget:
+    """Spesa massima di tutto il giro, fatta rispettare da Apify (``maxTotalChargeUsd`` di ogni esecuzione).
+    Le esecuzioni in parallelo si dividono il residuo: ognuna prenota la sua parte all'avvio e
+    restituisce quello che non ha speso alla fine. Così il giro non supera mai il tetto."""
+
+    def __init__(self, massimo: float | None):
+        import threading
+        self.massimo = massimo
+        self.speso = 0.0
+        self.prenotato = 0.0
+        self.cond = threading.Condition()
+
+    def prenota(self, attesa_max_s: float = 3600) -> float | None:
+        if self.massimo is None:
+            return None
+        with self.cond:
+            fine = time.time() + attesa_max_s
+            while self.massimo - self.speso - self.prenotato < 0.05 and self.prenotato > 0 and time.time() < fine:
+                self.cond.wait(timeout=30)
+            quota = round(self.massimo - self.speso - self.prenotato, 2)
+            if quota < 0.05:
+                raise ApifyErrore(f"spesa massima del giro raggiunta ({self.speso:.2f} $ su {self.massimo:.2f} $): "
+                                  "esecuzione non avviata")
+            self.prenotato += quota
+            return quota
+
+    def chiudi(self, quota: float | None, costo: float | None):
+        if quota is None:
+            return
+        with self.cond:
+            self.prenotato -= quota
+            self.speso += costo if isinstance(costo, (int, float)) else quota
+            self.cond.notify_all()
+
+
+def _budget_da_env() -> Budget:
+    v = os.environ.get("SCOUT_APIFY_SPESA_MAX")
+    try:
+        return Budget(float(v.replace(",", "."))) if v else Budget(None)
+    except ValueError:
+        return Budget(None)
+
+
+BUDGET = _budget_da_env()
+
+
 def token(cfg: dict) -> str | None:
     return os.environ.get("SCOUT_APIFY_TOKEN") or (cfg.get("apify") or {}).get("token") or None
 
@@ -55,11 +106,22 @@ def esegui_actor(tok: str, attore: str, input_, attesa_max_s: int = 3600,
         r.raise_for_status()
         run = r.json()["data"]
         log.info("Apify: recupero l'esecuzione %s (stato %s)", run_id, run["status"])
+        quota = None
     else:
         # timeout dell'esecuzione su Apify: senza, vale quello predefinito dell'actor (spesso 5 minuti),
         # troppo poco per un giro completo
-        r = s.post(f"{API}/acts/{attore.replace('/', '~')}/runs", json=input_, timeout=60,
-                   params={"timeout": int(attesa_max_s)})
+        params = {"timeout": int(attesa_max_s)}
+        quota = BUDGET.prenota()
+        if quota is not None:
+            params["maxTotalChargeUsd"] = quota      # tetto di spesa fatto rispettare da Apify
+            log.info("Apify: %s con spesa massima %.2f $", attore, quota)
+        try:
+            r = s.post(f"{API}/acts/{attore.replace('/', '~')}/runs", json=input_, timeout=60, params=params)
+        except requests.RequestException:
+            BUDGET.chiudi(quota, 0.0)
+            raise
+        if r.status_code >= 400:
+            BUDGET.chiudi(quota, 0.0)             # non partita: nessuna spesa
         if r.status_code == 401:
             raise ApifyErrore("token Apify non valido")
         if r.status_code == 402:
@@ -84,7 +146,16 @@ def esegui_actor(tok: str, attore: str, input_, attesa_max_s: int = 3600,
                 raise ApifyErrore(f"rete assente da troppo tempo ({e}). L'esecuzione su Apify è salva: "
                                   f"recuperala con RECUPERA_APIFY.bat, run {run['id']}") from e
             log.warning("Apify: rete non raggiungibile, riprovo (%d/20)", errori)
+    costo = run.get("usageTotalUsd")
+    BUDGET.chiudi(quota, costo)
     parziale = run["status"] != "SUCCEEDED"
+    if quota is not None and isinstance(costo, (int, float)) and costo >= quota * 0.95:
+        log.warning("Apify: %s fermato dal tetto di spesa (%.2f $): elenco parziale", attore, quota)
+        parziale = True
+    if not parziale and _fermato_presto(s, run["id"]):
+        log.warning("Apify: %s dice che la ricerca si è fermata prima della fine (pagine bloccate dal portale): "
+                    "tengo gli annunci letti ma l'elenco è parziale, nessuno viene segnato come sparito", attore)
+        parziale = True
     if run["status"] == "FAILED" or (parziale and not run.get("defaultDatasetId")):
         raise ApifyErrore(f"esecuzione terminata con stato {run['status']}")
     if parziale:
@@ -109,9 +180,18 @@ def esegui_actor(tok: str, attore: str, input_, attesa_max_s: int = 3600,
         offset += 1000
     righe.parziale = parziale
     _salva_grezzi(run.get("id", "run"), righe)
-    costo = run.get("usageTotalUsd")
     log.info("Apify: %d risultati%s", len(righe), f", costo {costo:.2f} $" if isinstance(costo, (int, float)) else "")
     return righe
+
+
+def _fermato_presto(s: requests.Session, run_id: str) -> bool:
+    try:
+        r = s.get(f"{API}/actor-runs/{run_id}/log", timeout=60)
+        r.raise_for_status()
+        coda = r.text[-20000:]
+    except (requests.RequestException, AttributeError, TypeError):
+        return False
+    return isinstance(coda, str) and any(x in coda for x in FERMATO_PRESTO)
 
 
 class Righe(list):

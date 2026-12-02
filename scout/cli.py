@@ -230,7 +230,15 @@ def _esegui(a, cfg, log):
                 sys.exit(f"ERRORE: costo stimato {totale(voci)[0]:.2f} $ oltre la spesa massima scelta "
                          f"({a.spesa_max:.2f} $): giro NON lanciato, nessuna spesa. Scegli meno comuni o "
                          f"meno portali, oppure alza la spesa massima.")
+            if a.spesa_max is not None:
+                # tetto vero, fatto rispettare da Apify: il giro intero non può spendere di più
+                from .scrapers import apify_immobiliare
+                apify_immobiliare.BUDGET = apify_immobiliare.Budget(a.spesa_max)
         scrape_tutto(cfg, st, carica_zone(cfg), siti, comuni)
+        if siti and any(s.endswith("_apify") for s in siti):
+            from .scrapers.apify_immobiliare import BUDGET
+            if BUDGET.massimo is not None:
+                log.info("spesa Apify di questo giro: %.2f $ (massimo %.2f $)", BUDGET.speso, BUDGET.massimo)
 
     elif a.cmd == "apify-diagnosi":
         from .apify_diagnosi import diagnosi

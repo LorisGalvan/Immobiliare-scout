@@ -41,7 +41,8 @@ def input_actor(cfg: dict) -> dict:
     p = cfg.get("subito_apify") or {}
     urls = url_ricerca(cfg)
     max_ = int(p.get("max_annunci", 1500))
-    return {"startUrls": [{"url": u} for u in urls], "urls": urls,
+    # memo23/subito-real-estate-scraper (dicembre 2026) vuole "searchUrls" (elenco di indirizzi, obbligatorio)
+    return {"searchUrls": urls, "startUrls": [{"url": u} for u in urls], "urls": urls,
             "maxItems": max_, "maxResults": max_, "includeDetails": bool(p.get("descrizione", True)),
             "proxyConfiguration": PROXY, **(p.get("input_extra") or {})}
 
