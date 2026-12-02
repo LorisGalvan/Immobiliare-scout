@@ -31,6 +31,7 @@ on:
           - "Apify: Subito (circa 2-5 $)"
           - "solo microzone dei comuni nuovi (gratis, nessuna raccolta)"
           - "controllo zone degli annunci (gratis, non modifica nulla)"
+          - "diagnosi Apify (gratis: log di esecuzioni e campi degli actor, nella casella siti)"
       comuni:
         description: "Quali comuni (i giri Apify costano in proporzione)"
         type: choice
@@ -83,7 +84,14 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
 
+      - name: Diagnosi Apify (gratis, non avvia nulla)
+        if: startsWith(env.AZIONE, 'diagnosi Apify')
+        run: |
+          if [ -z "$SCOUT_APIFY_TOKEN" ]; then echo "::error::Serve il segreto SCOUT_APIFY_TOKEN."; exit 1; fi
+          python -m scout apify-diagnosi $(echo "$SITI_MANUALI" | tr ',' ' ')
+
       - name: Microzone dei comuni nuovi (da OpenStreetMap, solo se mancano)
+        if: "!startsWith(env.AZIONE, 'diagnosi Apify')"
         # se OpenStreetMap è lento il giro va avanti lo stesso
         timeout-minutes: ${{ startsWith(github.event.inputs.azione || '', 'solo microzone') && 120 || 45 }}
         continue-on-error: true
@@ -94,7 +102,7 @@ jobs:
           python -m scout zone-hinterland --minuti "$MINUTI" || echo "::warning::Microzone non disegnate (OpenStreetMap non risponde): si riprova al prossimo giro"
 
       - name: Salva nel progetto le microzone disegnate
-        if: always()
+        if: always() && !startsWith(env.AZIONE, 'diagnosi Apify')
         continue-on-error: true
         run: |
           git add data/zone/*.geojson
@@ -106,6 +114,7 @@ jobs:
 
       - name: Controllo segreti e archivio online
         id: pronto
+        if: "!startsWith(env.AZIONE, 'diagnosi Apify')"
         run: |
           # Il giro automatico del mattino, finché la preparazione non è finita, si salta in silenzio
           # (niente email di errore ogni giorno); lanciato a mano invece spiega cosa manca.
