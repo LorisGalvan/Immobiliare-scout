@@ -167,3 +167,45 @@ export interface NotaPipeline {
   fase: FasePipeline | null;
   creato: string;
 }
+
+// ---------------------------------------------------------------- Trend vendite (migrazione 005)
+/** Immobile sparito da tutti i portali (doppioni uniti): probabilmente venduto o ritirato. */
+export interface Venduto {
+  uid: string;
+  territorio: string;
+  comune: string | null;
+  microzona: string | null;
+  tipologia: string | null;
+  fascia: string | null;
+  mq: number | null;
+  locali: number | null;
+  piano: string | null;
+  stato: string | null;
+  privato: boolean | null;
+  agenzia: string | null;
+  titolo: string | null;
+  indirizzo: string | null;
+  url: string | null;
+  source: string | null;
+  fonti: string[];
+  lat: number | null;
+  lon: number | null;
+  prezzo_iniziale: number | null;
+  prezzo_finale: number | null;
+  prezzo_mq_finale: number | null;
+  ribasso_pct: number | null;
+  n_ribassi: number | null;
+  first_seen: string | null;
+  last_seen: string | null;
+  removed_at: string;
+  giorni_online: number | null;
+  doppioni: string[];
+}
+
+export interface ControlloFonte {
+  territorio: string;
+  fonte: string;
+  ultimo_giro: string | null;
+  ultimo_completo: string | null;
+  rimossi_totali: number | null;
+}

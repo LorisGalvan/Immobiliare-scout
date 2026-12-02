@@ -78,7 +78,8 @@ def ingest(cfg, storage: Storage, listings: list[Listing], zone: MicrozoneSet,
     for comune, ok in per_comune.items():
         visti = {l.uid for l in listings if norm(l.comune) == norm(comune)}
         if ok and visti:
-            rimossi += storage.segna_rimossi(fonte, visti, comune=comune, principale=princ)
+            rimossi += storage.segna_rimossi(fonte, visti, comune=comune, principale=princ,
+                                             max_pct=float(get(cfg, "rimossi.max_pct", 40)))
     tutto = bool(per_comune) and all(per_comune.values())
     storage.log_esecuzione(fonte, len(listings), len(stats["nuovi"]), len(stats["ribassi"]),
                            len(rimossi), tutto)

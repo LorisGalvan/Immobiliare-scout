@@ -234,6 +234,13 @@ controllo_zona:
 # ---------------------------------------------------------------------
 #  ANALISI
 # ---------------------------------------------------------------------
+# Annunci spariti dai portali (pagina "Trend vendite"). Un annuncio si segna rimosso solo se il giro
+# della sua fonte è stato completo. Se in un giro sparisce più di questa percentuale degli annunci
+# attivi di una fonte (filtri cambiati, sito che risponde a metà...), il giro è sospetto e non si
+# segna nessuno.
+rimossi:
+  max_pct: 40
+
 analisi:
   fasce_mq:                # [min, max) - etichetta come nei tuoi Excel
     - [30, 50, "30/50"]

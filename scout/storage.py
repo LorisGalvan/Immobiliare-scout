@@ -83,15 +83,24 @@ class Storage:
         return stats
 
     def segna_rimossi(self, source: str, visti: set[str], giorno: str | None = None,
-                      comune: str | None = None, principale: str | None = None) -> list[str]:
+                      comune: str | None = None, principale: str | None = None,
+                      max_pct: float | None = None, min_n: int = 20) -> list[str]:
         """Da chiamare solo se lo scraping della fonte è stato completo.
-        Con ``comune`` tocca solo gli annunci di quel comune (quelli senza comune contano come ``principale``)."""
+        Con ``comune`` tocca solo gli annunci di quel comune (quelli senza comune contano come ``principale``).
+        ``max_pct``: se in un colpo sparirebbe più di questa percentuale degli annunci attivi (e almeno
+        ``min_n``), il giro è sospetto (filtri cambiati, sito a metà) e non si segna nessuno."""
         giorno = giorno or oggi()
         rows = self.conn.execute("SELECT uid, comune FROM annunci WHERE source=? AND attivo=1", (source,)).fetchall()
         if comune:
             from .territori import norm
             rows = [r for r in rows if norm(r["comune"] or principale or comune) == norm(comune)]
         rimossi = [r["uid"] for r in rows if r["uid"] not in visti]
+        if max_pct is not None and rows and len(rimossi) >= min_n and len(rimossi) > len(rows) * max_pct / 100:
+            import logging
+            logging.getLogger(__name__).warning(
+                "%s%s: spariti %d annunci su %d attivi (oltre il %g%%): giro sospetto, non li segno come rimossi",
+                source, f" ({comune})" if comune else "", len(rimossi), len(rows), max_pct)
+            return []
         self.conn.executemany("UPDATE annunci SET attivo=0, removed_at=? WHERE uid=?",
                               [(giorno, u) for u in rimossi])
         self.conn.commit()
