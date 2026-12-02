@@ -70,13 +70,35 @@ def schema_input(s: requests.Session, attore: str) -> list[str]:
     return out
 
 
+def cerca(s: requests.Session, testo: str) -> list[str]:
+    """Actor dello store Apify che corrispondono a ``testo``: utenti, esecuzioni riuscite/fallite negli
+    ultimi 30 giorni, prezzo e voto (per scegliere uno scraper senza provarlo a pagamento)."""
+    r = _get(s, "/store", params={"search": testo, "limit": 30}).json()["data"]["items"]
+    out = [f"=== store Apify: '{testo}' ({len(r)} actor)"]
+    for a in r:
+        st = a.get("stats") or {}
+        run30 = st.get("publicActorRunStats30Days") or {}
+        tot = sum(v for k, v in run30.items() if isinstance(v, int) and k != "TOTAL") or run30.get("TOTAL")
+        ok = run30.get("SUCCEEDED")
+        perc = f"{ok / tot * 100:.0f}%" if ok is not None and tot else "?"
+        prezzo = a.get("currentPricingInfo") or {}
+        out.append(f"  {a.get('username')}/{a.get('name')} | utenti 30gg {st.get('totalUsers30Days')} | "
+                   f"esecuzioni 30gg {json.dumps(run30)} (riuscite {perc}) | voto {a.get('actorReviewRating')} "
+                   f"({a.get('actorReviewCount')} recensioni) | prezzo {json.dumps(prezzo, ensure_ascii=False)[:300]} | "
+                   f"modificato {a.get('modifiedAt') or st.get('lastRunStartedAt')}")
+    return out
+
+
 def diagnosi(tok: str, voci: list[str]) -> list[str]:
     s = requests.Session()
     s.headers["Authorization"] = f"Bearer {tok}"
     out = []
     for v in voci:
         try:
-            out += schema_input(s, v) if "/" in v else esecuzione(s, v)
+            if v.startswith("cerca:"):
+                out += cerca(s, v[6:])
+            else:
+                out += schema_input(s, v) if "/" in v else esecuzione(s, v)
         except (requests.RequestException, ValueError, KeyError) as e:
             out.append(f"=== {v}: non leggibile ({e})")
     return out
