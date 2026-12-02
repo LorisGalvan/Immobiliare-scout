@@ -8,6 +8,9 @@ from pathlib import Path
 
 from .config import get, load_config, resolve
 
+# i portali del giro Apify completo (Wikicasa si legge solo dove è attivo, Facebook a parte)
+TUTTI_APIFY = "immobiliare_apify,idealista_apify,casa_apify,subito_apify,wikicasa_apify"
+
 
 def _setup_log(cfg, verbose: bool):
     logdir = resolve(cfg, "data/log")
@@ -58,6 +61,13 @@ def main(argv=None):
     p = sub.add_parser("scrape", help="scarica gli annunci dai siti attivi")
     p.add_argument("--siti", help="es. immobiliare,subito")
     p.add_argument("--comuni", help="tutti (default), verona, hinterland, oppure nomi separati da virgola")
+    p.add_argument("--spesa-max", type=float, default=None,
+                   help="dollari: se la stima del costo Apify li supera il giro non parte (non si spende nulla)")
+
+    p = sub.add_parser("stima-costo", help="stima quanto costerebbe un giro Apify (non spende nulla)")
+    p.add_argument("--siti", default=TUTTI_APIFY, help=f"default: {TUTTI_APIFY}")
+    p.add_argument("--comuni", help="tutti (default), verona, hinterland, oppure nomi separati da virgola")
+    p.add_argument("--riepilogo", help="file in cui aggiungere la tabella in Markdown (pagina del giro su GitHub)")
 
     p = sub.add_parser("importa-html", help="importa pagine di ricerca salvate dal browser")
     p.add_argument("cartella")
@@ -206,7 +216,26 @@ def _esegui(a, cfg, log):
 
     elif a.cmd == "scrape":
         st = Storage(resolve(cfg, cfg["database"]))
-        scrape_tutto(cfg, st, carica_zone(cfg), a.siti.split(",") if a.siti else None, _comuni(cfg, a.comuni))
+        siti = a.siti.split(",") if a.siti else None
+        comuni = _comuni(cfg, a.comuni)
+        if siti and any(s.endswith("_apify") for s in siti):
+            from .stima_costo import stima, testo, totale
+            voci = stima(cfg, st, siti, comuni)
+            log.info("stima del costo prima di partire:\n%s", testo(voci))
+            if a.spesa_max is not None and totale(voci)[0] > a.spesa_max:
+                sys.exit(f"ERRORE: costo stimato {totale(voci)[0]:.2f} $ oltre la spesa massima scelta "
+                         f"({a.spesa_max:.2f} $): giro NON lanciato, nessuna spesa. Scegli meno comuni o "
+                         f"meno portali, oppure alza la spesa massima.")
+        scrape_tutto(cfg, st, carica_zone(cfg), siti, comuni)
+
+    elif a.cmd == "stima-costo":
+        from .stima_costo import stima, testo
+        st = Storage(resolve(cfg, cfg["database"]))
+        voci = stima(cfg, st, a.siti.split(","), _comuni(cfg, a.comuni))
+        print(testo(voci))
+        if a.riepilogo:
+            with open(a.riepilogo, "a", encoding="utf-8") as f:
+                f.write(testo(voci, markdown=True) + "\n")
 
     elif a.cmd == "importa-html":
         from .importa import importa_html

@@ -22,7 +22,9 @@ on:
         default: "solo ricalcolo e pubblicazione"
         options:
           - "solo ricalcolo e pubblicazione"
+          - "stima costo Apify (gratis, non raccoglie nulla)"
           - "raccolta gratuita (Subito + aste PVP)"
+          - "Apify: tutti i portali (fai prima la stima)"
           - "Apify: Immobiliare (circa 2-5 $)"
           - "Apify: Idealista + Casa.it (circa 2 $)"
           - "Apify: Wikicasa (circa 3-4 $)"
@@ -37,6 +39,15 @@ on:
           - "Verona e hinterland"
           - "solo Verona"
           - "solo hinterland"
+          - "solo i comuni scritti qui sotto"
+      elenco_comuni:
+        description: "Comuni scelti, separati da virgola (es. Villafranca, San Giovanni Lupatoto). Vale con \"solo i comuni scritti qui sotto\""
+        required: false
+        default: ""
+      spesa_max:
+        description: "Spesa massima in dollari per i giri Apify: se la stima la supera il giro non parte"
+        required: false
+        default: "5"
       siti:
         description: "Facoltativo, per esperti: elenco siti (es. subito,pvp). Se compilato vale al posto della scelta sopra"
         required: false
@@ -62,6 +73,8 @@ jobs:
       AZIONE: ${{ github.event.inputs.azione || 'raccolta gratuita (Subito + aste PVP)' }}
       SITI_MANUALI: ${{ github.event.inputs.siti }}
       COMUNI: ${{ github.event.inputs.comuni || 'Verona e hinterland' }}
+      ELENCO_COMUNI: ${{ github.event.inputs.elenco_comuni }}
+      SPESA_MAX: ${{ github.event.inputs.spesa_max || '5' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -111,7 +124,19 @@ jobs:
           case "$AZIONE" in "solo microzone"*)
             echo "Solo microzone: nessuna raccolta e nessuna pubblicazione."; echo "ok=false" >> "$GITHUB_OUTPUT"; exit 0 ;;
           esac
-          case "$AZIONE" in "controllo zone"*) echo "solo_controllo=true" >> "$GITHUB_OUTPUT" ;; esac
+          case "$AZIONE" in "controllo zone"*|"stima costo"*) echo "solo_controllo=true" >> "$GITHUB_OUTPUT" ;; esac
+          # comuni del giro, per lo scraper: tutti / verona / hinterland / nomi separati da virgola
+          case "$COMUNI" in
+            "solo Verona") QUALI="verona" ;;
+            "solo hinterland") QUALI="hinterland" ;;
+            "solo i comuni scritti"*)
+              QUALI="$ELENCO_COMUNI"
+              if [ -z "$(echo "$QUALI" | tr -d ' ,')" ]; then
+                echo "::error::Hai scelto \"solo i comuni scritti qui sotto\" ma la casella dei comuni è vuota."; exit 1
+              fi ;;
+            *) QUALI="tutti" ;;
+          esac
+          echo "QUALI=$QUALI" >> "$GITHUB_ENV"
           if [ -n "$manca" ]; then
             if [ "${{ github.event_name }}" = "schedule" ]; then
               echo "::notice::Giro automatico saltato. $manca"
@@ -139,14 +164,21 @@ jobs:
           EOF
 
       - name: Controllo zone degli annunci (non modifica nulla)
-        if: steps.pronto.outputs.ok == 'true' && steps.pronto.outputs.solo_controllo == 'true'
+        if: steps.pronto.outputs.ok == 'true' && steps.pronto.outputs.solo_controllo == 'true' && startsWith(env.AZIONE, 'controllo zone')
         run: python -m scout controllo-zone --uid $SITI_MANUALI
+
+      - name: Stima del costo Apify (non raccoglie nulla, non spende nulla)
+        if: steps.pronto.outputs.ok == 'true' && startsWith(env.AZIONE, 'stima costo')
+        run: |
+          SITI="${SITI_MANUALI:-immobiliare_apify,idealista_apify,casa_apify,subito_apify,wikicasa_apify}"
+          python -m scout stima-costo --siti "$SITI" --comuni "$QUALI" --riepilogo "$GITHUB_STEP_SUMMARY"
 
       - name: Raccolta annunci
         if: steps.pronto.outputs.ok == 'true' && steps.pronto.outputs.solo_controllo != 'true'
         run: |
           case "$AZIONE" in
             "raccolta gratuita"*) SITI="subito,pvp" ;;
+            "Apify: tutti i portali"*) SITI="immobiliare_apify,idealista_apify,casa_apify,subito_apify,wikicasa_apify" ;;
             "Apify: Immobiliare"*) SITI="immobiliare_apify" ;;
             "Apify: Idealista"*) SITI="idealista_apify,casa_apify" ;;
             "Apify: Wikicasa"*) SITI="wikicasa_apify" ;;
@@ -160,13 +192,14 @@ jobs:
               echo "::error::Per i giri con Apify serve il segreto SCOUT_APIFY_TOKEN."; exit 1
             fi ;;
           esac
-          case "$COMUNI" in
-            "solo Verona") QUALI="verona" ;;
-            "solo hinterland") QUALI="hinterland" ;;
-            *) QUALI="tutti" ;;
+          SPESA=()
+          case "$SITI" in *apify*)
+            # stima nella pagina del giro; se supera la spesa massima lo scraper si ferma prima di spendere
+            python -m scout stima-costo --siti "$SITI" --comuni "$QUALI" --riepilogo "$GITHUB_STEP_SUMMARY" || true
+            SPESA=(--spesa-max "$(echo "$SPESA_MAX" | tr ',' '.')") ;;
           esac
           set -o pipefail
-          python -m scout scrape --siti "$SITI" --comuni "$QUALI" 2>&1 | tee raccolta.log
+          python -m scout scrape --siti "$SITI" --comuni "$QUALI" "${SPESA[@]}" 2>&1 | tee raccolta.log
           if grep -q "Subito: .*blocca le richieste" raccolta.log; then
             echo "::warning::Subito ha rifiutato il bot (HTTP 403 della rete Akamai sui computer di GitHub): oggi nessun annuncio nuovo da Subito."
           fi

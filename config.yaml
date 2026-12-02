@@ -47,7 +47,8 @@ hinterland:
     - Lavagno
     - Buttapietra
   # limiti per ogni comune (molto più piccoli di Verona): tengono basso il costo dei giri Apify
-  max_annunci: 1000       # Immobiliare, Idealista, Casa.it: se un comune li raggiunge, il log lo dice
+  max_annunci: 600        # per portale (Immobiliare, Idealista, Casa.it, Subito): tetto di spesa; se un comune
+                          # li raggiunge il log lo dice e nessun annuncio di quel comune viene segnato come sparito
   max_aste: 100
   fasce_prezzo: []        # una ricerca unica per comune (Verona invece è spezzata in fasce)
   wikicasa_pagine: 0      # 0 = Wikicasa solo per Verona (a Verona tutti annunci di agenzie, ed è il più caro)
@@ -89,7 +90,27 @@ scraping:
     pvp: true              # Portale Vendite Pubbliche (aste giudiziarie ufficiali): vedi aste_pvp
     immobiliare_apify: false   # Immobiliare tramite Apify (a pagamento, serve il token): vedi sezione apify
     facebook_apify: false      # Facebook Marketplace tramite Apify (a pagamento): vedi sezione facebook
-    wikicasa_apify: false      # Wikicasa tramite Apify (molti privati, a pagamento): vedi sezione wikicasa
+    wikicasa_apify: false      # Stima del costo dei giri Apify (azione "stima costo" su GitHub, e prima di ogni giro a pagamento).
+# Prezzi indicativi degli actor in dollari ogni 1.000 annunci: se Apify cambia i prezzi basta correggerli qui.
+stima_costi:
+  usd_ogni_1000: {immobiliare: 2.5, idealista: 1.0, casa: 1.5, subito: 2.5, wikicasa: 3.5, facebook: 15.0}
+  # per i comuni mai letti da un portale si stima in proporzione agli abitanti (rispetto a Verona)
+  abitanti:
+    Verona: 255000
+    San Giovanni Lupatoto: 25600
+    San Martino Buon Albergo: 15900
+    Villafranca di Verona: 33700
+    Bussolengo: 20600
+    Sona: 18300
+    Sommacampagna: 15100
+    Pescantina: 17400
+    Negrar di Valpolicella: 16900
+    Castel d'Azzano: 12000
+    Grezzana: 10800
+    Lavagno: 8600
+    Buttapietra: 7000
+
+# Wikicasa tramite Apify (molti privati, a pagamento): vedi sezione wikicasa
   # Dettaglio annuncio (descrizione completa, data, ascensore...) solo per
   # occasioni e candidati frazionamento, per limitare le richieste.
   scarica_dettaglio: true
