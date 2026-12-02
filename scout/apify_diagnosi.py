@@ -60,7 +60,9 @@ def schema_input(s: requests.Session, attore: str) -> list[str]:
     if isinstance(schema, str):
         schema = json.loads(schema)
     obbl = set(schema.get("required") or [])
-    out = [f"=== {attore}: campi di input (* = obbligatorio)"]
+    out = [f"=== {attore}: campi di input (* = obbligatorio)",
+           "    prezzo: " + json.dumps(act.get("pricingInfos", [])[-1:] or act.get("currentPricingInfo"), ensure_ascii=False)[:2500],
+           "    statistiche: " + json.dumps(act.get("stats"), ensure_ascii=False)[:1500]]
     for nome, p in (schema.get("properties") or {}).items():
         extra = {k: p[k] for k in ("editor", "default", "prefill", "example", "enum") if k in p}
         out.append(f"    {'*' if nome in obbl else ' '} {nome} ({p.get('type')}) {p.get('title', '')} "
