@@ -5,6 +5,7 @@ import {
   caricaDataset, notePipeline as caricaNote, pipeline as caricaPipeline, territori as listaTerritori,
   valutazioni as caricaValutazioni,
 } from "./data";
+import { conteggioComuni, filtraPerComune, type ConteggioComune } from "./comuni";
 import type { Dataset, NotaPipeline, Valutazione, VocePipeline } from "./types";
 
 // ------------------------------------------------------------------ Auth
@@ -40,7 +41,15 @@ interface DataCtx {
   territori: string[];
   territorio: string | null;
   setTerritorio: (t: string) => void;
+  /** dati del comune scelto nel menu in alto (tutti se nessuno è scelto) */
   dataset: Dataset | null;
+  /** dati di tutti i comuni: per le pagine raggiunte da un link (scheda annuncio, microzona, pipeline) */
+  tutto: Dataset | null;
+  /** comuni presenti con il numero di annunci attivi; il principale per primo */
+  comuni: ConteggioComune[];
+  /** comune scelto nel menu in alto; "" = tutti */
+  comune: string;
+  setComune: (c: string) => void;
   errore: string | null;
   caricamento: boolean;
   soglia: number;
@@ -62,7 +71,8 @@ const scrivi = (k: string, v: string) => { try { localStorage.setItem(k, v); } c
 export function DataProvider({ children }: { children: ReactNode }) {
   const [territori, setTerritori] = useState<string[]>([]);
   const [territorio, setTerritorioS] = useState<string | null>(leggi("scout-territorio"));
-  const [dataset, setDataset] = useState<Dataset | null>(null);
+  const [tutto, setDataset] = useState<Dataset | null>(null);
+  const [comuneScelto, setComuneS] = useState<string>(leggi("scout-comune") ?? "");
   const [errore, setErrore] = useState<string | null>(null);
   const [caricamento, setCaricamento] = useState(true);
   const [soglia, setSogliaS] = useState<number>(Number(leggi("scout-soglia")) || NaN);
@@ -106,13 +116,19 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }, []);
   useEffect(() => { ricaricaPipeline(); }, [ricaricaPipeline]);
 
+  const comuni = useMemo(() => (tutto ? conteggioComuni(tutto) : []), [tutto]);
+  // un comune salvato che non ha più annunci (o di un altro territorio) vale come "tutti"
+  const comune = comuni.some((c) => c.nome === comuneScelto) ? comuneScelto : "";
+  const dataset = useMemo(() => (tutto && comune ? filtraPerComune(tutto, comune) : tutto), [tutto, comune]);
+
   const value = useMemo<DataCtx>(() => ({
-    territori, territorio, dataset, errore, caricamento, valutazioni, ricaricaValutazioni,
+    territori, territorio, dataset, tutto, comuni, comune, errore, caricamento, valutazioni, ricaricaValutazioni,
     pipeline, note, errorePipeline, ricaricaPipeline,
+    setComune: (c) => { scrivi("scout-comune", c); setComuneS(c); },
     setTerritorio: (t) => { scrivi("scout-territorio", t); setTerritorioS(t); },
     soglia: isNaN(soglia) ? (dataset?.soglia ?? -15) : soglia,
     setSoglia: (s) => { scrivi("scout-soglia", String(s)); setSogliaS(s); },
-  }), [territori, territorio, dataset, errore, caricamento, soglia, valutazioni, ricaricaValutazioni, pipeline, note, errorePipeline, ricaricaPipeline]);
+  }), [territori, territorio, dataset, tutto, comuni, comune, errore, caricamento, soglia, valutazioni, ricaricaValutazioni, pipeline, note, errorePipeline, ricaricaPipeline]);
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }
 export const useData = () => useContext(DataContext);

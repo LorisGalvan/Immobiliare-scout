@@ -19,7 +19,8 @@ function Riga({ k, v }: { k: string; v: React.ReactNode }) {
 export default function Annuncio() {
   const { uid = "" } = useParams();
   const nav = useNavigate();
-  const { dataset, valutazioni, ricaricaValutazioni, pipeline, note, errorePipeline, ricaricaPipeline } = useData();
+  // la scheda si apre anche se l'annuncio è di un comune diverso da quello scelto in alto
+  const { tutto: dataset, valutazioni, ricaricaValutazioni, pipeline, note, errorePipeline, ricaricaPipeline } = useData();
   const { utente } = useAuth();
   const [storia, setStoria] = useState<Prezzo[]>([]);
   const a = dataset?.annunci.find((x) => x.uid === uid) ?? dataset?.aste.find((x) => x.uid === uid);

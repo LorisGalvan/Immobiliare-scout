@@ -3,6 +3,7 @@ import { DEMO } from "../lib/supabase";
 import { useAuth, useData } from "../lib/store";
 import { ICONE, Icona } from "./ui";
 import Chat from "./Chat";
+import { nomeCorto } from "../lib/comuni";
 
 const VOCI = [
   { to: "/", label: "Panoramica", corto: "Home", icona: ICONE.home, end: true },
@@ -19,7 +20,8 @@ const VOCI = [
 
 export default function Layout() {
   const { utente, esci } = useAuth();
-  const { territori, territorio, setTerritorio } = useData();
+  const { territori, territorio, setTerritorio, comuni, comune, setComune } = useData();
+  const totale = comuni.reduce((s, c) => s + c.attivi, 0);
   return (
     <div className="min-h-screen pb-20 md:pb-0">
       {DEMO && (
@@ -48,10 +50,21 @@ export default function Layout() {
               <select className="input w-auto py-1.5" value={territorio ?? ""} onChange={(e) => setTerritorio(e.target.value)}>
                 {territori.map((t) => <option key={t}>{t}</option>)}
               </select>
-            ) : (
+            ) : comuni.length < 2 ? (
               <span className="text-sm font-medium text-slate-600">{territorio}</span>
+            ) : null}
+            {comuni.length > 1 && (
+              <label className="flex items-center gap-1.5" title="Mostra solo gli annunci di un comune (vale per tutte le pagine)">
+                
+                <span className="sr-only">Comune</span>
+                <select className={`input w-auto max-w-[11rem] py-1.5 font-medium sm:max-w-none ${comune ? "border-brand-600 text-brand-700" : ""}`}
+                  value={comune} onChange={(e) => setComune(e.target.value)}>
+                  <option value="">Tutti i comuni ({totale})</option>
+                  {comuni.map((c) => <option key={c.nome} value={c.nome}>{nomeCorto(c.nome)} ({c.attivi})</option>)}
+                </select>
+              </label>
             )}
-            <span className="hidden text-xs text-slate-400 lg:inline">{utente?.email}</span>
+            <span className="hidden text-xs text-slate-400 2xl:inline">{utente?.email}</span>
             {!DEMO && (
               <>
                 <NavLink to="/password" className="btn-ghost hidden px-2 text-xs sm:inline-flex" title="Cambia password">Password</NavLink>

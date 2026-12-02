@@ -1,3 +1,4 @@
+import { comuneDi, comuneZone } from "../lib/comuni";
 import { useMemo, useState } from "react";
 import { useFiltri } from "../lib/filtri";
 import { Link } from "react-router-dom";
@@ -13,7 +14,7 @@ type Filtro = "in_corso" | FasePipeline;
 const ORDINE = Object.fromEntries(FASI.map((f, i) => [f.v, i])) as Record<FasePipeline, number>;
 
 export default function Pipeline() {
-  const { pipeline, note, errorePipeline, dataset } = useData();
+  const { pipeline: tutta, note, errorePipeline, tutto: dataset, comune } = useData();
   const { f, imposta } = useFiltri("pipeline", { fase: "in_corso" });
   const filtro = (f.fase === "in_corso" || FASI.some((x) => x.v === f.fase) ? f.fase : "in_corso") as Filtro;
   const setFiltro = (v: Filtro) => imposta("fase", v);
@@ -23,6 +24,15 @@ export default function Pipeline() {
     for (const a of [...(dataset?.annunci ?? []), ...(dataset?.aste ?? [])]) m.set(a.uid, a);
     return m;
   }, [dataset]);
+  // col comune scelto in alto restano gli immobili di quel comune (e quelli che non si sa più di dove sono)
+  const pipeline = useMemo(() => {
+    if (!comune || !dataset) return tutta;
+    const zone = comuneZone(dataset);
+    return tutta.filter((p) => {
+      const a = vivi.get(p.uid);
+      return !a || comuneDi(a, zone, dataset.territorio) === comune;
+    });
+  }, [tutta, comune, dataset, vivi]);
   const notePer = useMemo(() => {
     const m = new Map<string, NotaPipeline[]>();
     for (const n of note) { const l = m.get(n.uid); if (l) l.push(n); else m.set(n.uid, [n]); }

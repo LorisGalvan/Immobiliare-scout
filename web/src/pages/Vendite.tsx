@@ -29,11 +29,11 @@ const giorniTra = (a: string, b: string) =>
   Math.round((new Date(b + "T00:00:00").getTime() - new Date(a + "T00:00:00").getTime()) / 86400000);
 
 export default function Vendite() {
-  const { dataset, territorio, valutazioni, pipeline } = useData();
+  const { dataset, territorio, valutazioni, pipeline, comune } = useData();
   const [righe, setRighe] = useState<Venduto[] | null>(null);
   const [controlli, setControlli] = useState<ControlloFonte[]>([]);
   const [errore, setErrore] = useState<string | null>(null);
-  const { f, imposta, azzera, attivi } = useFiltri("vendite", { periodo: 180, comune: "", zona: "", stato: "", fascia: "" });
+  const { f, imposta, azzera, attivi } = useFiltri("vendite", { periodo: 180, zona: "", stato: "", fascia: "" });
 
   useEffect(() => {
     if (!territorio) return;
@@ -45,14 +45,13 @@ export default function Vendite() {
 
   const team = useMemo(() => perAnnuncio(valutazioni), [valutazioni]);
   const fasePipeline = useMemo(() => new Map(pipeline.map((p) => [p.uid, p.fase])), [pipeline]);
-  const comuni = useMemo(() => [...new Set((righe ?? []).map((r) => r.comune).filter(Boolean) as string[])].sort(), [righe]);
   const da = f.periodo ? giorniFa(f.periodo) : "";
 
   // filtri comuni a tutto (tranne la zona, che filtra solo l'elenco in fondo)
   const base = useMemo(() => (righe ?? []).filter((r) =>
-    (!da || r.removed_at >= da) && (!f.comune || r.comune === f.comune) &&
+    (!da || r.removed_at >= da) && (!comune || (r.comune || dataset?.territorio) === comune) &&
     (!f.stato || (f.stato === "ristrutturato" ? r.stato === "ottimo" || r.stato === "nuovo" : r.stato === f.stato)) &&
-    (!f.fascia || r.fascia === f.fascia)), [righe, da, f.comune, f.stato, f.fascia]);
+    (!f.fascia || r.fascia === f.fascia)), [righe, da, comune, dataset?.territorio, f.stato, f.fascia]);
   const lista = useMemo(() => base.filter((r) => !f.zona || (r.microzona ?? "") === f.zona), [base, f.zona]);
 
   // mesi coperti dal periodo (per i "mesi di offerta"): dal primo sparito visto a oggi
@@ -133,12 +132,6 @@ export default function Vendite() {
             {p.label}
           </button>
         ))}
-        {comuni.length > 1 && (
-          <select className="input w-auto" value={f.comune} onChange={(e) => imposta("comune", e.target.value)}>
-            <option value="">Tutti i comuni</option>
-            {comuni.map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
-        )}
         <select className="input w-auto" value={f.fascia} onChange={(e) => imposta("fascia", e.target.value)}>
           <option value="">Tutte le metrature</option>
           {dataset.fasce.map((x) => <option key={x} value={x}>{x} mq</option>)}
