@@ -9,7 +9,7 @@ import { ICONE, Icona, Kpi, Legenda, Titolo, Vuoto } from "../components/ui";
 
 export default function Zona() {
   const { nome = "" } = useParams();
-  const { dataset, soglia } = useData();
+  const { tutto: dataset, soglia } = useData();
   const zona = dataset?.zone.find((z) => z.nome === nome);
   const annunci = useMemo(() => dataset?.annunci.filter((a) => a.microzona === nome) ?? [], [dataset, nome]);
   const valori = useMemo(() => {
@@ -21,7 +21,7 @@ export default function Zona() {
   if (!dataset) return null;
   if (!zona) return <Vuoto>Microzona non trovata. <Link to="/microzone" className="text-brand-600">Torna all'elenco</Link></Vuoto>;
   const med = dataset.mediane.filter((m) => m.microzona === nome);
-  const link = linkRicerca(zona, slug(dataset.territorio));
+  const link = linkRicerca(zona, slug(typeof zona.props?.comune === "string" && zona.props.comune ? zona.props.comune : dataset.territorio));
   const attivi = annunci.filter((a) => a.attivo);
   return (
     <>

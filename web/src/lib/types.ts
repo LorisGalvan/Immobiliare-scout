@@ -9,6 +9,8 @@ export interface Zona {
 export interface Annuncio {
   uid: string;
   territorio: string;
+  /** comune dell'annuncio (migrazione 006); assente nei dati vecchi: si ricava dalla microzona */
+  comune?: string | null;
   source: string;
   url: string;
   titolo: string | null;
@@ -115,6 +117,8 @@ export interface Esecuzione {
 
 export interface Dataset {
   territorio: string;
+  /** comune scelto nel menu in alto; assente = tutti i comuni del territorio */
+  comune?: string;
   zone: Zona[];
   /** solo compravendite: entrano nella valutazione del territorio */
   annunci: Annuncio[];

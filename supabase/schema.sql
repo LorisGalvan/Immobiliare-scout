@@ -19,6 +19,7 @@ create table if not exists public.zone (
 create table if not exists public.annunci (
   uid                   text primary key,
   territorio            text not null,
+  comune                text,                 -- migrazione 006
   source                text,
   url                   text,
   titolo                text,

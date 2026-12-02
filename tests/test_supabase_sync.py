@@ -66,3 +66,40 @@ def test_upsert_riprova_se_la_connessione_cade(monkeypatch):
     monkeypatch.setattr(sb.s, "request", finta)
     sb.upsert("annunci", [{"uid": i} for i in range(450)], "uid")
     assert chiamate == [200, 200, 200, 50]      # primo blocco ripetuto, poi a blocchi da 200
+
+
+def test_payload_ha_il_comune(tmp_path):
+    cfg = _cfg(tmp_path)
+    zone = MicrozoneSet.load(cfg["microzone"]["file"])
+    st = Storage(cfg["database"])
+    ann = _annunci(zone, random.Random(42))
+    ann[0].comune = "Villafranca di Verona"
+    ingest(cfg, st, ann, zone, "immobiliare", True)
+    r = analizza_e_esporta(cfg, st, zone, alert=False)
+    p = costruisci_payload(cfg, st, r, zone, "run1")
+    assert all("comune" in a for a in p["annunci"])
+    assert "Villafranca di Verona" in {a["comune"] for a in p["annunci"]}
+
+
+def test_pubblica_senza_colonna_comune(tmp_path, monkeypatch):
+    """Database senza la migrazione 006: si pubblica lo stesso, senza la colonna comune."""
+    from scout import supabase_sync as ss
+    cfg = _cfg(tmp_path)
+    cfg["supabase"] = {"attivo": True, "url": "https://x.supabase.co", "service_key": "k"}
+    zone = MicrozoneSet.load(cfg["microzone"]["file"])
+    st = Storage(cfg["database"])
+    ingest(cfg, st, _annunci(zone, random.Random(42)), zone, "immobiliare", True)
+    r = analizza_e_esporta(cfg, st, zone, alert=False)
+    inviati = []
+
+    def upsert(self, table, rows, on_conflict, batch=200):
+        if table == "annunci" and any("comune" in a for a in rows):
+            raise RuntimeError("Supabase upsert annunci: HTTP 400 Could not find the 'comune' column of 'annunci'")
+        if table == "annunci":
+            inviati.extend(rows)
+
+    monkeypatch.setattr(ss.Supabase, "upsert", upsert)
+    for m in ("delete", "insert", "upload"):
+        monkeypatch.setattr(ss.Supabase, m, lambda self, *a, **k: None)
+    ss.pubblica(cfg, st, r, zone)
+    assert inviati and not any("comune" in a for a in inviati)

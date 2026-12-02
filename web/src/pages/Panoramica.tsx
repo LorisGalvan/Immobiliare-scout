@@ -9,7 +9,7 @@ import ListaAnnunci from "../components/ListaAnnunci";
 import { BadgeStato, bordoStato, ICONE, Icona, Kpi, Titolo } from "../components/ui";
 
 export default function Panoramica() {
-  const { dataset, soglia, valutazioni } = useData();
+  const { dataset, soglia, valutazioni, comuni } = useData();
   const [report, setReport] = useState<string | null>(null);
   useEffect(() => {
     if (dataset?.ultimaEsecuzione?.report_xlsx) urlReport(dataset.ultimaEsecuzione.report_xlsx).then(setReport);
@@ -40,14 +40,14 @@ export default function Panoramica() {
         azioni={report && (
           <a href={report} className="btn-primary"><Icona d={ICONE.scarica} className="h-4 w-4" />Scarica Excel</a>
         )}>
-        {dataset.territorio}
+        {dataset.comune ?? (comuni.length > 1 ? `${dataset.territorio} e hinterland` : dataset.territorio)}
       </Titolo>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Kpi label="Annunci attivi" valore={num(s.attivi.length)} sotto={`${dataset.zone.length} microzone`} />
         <Kpi label="Occasioni" valore={num(s.occ.length)} sotto={`soglia ${soglia}%`} accento="text-sky-600" />
         <Kpi label="Frazionabili" valore={num(s.fraz.length)} sotto="margine sopra il minimo" accento="text-violet-600" />
         <Kpi label="Nuovi (7 giorni)" valore={num(s.nuoviSett.length)} />
-        <Kpi label="Mediana città" valore={`${num(s.med)} €`} sotto={`${num(s.ribassi.length)} annunci ribassati`} />
+        <Kpi label={dataset.comune && dataset.comune !== dataset.territorio ? "Mediana comune" : "Mediana città"} valore={`${num(s.med)} €`} sotto={`${num(s.ribassi.length)} annunci ribassati`} />
       </div>
 
       <section className="mt-6">
