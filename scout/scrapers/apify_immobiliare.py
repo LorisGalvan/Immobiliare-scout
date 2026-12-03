@@ -6,6 +6,8 @@ converte i risultati negli stessi annunci ``immobiliare:<id>`` delle pagine salv
 ribassi e doppioni continuano a funzionare.
 
 Actor supportati (``apify.attore`` in config):
+- ``memo23/immobiliare-scraper`` (in uso dal 3/12/2026): ricerca per comune, formato uguale a quello del
+  sito (topology, geography, analytics), descrizione completa; circa 0,7 $ ogni 1.000 annunci;
 - ``crawloop/immobiliare-it-scraper`` (consigliato): coordinate, mq, piano, descrizione completa,
   contratto "auction" per le aste; spezza da solo le ricerche oltre i 2.000 risultati.
 - ``igolaizola/immobiliare-it-scraper``: più collaudato, ma senza descrizione.
@@ -38,7 +40,7 @@ class ApifyErrore(RuntimeError):
 
 # righe del log dell'actor che dicono che la ricerca si è fermata prima della fine (es. Immobiliare
 # che blocca le pagine successive): gli annunci letti valgono, ma l'elenco non è completo
-FERMATO_PRESTO = ("Stopping this search", "Search request failed")
+FERMATO_PRESTO = ("Stopping this search", "Search request failed", "Search URL failed", "[ZERO-DIAG]")
 
 
 # sotto questa cifra non si avvia nulla (un avvio costa da 0,0001 a 0,005 $)
@@ -221,6 +223,16 @@ def input_actor(cfg: dict, attore: str) -> list[dict]:
     f = cfg.get("scraping", {}).get("filtri", {})
     max_ = int(a.get("max_annunci", 200))
     aste = a.get("includi_aste", True)
+    if attore.startswith("memo23/"):
+        # memo23/immobiliare-scraper: ricerca per comune (gli URL con parametri sono stati rifiutati da Immobiliare)
+        base = {"municipality": t["comune"], "province": t.get("provincia", ""), "maxItems": max_,
+                "minPrice": int(f.get("prezzo_min") or 0) or None, "maxPrice": int(f.get("prezzo_max") or 0) or None,
+                "minSize": int(f.get("mq_min") or 0) or None, "sortBy": "mostRecent", "descriptionFormat": "text"}
+        base = {k: v for k, v in base.items() if v is not None}
+        out = [{**base, "operation": "buy", "excludeAuctions": True}]
+        if aste:
+            out.append({**base, "operation": "auction", "maxItems": int(a.get("max_aste", 300))})
+        return out
     if attore.startswith("igolaizola/"):
         base = {"maxItems": max_, "municipality": t["comune"], "province": t.get("provincia", ""),
                 "sortType": "mostRecent", "minPrice": int(f.get("prezzo_min") or 0),
@@ -256,13 +268,29 @@ def _g(d, *percorsi):
     return None
 
 
+def _descrizione(r: dict) -> str:
+    d = _g(r, "description.content", "description")
+    return d if isinstance(d, str) else ""
+
+
+def _data(v) -> str | None:
+    """Data di pubblicazione: secondi dal 1970 (memo23) o testo ISO."""
+    import datetime as dt
+    if isinstance(v, (int, float)) and v > 1e9:
+        return dt.datetime.fromtimestamp(v / 1000 if v > 1e11 else v, dt.timezone.utc).date().isoformat()
+    if isinstance(v, str) and len(v) >= 10 and v[4] == "-":
+        return v[:10]
+    return None
+
+
 def a_listing(r: dict) -> Listing | None:
     """Riga di un actor (crawloop piatto o igolaizola annidato) -> Listing ``immobiliare:<id>``."""
     rid = _g(r, "id", "listingId")
     if rid is None:
         return None
     url = _g(r, "url", "seo.url") or f"{immobiliare.BASE}/annunci/{rid}/"
-    contratto = str(_g(r, "contract", "analytics.contract") or "").lower()
+    contratto = _g(r, "contract.name", "contract", "analytics.contract")
+    contratto = str(contratto if not isinstance(contratto, dict) else "").lower()
     tipologia = _g(r, "typology", "analytics.typology", "topology.typology.name")
     agenzia = _g(r, "agencyName", "analytics.agencyName")
     privato = _g(r, "isPrivate")
@@ -273,14 +301,16 @@ def a_listing(r: dict) -> Listing | None:
     flags = ["portale: asta"] if contratto in ("auction", "asta") or "asta" in contratto else []
     return Listing(
         source=immobiliare.SOURCE, source_id=str(rid), url=str(url),
-        titolo=str(_g(r, "title") or ""), descrizione=str(_g(r, "description") or ""),
+        titolo=str(_g(r, "title") or ""), descrizione=_descrizione(r),
         prezzo=prezzo if isinstance(prezzo, (int, float)) else num(prezzo),
         mq=num(_g(r, "surfaceValue", "surface", "topology.surface.size")),
         piano=piano(_g(r, "floor", "topology.floor", "analytics.floor")),
         ascensore=si_no(_g(r, "elevator", "topology.lift", "analytics.elevator")),
         bagni=int(num(_g(r, "bathroomsValue", "topology.bathrooms")) or 0) or None,
         locali=int(num(_g(r, "roomsValue", "topology.rooms")) or 0) or None,
-        stato=stato(_g(r, "condition")), stato_raw=_g(r, "condition"),
+        stato=stato(_g(r, "condition", "analytics.propertyStatus")),
+        stato_raw=_g(r, "condition", "analytics.propertyStatus"),
+        data_pubblicazione=_data(_g(r, "creationDate", "publishedAt")),
         agenzia=None if privato else agenzia, privato=privato,
         indirizzo=_g(r, "address", "geography.street"),
         lat=num(_g(r, "latitude", "geography.geolocation.latitude")),
