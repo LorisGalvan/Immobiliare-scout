@@ -232,7 +232,10 @@ def _esegui(a, cfg, log):
             from .stima_costo import stima, testo, totale
             voci = stima(cfg, st, siti, comuni)
             log.info("stima del costo prima di partire:\n%s", testo(voci))
-            if a.spesa_max is not None and totale(voci)[0] > a.spesa_max:
+            import os
+            if os.environ.get("SCOUT_APIFY_RUN"):
+                log.info("recupero di un'esecuzione già pagata: nessuna nuova spesa")
+            elif a.spesa_max is not None and totale(voci)[0] > a.spesa_max:
                 sys.exit(f"ERRORE: costo stimato {totale(voci)[0]:.2f} $ oltre la spesa massima scelta "
                          f"({a.spesa_max:.2f} $): giro NON lanciato, nessuna spesa. Scegli meno comuni o "
                          f"meno portali, oppure alza la spesa massima.")
