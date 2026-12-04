@@ -192,6 +192,9 @@ def test_riga_memo23_formato_reale():
     assert l.stato_raw == "Ottimo / Ristrutturato" and l.flags == []
     asta = {**MEMO23, "contract": {"id": 14, "name": "Asta"}}
     assert ap.a_listing(asta).flags == ["portale: asta"]
+    # le aste di memo23 hanno contratto "Vendita" ma rty "as" (giro del 4/12/2026)
+    assert ap.a_listing({**MEMO23, "rty": "as"}).flags == ["portale: asta"]
+    assert ap.a_listing({**MEMO23, "rty": "ad"}).flags == []
 
 
 def test_input_memo23_per_comune():
@@ -200,3 +203,20 @@ def test_input_memo23_per_comune():
     assert [x["operation"] for x in i] == ["buy", "auction"]
     assert i[0]["municipality"] == "Verona" and i[0]["excludeAuctions"] is True and i[0]["minPrice"] == 30000
     assert i[1]["maxItems"] == cfg["apify"]["max_aste"]
+
+
+def test_log_memo23_ok_non_e_parziale():
+    ok = "[MAIN] maxItems per startUrl: 600\n[ZERO-DIAG] ok — 175 row(s) produced (site total seen: 175)"
+    s = _Sessione([{"id": "1"}], log_actor=ok)
+    assert ap.esegui_actor("tok", "crawloop/immobiliare-it-scraper", {}, sessione=s, pausa_s=0).parziale is False
+    ko = "[ZERO-DIAG] This run produced 0 rows. reason=client_rejected"
+    s = _Sessione([{"id": "1"}], log_actor=ko)
+    assert ap.esegui_actor("tok", "crawloop/immobiliare-it-scraper", {}, sessione=s, pausa_s=0).parziale is True
+
+
+def test_recupero_mai_completo(monkeypatch):
+    cfg = load_config()
+    cfg["apify"] = {**cfg["apify"], "token": "x", "max_annunci": 100}
+    monkeypatch.setenv("SCOUT_APIFY_RUN", "R1")
+    monkeypatch.setattr(ap, "esegui_actor", lambda *a, **k: [{**CRAWLOOP, "id": "1"}])
+    assert ap.scrape(cfg)[1] is False

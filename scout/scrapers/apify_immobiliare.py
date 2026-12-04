@@ -40,7 +40,7 @@ class ApifyErrore(RuntimeError):
 
 # righe del log dell'actor che dicono che la ricerca si è fermata prima della fine (es. Immobiliare
 # che blocca le pagine successive): gli annunci letti valgono, ma l'elenco non è completo
-FERMATO_PRESTO = ("Stopping this search", "Search request failed", "Search URL failed", "[ZERO-DIAG]")
+FERMATO_PRESTO = ("Stopping this search", "Search request failed", "Search URL failed", "[ZERO-DIAG] This run produced 0")
 
 
 # sotto questa cifra non si avvia nulla (un avvio costa da 0,0001 a 0,005 $)
@@ -298,7 +298,8 @@ def a_listing(r: dict) -> Listing | None:
         adv = str(_g(r, "advertiserType", "analytics.advertiser") or "").lower()
         privato = adv in ("privato", "private", "user") if adv else None
     prezzo = _g(r, "price.raw", "priceValue", "price")
-    flags = ["portale: asta"] if contratto in ("auction", "asta") or "asta" in contratto else []
+    asta = contratto in ("auction", "asta") or "asta" in contratto or _g(r, "rty") == "as"   # memo23: rty "as" = asta
+    flags = ["portale: asta"] if asta else []
     return Listing(
         source=immobiliare.SOURCE, source_id=str(rid), url=str(url),
         titolo=str(_g(r, "title") or ""), descrizione=_descrizione(r),
@@ -340,7 +341,8 @@ def scrape(cfg: dict) -> tuple[list[Listing], bool]:
             log.error("Apify: %s", e)
             completa = False
             continue
-        if getattr(righe, "parziale", False):
+        if getattr(righe, "parziale", False) or run_id:
+            # un recupero riguarda una sola esecuzione (es. solo le aste): non basta per dire chi è sparito
             completa = False
         if len(righe) >= inp.get("maxItems", max_):
             completa = False
