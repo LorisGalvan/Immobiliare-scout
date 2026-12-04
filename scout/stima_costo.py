@@ -19,7 +19,7 @@ from .config import get
 from .territori import norm, principale, variante
 
 # prezzi indicativi degli actor (dollari ogni 1.000 risultati, dettagli compresi)
-USD_1000 = {"immobiliare": 2.5, "idealista": 1.0, "casa": 1.5, "subito": 2.5, "wikicasa": 3.5, "facebook": 15.0}
+USD_1000 = {"immobiliare": 1.0, "idealista": 1.0, "casa": 1.5, "subito": 2.5, "wikicasa": 3.5, "facebook": 15.0}
 # annunci per 1.000 abitanti se non c'è nessun dato (valori di Verona a fine novembre 2026)
 OGNI_1000_AB = {"immobiliare": 7.8, "idealista": 6.2, "casa": 5.8, "subito": 1.5, "wikicasa": 2.3}
 

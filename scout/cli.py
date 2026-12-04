@@ -73,6 +73,12 @@ def main(argv=None):
                                               "di input di un actor (gratis, non avvia nulla)")
     p.add_argument("voci", nargs="*", help="id di esecuzioni Apify e/o actor (utente/nome)")
 
+    p = sub.add_parser("apify-prova", help="prova un actor Apify con un input dato e una spesa massima: mostra "
+                                           "righe e costo, NON tocca l'archivio")
+    p.add_argument("attore")
+    p.add_argument("input_json")
+    p.add_argument("--spesa-max", type=float, required=True)
+
     p = sub.add_parser("importa-html", help="importa pagine di ricerca salvate dal browser")
     p.add_argument("cartella")
     p.add_argument("--archivia", action="store_true",
@@ -226,7 +232,10 @@ def _esegui(a, cfg, log):
             from .stima_costo import stima, testo, totale
             voci = stima(cfg, st, siti, comuni)
             log.info("stima del costo prima di partire:\n%s", testo(voci))
-            if a.spesa_max is not None and totale(voci)[0] > a.spesa_max:
+            import os
+            if os.environ.get("SCOUT_APIFY_RUN"):
+                log.info("recupero di un'esecuzione già pagata: nessuna nuova spesa")
+            elif a.spesa_max is not None and totale(voci)[0] > a.spesa_max:
                 sys.exit(f"ERRORE: costo stimato {totale(voci)[0]:.2f} $ oltre la spesa massima scelta "
                          f"({a.spesa_max:.2f} $): giro NON lanciato, nessuna spesa. Scegli meno comuni o "
                          f"meno portali, oppure alza la spesa massima.")
@@ -239,6 +248,18 @@ def _esegui(a, cfg, log):
             from .scrapers.apify_immobiliare import BUDGET
             if BUDGET.massimo is not None:
                 log.info("spesa Apify di questo giro: %.2f $ (massimo %.2f $)", BUDGET.speso, BUDGET.massimo)
+
+    elif a.cmd == "apify-prova":
+        import json as _json
+        from .scrapers import apify_immobiliare as ap
+        tok = ap.token(cfg)
+        if not tok:
+            sys.exit("ERRORE: manca il token Apify (SCOUT_APIFY_TOKEN)")
+        ap.BUDGET = ap.Budget(a.spesa_max)
+        righe = ap.esegui_actor(tok, a.attore, _json.loads(a.input_json), 30 * 60)
+        print(f"righe: {len(righe)}  parziale: {getattr(righe, 'parziale', False)}  spesa: {ap.BUDGET.speso:.4f} $")
+        for r in righe[:2]:
+            print("riga: " + _json.dumps(r, ensure_ascii=False)[:6000])
 
     elif a.cmd == "apify-diagnosi":
         from .apify_diagnosi import diagnosi

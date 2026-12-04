@@ -93,7 +93,7 @@ scraping:
     wikicasa_apify: false      # Stima del costo dei giri Apify (azione "stima costo" su GitHub, e prima di ogni giro a pagamento).
 # Prezzi indicativi degli actor in dollari ogni 1.000 annunci: se Apify cambia i prezzi basta correggerli qui.
 stima_costi:
-  usd_ogni_1000: {immobiliare: 2.5, idealista: 1.0, casa: 1.5, subito: 2.5, wikicasa: 3.5, facebook: 15.0}
+  usd_ogni_1000: {immobiliare: 1.0, idealista: 1.0, casa: 1.5, subito: 2.5, wikicasa: 3.5, facebook: 15.0}
   # per i comuni mai letti da un portale si stima in proporzione agli abitanti (rispetto a Verona)
   abitanti:
     Verona: 255000
@@ -119,7 +119,7 @@ stima_costi:
 # Immobiliare.it tramite Apify (https://apify.com): pochi dollari ogni 1.000 annunci.
 # Il token va SOLO in config.local.yaml (apify: {token: ...}) o in SCOUT_APIFY_TOKEN, mai qui.
 apify:
-  attore: crawloop/immobiliare-it-scraper   # alternativa: igolaizola/immobiliare-it-scraper (senza descrizione)
+  attore: memo23/immobiliare-scraper   # dal 3/12/2026 (crawloop bloccato da Immobiliare); alternative: crawloop/immobiliare-it-scraper, igolaizola/immobiliare-it-scraper
   max_annunci:  4000  # 200 = giro di prova; per Verona intera 4000
   max_aste: 300         # aste lette in un giro separato, con un limite proprio
   includi_aste: true    # cerca anche nella sezione aste di Immobiliare
