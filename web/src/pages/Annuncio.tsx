@@ -83,7 +83,10 @@ export default function Annuncio() {
             {" · "}fascia {a.fascia} mq{!a.attivo && <> · <b className="text-rose-600">rimosso il {fData(a.removed_at)}</b></>}
           </p>
         </div>
-        <a href={a.url} target="_blank" rel="noreferrer" className="btn-primary"><Icona d={ICONE.link} className="h-4 w-4" />Apri su {FONTE[a.source] ?? a.source}</a>
+        <div className="flex flex-wrap gap-2">
+          <Link to={`/operazione/${encodeURIComponent(a.uid)}`} className="btn border border-brand-600 bg-white text-brand-700 hover:bg-brand-50">🧮 Calcolo operazione</Link>
+          <a href={a.url} target="_blank" rel="noreferrer" className="btn-primary"><Icona d={ICONE.link} className="h-4 w-4" />Apri su {FONTE[a.source] ?? a.source}</a>
+        </div>
       </div>
       {sedeAgenzia != null && (
         <div className="mb-4 rounded-xl border-2 border-orange-300 bg-orange-50 p-3 text-sm text-orange-900">
@@ -134,7 +137,10 @@ export default function Annuncio() {
 
           {fr && (
             <div className="card border-violet-200 p-4">
-              <h2 className="mb-2 font-semibold text-violet-800">Frazionamento</h2>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <h2 className="font-semibold text-violet-800">Frazionamento</h2>
+                <Link className="text-xs text-brand-600 hover:underline" to={`/operazione/${encodeURIComponent(a.uid)}`}>Rifai i conti con i tuoi costi →</Link>
+              </div>
               <dl className="divide-y divide-slate-100">
                 <Riga k="Unità ricavabili" v={`${fr.n_unita} × ${num(fr.mq_unita)} mq`} />
                 <Riga k="Mediana fascia piccola in zona" v={`${num(fr.mediana_piccole_mq)} €/mq (${fr.n_campione_piccole} annunci)`} />

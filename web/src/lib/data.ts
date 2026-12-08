@@ -1,8 +1,9 @@
 import { DEMO, supabase } from "./supabase";
 import type {
   Annuncio, ControlloFonte, Dataset, Esecuzione, Venduto, FasePipeline, Frazionabile, Mediana, NotaPipeline, Prezzo, SchedaPipeline, Valutazione,
-  VocePipeline, Zona,
+  VocePipeline, Zona, Operazione,
 } from "./types";
+import type { Parametri } from "./operazione";
 
 // ---------------------------------------------------------------- DEMO
 interface DemoFile {
@@ -209,4 +210,43 @@ export async function vendite(territorio: string): Promise<{ vendite: Venduto[];
     tutte<ControlloFonte>("controlli_fonti", eq),
   ]);
   return { vendite: v, controlli: c };
+}
+
+// ---------------------------------------------------------------- Calcolo operazione (migrazione 007)
+// Tabella "operazioni": i valori scritti a mano nella scheda di ogni immobile. Non dipende da annunci.
+const LS_O = "scout-operazioni-demo";
+
+export async function operazione(uid: string): Promise<Operazione | null> {
+  if (DEMO) return leggiDemo<Operazione>(LS_O).find((o) => o.uid === uid) ?? null;
+  const { data, error } = await supabase!.from("operazioni").select("*").eq("uid", uid).maybeSingle();
+  if (error) throw error;
+  return (data as Operazione) ?? null;
+}
+
+/** uid degli immobili con un calcolo salvato (per il segno sulla Pipeline). */
+export async function uidOperazioni(): Promise<string[]> {
+  if (DEMO) return leggiDemo<Operazione>(LS_O).map((o) => o.uid);
+  const rows = await tutte<{ uid: string }>("operazioni", (q) => q, "uid");
+  return rows.map((r) => r.uid);
+}
+
+export async function salvaOperazione(uid: string, territorio: string | null, parametri: Partial<Parametri>, email: string) {
+  const rec: Operazione = { uid, territorio, parametri, aggiornato: new Date().toISOString(), aggiornato_da: email };
+  if (DEMO) {
+    scriviDemo(LS_O, [...leggiDemo<Operazione>(LS_O).filter((o) => o.uid !== uid), rec]);
+    return;
+  }
+  const { error } = await supabase!.from("operazioni").upsert(
+    { uid, territorio, parametri, aggiornato: rec.aggiornato, aggiornato_da: email }, { onConflict: "uid" },
+  );
+  if (error) throw error;
+}
+
+export async function cancellaOperazione(uid: string) {
+  if (DEMO) {
+    scriviDemo(LS_O, leggiDemo<Operazione>(LS_O).filter((o) => o.uid !== uid));
+    return;
+  }
+  const { error } = await supabase!.from("operazioni").delete().eq("uid", uid);
+  if (error) throw error;
 }

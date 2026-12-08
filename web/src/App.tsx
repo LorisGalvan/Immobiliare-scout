@@ -15,6 +15,7 @@ import Ribassi from "./pages/Ribassi";
 import Aste from "./pages/Aste";
 import Privati from "./pages/Privati";
 import Annuncio from "./pages/Annuncio";
+import Operazione from "./pages/Operazione";
 import ImpostaPassword from "./pages/ImpostaPassword";
 import { Vuoto } from "./components/ui";
 
@@ -43,6 +44,7 @@ function Contenuto() {
       <Route path="/aste" element={<Aste />} />
       <Route path="/vendite" element={<Vendite />} />
       <Route path="/annuncio/:uid" element={<Annuncio />} />
+      <Route path="/operazione/:uid" element={<Operazione />} />
       <Route path="/password" element={<ImpostaPassword />} />
       <Route path="*" element={<Vuoto>Pagina non trovata.</Vuoto>} />
     </Routes>
