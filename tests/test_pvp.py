@@ -212,3 +212,21 @@ def test_pvp_continua_se_non_e_l_ultima_pagina():
     assert pvp._ultima_pagina({"body": {"content": [{}], "last": True}}, 1, 2)
     assert not pvp._ultima_pagina({"body": {"content": [{}, {}]}}, 1, 2)
     assert pvp._ultima_pagina({"body": {"content": [{}]}}, 1, 2)
+
+
+def test_diritto_aste_reali_2026_12():
+    """Casi veri dalle aste attive (controllo del 08/12/2026)."""
+    # avvertenza fissa di un'agenzia di aste: non è un usufrutto
+    assert diritto("Abitazione composta da ingresso, soggiorno. Gli immobili possono avere problemi "
+                   "( usufrutto, abusi edilizi ecc. ) ed è opportuno verificare.") is None
+    # quota di un accessorio: l'appartamento resta in piena proprietà
+    assert diritto("APPARTAMENTO al piano primo con cantina al piano interrato e quota di 1/4 di piena "
+                   "proprietà di autorimessa comune al piano interrato.") == "piena proprietà"
+    assert diritto("Piena proprietà di appartamento al piano terra con cantina oltre a quota indivisa di 3/4 "
+                   "di area urbana pertinenziale.") == "piena proprietà"
+    assert diritto("L'unità abitativa è al piano primo; cantina e una quota di 1/4 di un'autorimessa comune") is None
+    # vere quote e veri usufrutti restano
+    assert diritto("Lotto 2 - Quota per la mezza (1/2) proprietà di box auto in autorimessa") == "quota 1/2"
+    assert diritto("LOTTO 1: QUOTA DI 1/2 dell'IMMOBILE sito nel comune di Sona") == "quota 1/2"
+    assert diritto("Quota per 1/9 di proprietà di bene immobile, abitazione terra-tetto") == "quota 1/9"
+    assert diritto("Diritto di usufrutto per la quota di 1/1 di porzione di immobile") == "usufrutto"
