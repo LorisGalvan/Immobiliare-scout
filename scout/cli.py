@@ -373,3 +373,19 @@ def _controllo_nuda(st) -> None:
                  for m in list(largo.finditer(testo))[:2]]
         print(f"  [{'SCARTATO ' + r['motivo_scarto'] if r['motivo_scarto'] in motivi else 'tenuto: ' + str(r['motivo_scarto'])}]"
               f" {r['uid']} attivo={r['attivo']} {r['prezzo']} € {r['mq']} mq :: {' // '.join(pezzi)}")
+    # aste attive: che diritto si vende (pagina Aste del sito, filtro "Diritto")
+    from .tipo_vendita import diritto
+    aste = [r for r in rows if r["attivo"] == 1 and str(r["motivo_scarto"] or "").startswith("asta")]
+    conta: dict[str, int] = {}
+    diritto_re = re.compile(r"propriet|usufrutt|quota|diritto|nud[ao]|abitazione|superficie", re.I)
+    print(f"\naste attive: {len(aste)}")
+    for r in aste:
+        testo = f"{r['titolo'] or ''} {r['descrizione'] or ''}"
+        d = diritto(testo) or "da verificare"
+        conta[d] = conta.get(d, 0) + 1
+        if d == "piena proprietà":
+            continue
+        pezzi = ["..." + testo[max(0, m.start() - 60):m.end() + 60].replace("\n", " ") + "..."
+                 for m in list(diritto_re.finditer(testo))[:3]]
+        print(f"  [{d}] {r['uid']} {r['prezzo']} € :: {' // '.join(pezzi) or testo[:200]}")
+    print(f"  diritto delle aste attive: {conta}")

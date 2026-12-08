@@ -150,6 +150,19 @@ def classifica_listing(l) -> Esito:
 
 # ---------------------------------------------------------------- diritto e occupazione (per le aste)
 _FRAZ = re.compile(r"(?:propriet[aà]|quota)[^.;\n]{0,30}?\b(\d{1,4})\s*/\s*(\d{1,4})\b", re.I)
+# quota di un accessorio ("e quota di 1/4 di autorimessa comune", "quota indivisa di 3/4 di area urbana"):
+# l'appartamento resta in piena proprietà, non è una quota dell'immobile
+_ACCESSORIO = re.compile(r"autorimess|garage|\bbox\b|posto auto|posti auto|area urbana|cortil|\bcorte\b"
+                         r"|parti comuni|spazi comuni|strada|stradin|passaggio|accesso|\bvialett|scoperto|lastrico", re.I)
+_UNITA = re.compile(r"appartament|abitazion|unit[aà] (?:abitativ|immobiliar)|villett|\bcasa\b|alloggio", re.I)
+# "usufrutto" citato solo come avvertenza generica ("gli immobili possono avere problemi (usufrutto, abusi
+# edilizi ecc.)", testo fisso di alcune agenzie di aste): non dice che si vende l'usufrutto
+_USUFRUTTO_AVVISO = re.compile(r"problem\w*\W{0,5}usufrutto|usufrutto\s*,\s*(?:abus|ipotec|servit|vincol|ecc)", re.I)
+
+
+def _quota_accessorio(t: str, m: re.Match) -> bool:
+    dopo = t[m.end():m.end() + 45]
+    return bool(_ACCESSORIO.search(dopo)) and bool(_UNITA.search(t[:m.start()]))
 
 
 def diritto(testo: str | None) -> str | None:
@@ -158,20 +171,22 @@ def diritto(testo: str | None) -> str | None:
     t = (testo or "").lower()
     if not t:
         return None
-    if re.search(r"nuda\s+propriet", t):
+    if re.search(r"(?<!non )nuda\s+propriet", t):
         return "nuda proprietà"
     if re.search(r"diritto\s+di\s+superficie|propriet[aà]\s+superficiaria", t):
         return "diritto di superficie"
     piena = re.search(r"piena\s+(?:ed\s+esclusiva\s+)?propriet|intera\s+propriet|propriet[aà]\s+esclusiva", t)
-    if re.search(r"(?<!libero da )(?<!libera da )(?<!senza )\busufrutto\b", t) and not piena:
+    senza_avvisi = _USUFRUTTO_AVVISO.sub(" ", t)
+    if re.search(r"(?<!libero da )(?<!libera da )(?<!senza )\busufrutto\b", senza_avvisi) and not piena:
         return "usufrutto"
     if re.search(r"diritto\s+di\s+abitazione", t) and not piena:
         return "diritto di abitazione"
-    frazioni = [(int(a), int(b)) for a, b in _FRAZ.findall(t) if int(b) > 0]
+    frazioni = [(int(m.group(1)), int(m.group(2))) for m in _FRAZ.finditer(t)
+                if int(m.group(2)) > 0 and not _quota_accessorio(t, m)]
     parziali = [f"{a}/{b}" for a, b in frazioni if a != b]
     if parziali:
         return "quota " + parziali[0]
-    if re.search(r"quota\s+(?:indivisa|parte)\b|pro\s?-?quota", t):
+    if re.search(r"quota\s+(?:indivisa|parte)\b|pro\s?-?quota", t) and not piena:
         return "quota"
     if frazioni or piena:
         return "piena proprietà"
