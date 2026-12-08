@@ -71,6 +71,12 @@ alter table public.annunci add column if not exists scostamento_minima_pct numer
 alter table public.annunci add column if not exists valore_mercato numeric;
 alter table public.annunci add column if not exists diritto text;
 alter table public.annunci add column if not exists occupazione text;
+-- negozi/uffici da trasformare in casa (vedi migrazione_008_commerciali.sql)
+alter table public.annunci add column if not exists categoria text;
+alter table public.annunci add column if not exists indizi_conversione jsonb default '[]'::jsonb;
+alter table public.annunci add column if not exists costo_conversione numeric;
+alter table public.annunci add column if not exists margine_stimato numeric;
+alter table public.annunci add column if not exists margine_pct numeric;
 create index if not exists annunci_terr_idx on public.annunci (territorio, attivo);
 create index if not exists annunci_zona_idx on public.annunci (territorio, microzona);
 

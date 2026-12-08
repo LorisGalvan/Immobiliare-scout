@@ -50,7 +50,7 @@ export interface Annuncio {
   omi_min: number | null;
   omi_max: number | null;
   // aste (migrazione 003): assenti nei dati vecchi
-  tipo_vendita?: "compravendita" | "asta" | "possibile_asta" | null;
+  tipo_vendita?: "compravendita" | "asta" | "possibile_asta" | "commerciale" | null;
   indizi_vendita?: string[] | null;
   prezzo_base?: number | null;
   offerta_minima?: number | null;
@@ -59,6 +59,13 @@ export interface Annuncio {
   valore_mercato?: number | null;
   diritto?: string | null;
   occupazione?: string | null;
+  // negozi/uffici da trasformare in casa (migrazione 008): assenti nei dati vecchi
+  categoria?: string | null;
+  /** "+ ..." a favore, "− ..." contro il cambio d'uso */
+  indizi_conversione?: string[] | null;
+  costo_conversione?: number | null;
+  margine_stimato?: number | null;
+  margine_pct?: number | null;
 }
 
 export interface Mediana {
@@ -124,6 +131,8 @@ export interface Dataset {
   annunci: Annuncio[];
   /** aste e possibili aste lette dal testo: tenute a parte */
   aste: Annuncio[];
+  /** negozi, uffici, laboratori da trasformare in casa: tenuti a parte come le aste */
+  commerciali: Annuncio[];
   mediane: Mediana[];
   frazionabili: Frazionabile[];
   ultimaEsecuzione: Esecuzione | null;

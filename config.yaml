@@ -313,6 +313,26 @@ frazionamento:
   margine_min_pct: 10          # sotto questo il candidato non va nel foglio
 
 # ---------------------------------------------------------------------
+#  NEGOZI E UFFICI DA TRASFORMARE IN CASA (cambio di destinazione d'uso)
+# ---------------------------------------------------------------------
+# Tenuti fuori dalle mediane delle case e confrontati con le case nuove/ottime della microzona.
+# Stima grezza: lavori come il frazionamento + oneri + pratiche + adeguamenti. Da verificare in Comune.
+commerciali:
+  attivo: true
+  tipologie: [negozio, locale commerciale, ufficio, laboratorio, magazzino]   # i capannoni restano scartati
+  oneri_mq: 50            # oneri e contributo di costruzione del cambio d'uso, €/mq (dipende dal Comune)
+  pratiche: 6000          # progetto, permesso/SCIA, agibilità, accatastamento, APE
+  adeguamenti: 5000       # finestre, isolamento del pavimento, altezze... a corpo
+  mq_min_casa: 28         # sotto questa superficie non può diventare un'abitazione
+  # lavori_mq: 650        # se manca, quello del frazionamento
+  # Ricerche IN PIÙ sui portali a pagamento (Idealista e Subito via Apify): spente finché Loris non dà l'ok.
+  # Oggi i negozi arrivano gratis dal PVP (aste) e da Casa.it (che legge già tutte le tipologie).
+  cerca_sui_portali: false
+  idealista_tipi: [premises, offices]          # Idealista: locali commerciali e uffici
+  subito_categorie: [uffici-e-locali-commerciali]
+  quota_stima: 0.25        # per la stima del costo: negozi+uffici ≈ 25% degli annunci di case
+
+# ---------------------------------------------------------------------
 #  SITO WEB (Supabase)
 # ---------------------------------------------------------------------
 supabase:

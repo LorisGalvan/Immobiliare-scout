@@ -116,6 +116,26 @@ def main():
                            flags=["portale: asta"] if src == "pvp" else [],
                            data_pubblicazione=(oggi - dt.timedelta(days=ra.randint(1, 40))).isoformat(),
                            indirizzo=via, lat=lat, lon=lon, tipologia="Appartamento"))
+    # qualche negozio/ufficio da trasformare in casa (pagina "Negozi"): fuori dalle mediane
+    rc = random.Random(23)
+    testi = ["Negozio con vetrina su strada, bagno, altezza 3,20 m. Possibilità di cambio di destinazione d'uso in abitativo.",
+             "Ufficio A/10 al primo piano, luminoso, due bagni, riscaldamento autonomo.",
+             "Laboratorio artigianale con corte privata, altezza 3 m, ex falegnameria.",
+             "Negozio in centro commerciale, attualmente affittato con contratto fino al 2028.",
+             "Locale commerciale al piano terra, ampie finestre, bagno. Trasformabile in abitazione.",
+             "Magazzino seminterrato con accesso carraio."]
+    tipi = ["Negozio", "Ufficio", "Laboratorio", "Negozio", "Locale commerciale", "Magazzino"]
+    for i, z in enumerate(rc.sample(zone.zone, 6)):
+        k += 1
+        mq = rc.randint(45, 140)
+        lat, lon = punto(z, rc)
+        via = f"{rc.choice(VIE)} {rc.randint(1, 90)}"
+        aste.append(Listing(source=rc.choice(["casa", "idealista"]), source_id=f"demo{k}", url="https://www.casa.it/",
+                            titolo=f"[DEMO] {tipi[i]} {mq} mq {via}", descrizione=testi[i],
+                            prezzo=round(lv[z.nome] * rc.uniform(0.35, 0.6) * mq, -3), mq=mq,
+                            piano="1" if i == 1 else ("S" if i == 5 else "T"), agenzia=rc.choice(AGENZIE),
+                            data_pubblicazione=(oggi - dt.timedelta(days=rc.randint(1, 60))).isoformat(),
+                            indirizzo=via, lat=lat, lon=lon, tipologia=tipi[i]))
     # primo passaggio "60 giorni fa", poi ribassi e rimozioni
     ingest(cfg, st, ann + aste, zone, "immobiliare", False)  # la fonte qui serve solo per il registro
     st.conn.execute("UPDATE prezzi SET data=?", ((oggi - dt.timedelta(days=60)).isoformat(),))

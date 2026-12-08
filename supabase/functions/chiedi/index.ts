@@ -116,7 +116,7 @@ async function contesto(db: SupabaseClient, territorio: string) {
       .eq("territorio", territorio).order("margine_pct", { ascending: false }).limit(30),
   ]);
   const aste = await db.from("annunci").select("tipo_vendita").eq("territorio", territorio).eq("attivo", true)
-    .neq("tipo_vendita", "compravendita");
+    .in("tipo_vendita", ["asta", "possibile_asta"]);
   const conAste = !aste.error;
   const righeMed = (med.data ?? []).map((m) =>
     [m.microzona, m.fascia, m.n, Math.round(m.mediana_mq ?? 0), Math.round(m.mediana_zona ?? 0), m.n_zona].join(";")

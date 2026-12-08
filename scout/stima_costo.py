@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .commerciali import cerca_sui_portali
 from .config import get
 from .territori import norm, principale, variante
 
@@ -36,6 +37,7 @@ class Voce:
     usd: float
     usd_max: float
     base: str           # "archivio" | "abitanti" | "fisso"
+    commerciali: bool = False   # comprende le ricerche in più di negozi e uffici
 
 
 def _limite(c: dict, portale: str, princ: bool) -> int | None:
@@ -100,9 +102,15 @@ def stima(cfg: dict, storage, siti: list[str], comuni: list[str]) -> list[Voce]:
                 else:
                     n = (ab or 20000) / 1000 * ogni_1000.get(portale, 5)
                 n, base = round(n), "abitanti"
+            comm = portale in ("idealista", "subito") and cerca_sui_portali(c)
+            if comm:
+                # ricerche in più per negozi e uffici: circa un quarto degli annunci di case
+                n = round(n * (1 + float(c["commerciali"].get("quota_stima", 0.25))))
+                if portale == "idealista":
+                    massimo *= 1 + len([t for t in (c["commerciali"].get("idealista_tipi") or []) if t != "homes"])
             n = min(max(n, 1), massimo)
             p = float(prezzi.get(portale, 3.0)) / 1000
-            voci.append(Voce(portale, nome, n, massimo, round(n * p, 2), round(massimo * p, 2), base))
+            voci.append(Voce(portale, nome, n, massimo, round(n * p, 2), round(massimo * p, 2), base, comm))
     return voci
 
 
@@ -133,6 +141,8 @@ def testo(voci: list[Voce], markdown: bool = False) -> str:
         for v in voci:
             righe.append(f"  {NOMI.get(v.portale, v.portale):12s} {v.comune:28s} ~{v.annunci:5d} annunci  "
                          f"~{_usd(v.usd):>8s}  (max {_usd(v.usd_max)}, {base[v.base]})")
+    if any(v.commerciali for v in voci):
+        righe.append("Idealista e Subito comprendono anche le ricerche di negozi e uffici (commerciali.cerca_sui_portali).")
     righe.append(f"Costo stimato del giro: circa {_usd(tot)} (prezzi indicativi degli actor; "
                  f"il costo vero lo dice Apify a fine giro).")
     return "\n".join(righe)

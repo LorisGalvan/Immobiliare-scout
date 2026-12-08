@@ -8,6 +8,7 @@ import {
 } from "../lib/operazione";
 import { useAuth, useData } from "../lib/store";
 import { ICONE, Icona, Vuoto } from "../components/ui";
+import { conVociCambioUso, DEFAULT_CONVERSIONE, PREFISSO_VOCI, REQUISITI, vociCambioUso, type CostiConversione } from "../lib/conversione";
 
 /** Campo numerico: vuoto = valore automatico (mostrato in grigio). */
 function Num({ label, value, onChange, auto, suffisso, aiuto, step = 1, min = 0 }: {
@@ -35,6 +36,37 @@ function Sezione({ titolo, sotto, children, className = "" }: { titolo: string; 
       {sotto && <p className="mb-3 mt-0.5 text-xs text-slate-500">{sotto}</p>}
       <div className={sotto ? "" : "mt-3"}>{children}</div>
     </div>
+  );
+}
+
+/** Negozio/ufficio da trasformare in casa: costi del cambio d'uso (finiscono negli "Extra a corpo") e requisiti. */
+function CambioUso({ mq, extra, onExtra }: { mq: number | null; extra: { voce: string; importo: number }[]; onExtra: (e: { voce: string; importo: number }[]) => void }) {
+  const [c, setC] = useState<CostiConversione>(DEFAULT_CONVERSIONE);
+  const dentro = extra.filter((e) => e.voce.startsWith(PREFISSO_VOCI));
+  const totale = dentro.reduce((s, e) => s + e.importo, 0);
+  const nuove = vociCambioUso(mq, c);
+  return (
+    <Sezione titolo="Cambio di destinazione d'uso" sotto="Costi in più per trasformare il locale commerciale in casa. Vanno negli Extra a corpo, dove puoi correggerli.">
+      <div className="grid grid-cols-3 gap-3">
+        <Num label="Oneri comunali" suffisso="€/mq" step={5} value={c.oneri_mq} onChange={(v) => setC({ ...c, oneri_mq: v ?? 0 })} aiuto="chiedi in Comune" />
+        <Num label="Progetto e pratiche" suffisso="€" step={500} value={c.pratiche} onChange={(v) => setC({ ...c, pratiche: v ?? 0 })} aiuto="permesso, agibilità, catasto" />
+        <Num label="Adeguamenti" suffisso="€" step={500} value={c.adeguamenti} onChange={(v) => setC({ ...c, adeguamenti: v ?? 0 })} aiuto="finestre, altezze" />
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+        <button type="button" className="btn border border-brand-600 bg-white px-3 py-1 text-brand-700 hover:bg-brand-50"
+          onClick={() => onExtra(conVociCambioUso(extra, nuove))}>
+          {dentro.length ? "Aggiorna i costi" : "Aggiungi ai costi"} ({eur(nuove.reduce((s, v) => s + v.importo, 0))})
+        </button>
+        {dentro.length > 0 && <>
+          <span className="text-slate-500">nel conto ora: {eur(totale)}</span>
+          <button type="button" className="text-xs text-rose-600 hover:underline" onClick={() => onExtra(conVociCambioUso(extra, []))}>togli</button>
+        </>}
+      </div>
+      <details className="mt-3 text-sm">
+        <summary className="cursor-pointer text-slate-700">Requisiti da controllare</summary>
+        <ul className="mt-1 list-disc space-y-1 pl-5 text-xs text-slate-600">{REQUISITI.map((r) => <li key={r}>{r}</li>)}</ul>
+      </details>
+    </Sezione>
   );
 }
 
@@ -74,7 +106,8 @@ export default function Operazione() {
   const nav = useNavigate();
   const { tutto: dataset, pipeline } = useData();
   const { utente } = useAuth();
-  const a = dataset?.annunci.find((x) => x.uid === uid) ?? dataset?.aste.find((x) => x.uid === uid);
+  const a = dataset?.annunci.find((x) => x.uid === uid) ?? dataset?.aste.find((x) => x.uid === uid) ??
+    dataset?.commerciali?.find((x) => x.uid === uid);
   const voce = pipeline.find((p) => p.uid === uid);
   const fr = dataset?.frazionabili.find((x) => x.uid === uid);
   const info = {
@@ -86,10 +119,15 @@ export default function Operazione() {
     territorio: a?.territorio ?? voce?.territorio ?? null,
   };
 
+  const commerciale = a?.tipo_vendita === "commerciale";
   const base = useMemo(
-    () => parametriIniziali({ prezzo: info.prezzo, mq: info.mq, privato: info.privato, n_unita: fr?.n_unita }),
+    () => {
+      const b = parametriIniziali({ prezzo: info.prezzo, mq: info.mq, privato: info.privato, n_unita: fr?.n_unita });
+      // negozio/ufficio: i costi del cambio d'uso sono già nel conto (si possono togliere)
+      return commerciale ? { ...b, extra: vociCambioUso(info.mq) } : b;
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [uid, info.prezzo, info.mq, info.privato, fr?.n_unita],
+    [uid, info.prezzo, info.mq, info.privato, fr?.n_unita, commerciale],
   );
   const [p, setP] = useState<Parametri>(base);
   const [caricato, setCaricato] = useState(false);
@@ -218,6 +256,8 @@ export default function Operazione() {
               </div>
             </Sezione>
           </div>
+
+          {commerciale && <CambioUso mq={p.mq} extra={p.extra} onExtra={(e) => set("extra", e)} />}
 
           <Sezione titolo="Frazionamento" sotto="Costi in più rispetto a vendere intero. Impianti, bagni e cucine contano solo le unità in più (la prima c'è già); le pratiche valgono per ogni unità.">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

@@ -33,6 +33,9 @@ PROXY = {"useApifyProxy": True, "apifyProxyGroups": ["RESIDENTIAL"], "apifyProxy
 
 def url_ricerca(cfg: dict) -> list[str]:
     cats = cfg.get("scraping", {}).get("subito_categorie", ["appartamenti"])
+    from ..commerciali import cerca_sui_portali
+    if cerca_sui_portali(cfg):     # negozi e uffici da trasformare in casa
+        cats = list(cats) + [c for c in (cfg["commerciali"].get("subito_categorie") or []) if c not in cats]
     return [subito.search_url(cfg, 1, c, fz) for c in cats for fz in fasce_prezzo(cfg)]
 
 

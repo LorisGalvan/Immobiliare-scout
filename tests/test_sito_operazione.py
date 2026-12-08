@@ -29,6 +29,25 @@ def test_conti_operazione():
     assert r.returncode == 0, r.stdout[-4000:] + r.stderr[-2000:]
 
 
+def test_conti_cambio_uso():
+    node = _node_con_typescript()
+    if not node:
+        pytest.skip("serve Node 22.6 o più recente")
+    test = TEST.parent / "conversione.test.ts"
+    r = subprocess.run([node, "--experimental-strip-types", "--no-warnings", "--test", str(test)],
+                       capture_output=True, text=True, cwd=TEST.parents[2])
+    assert r.returncode == 0, r.stdout[-4000:] + r.stderr[-2000:]
+
+
+def test_default_cambio_uso_come_config():
+    """I costi del cambio d'uso del sito sono quelli del bot (config.yaml -> commerciali)."""
+    import yaml
+    cfg = yaml.safe_load((TEST.parents[2] / "config.yaml").read_text(encoding="utf-8"))["commerciali"]
+    src = (TEST.parents[2] / "web" / "src" / "lib" / "conversione.ts").read_text(encoding="utf-8")
+    for k in ("oneri_mq", "pratiche", "adeguamenti", "mq_min_casa"):
+        assert f"{k}: {cfg[k]}," in src, k
+
+
 def test_default_lavori_come_config():
     """Il default €/mq dei lavori della scheda è lo stesso del bot (config.yaml -> frazionamento.costi)."""
     import yaml

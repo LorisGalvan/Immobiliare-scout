@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 import re
 
-from . import doppioni
+from . import commerciali, doppioni
 from .models import Listing
 from .tipo_vendita import classifica_listing
 
@@ -54,6 +54,10 @@ def valida(l: Listing, cfg: dict) -> tuple[bool, str | None]:
         return False, "solo usufrutto"
     if not l.prezzo or l.prezzo <= 1000:
         return False, "prezzo mancante"
+    # negozi, uffici, laboratori: fuori dalle case, ma tenuti a parte come possibili cambi d'uso
+    tipo_comm = commerciali.tipo_commerciale(l, cfg)
+    if tipo_comm:
+        return _valida_commerciale(l, cfg, tipo_comm, esito)
     if l.tipologia and any(t in l.tipologia.lower() for t in TIPOLOGIE_NO):
         return False, f"tipologia {l.tipologia}"
     if not l.mq:
@@ -106,6 +110,28 @@ def valida(l: Listing, cfg: dict) -> tuple[bool, str | None]:
     if esito.tipo == "possibile_asta":
         return False, "possibile asta (da verificare): " + ", ".join(esito.indizi[:3])
     return True, None
+
+
+def _valida_commerciale(l: Listing, cfg: dict, tipo: str, esito) -> tuple[bool, str]:
+    """Negozio/ufficio da valutare come cambio d'uso: servono i mq; il motivo inizia con "commerciale"."""
+    p = cfg.get("pulizia", {})
+    if not l.mq:
+        mq_txt = mq_dal_testo(f"{l.titolo or ''} {l.descrizione or ''}")
+        if not mq_txt:
+            return False, "mq mancanti"
+        l.mq = mq_txt
+        l.flags = sorted(set(l.flags) | {"mq letti dal testo"})
+    if l.mq < p.get("mq_min", 18) or l.mq > p.get("mq_max", 1000):
+        return False, f"mq fuori range ({l.mq:g})"
+    if l.prezzo / l.mq > p.get("prezzo_mq_max", 15000):
+        return False, f"€/mq assurdo ({l.prezzo / l.mq:.0f})"
+    flags = set(l.flags)
+    if esito.tipo in ("asta", "possibile_asta"):
+        flags.add("all'asta" if esito.tipo == "asta" else "forse all'asta")
+    if l.lat is None and not l.microzona:
+        flags.add("senza coordinate")
+    l.flags = sorted(flags)
+    return False, f"commerciale: {tipo}"
 
 
 _MQ_TXT = re.compile(r"(\d{2,4}(?:[.,]\d+)?)\s*(?:mq|m2|m²|metri\s+quadr)", re.I)
