@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { cancellaOperazione, operazione as caricaOperazione, salvaOperazione } from "../lib/data";
 import { dataOra, eur, num } from "../lib/format";
 import {
-  allinea, calcola, DEFAULT, mqUnita, parametriIniziali, riferimentoRivendita, unisci,
+  allinea, calcola, DEFAULT, impostaRegistro, mqUnita, parametriIniziali, riferimentoRivendita, unisci,
   type Parametri, type Riferimento, type Scenario,
 } from "../lib/operazione";
 import { useAuth, useData } from "../lib/store";
@@ -188,20 +188,29 @@ export default function Operazione() {
                 <Num label="Prezzo d'offerta" suffisso="€" step={1000} value={p.prezzo} onChange={(v) => set("prezzo", v)} auto={info.prezzo}
                   aiuto={info.prezzo != null && p.prezzo != null && p.prezzo !== info.prezzo ? `richiesto ${eur(info.prezzo)} (${Math.round((p.prezzo / info.prezzo - 1) * 100)}%)` : "richiesto dal portale"} />
                 <Num label="Superficie" suffisso="mq" value={p.mq} onChange={(v) => set("mq", v)} auto={info.mq} />
-                <Num label="Notaio e imposte" suffisso="%" step={0.5} value={p.imposte_pct} onChange={setN("imposte_pct", DEFAULT.imposte_pct)} />
+                <Num label="Rendita catastale" suffisso="€" value={p.rendita_catastale} onChange={(v) => set("rendita_catastale", v)}
+                  aiuto={<label className="inline-flex items-center gap-1"><input type="checkbox" checked={p.prima_casa} onChange={(e) => set("prima_casa", e.target.checked)} />prima casa</label>} />
+                {p.rendita_catastale ? (
+                  <div><span className="label">Imposta di registro</span><div className="py-2 text-sm font-medium tabular-nums">{eur(impostaRegistro(p, p.prezzo ?? 0))}</div>
+                    <span className="block text-xs text-slate-500">{p.prima_casa ? "2% di rendita × 115,5" : "9% di rendita × 126"}, + 100 € fisse</span></div>
+                ) : (
+                  <Num label="Imposta di registro" suffisso="%" step={0.5} value={p.imposte_pct} onChange={setN("imposte_pct", DEFAULT.imposte_pct)} aiuto="sul prezzo, se non sai la rendita" />
+                )}
+                <Num label="Notaio e tasse fisse" suffisso="€" step={100} value={p.notaio} onChange={setN("notaio", 0)} aiuto="Tombetta 2022: 4.780" />
                 <Num label="Agenzia acquisto" suffisso="%" step={0.5} value={p.agenzia_acquisto_pct} onChange={setN("agenzia_acquisto_pct", 0)} aiuto={info.privato ? "privato: 0" : undefined} />
               </div>
             </Sezione>
 
             <Sezione titolo="Ristrutturazione" sotto="Sulla superficie intera, vale per entrambi gli scenari.">
               <Num label="Lavori" suffisso="€/mq" step={10} value={p.lavori_mq} onChange={setN("lavori_mq", DEFAULT.lavori_mq)}
-                aiuto={<>{num((p.mq ?? 0) * p.lavori_mq)} € in tutto · {[330, 500, 650].map((v) => (
+                aiuto={<>{num((p.mq ?? 0) * p.lavori_mq)} € in tutto · {[370, 500, 650].map((v) => (
                   <button key={v} type="button" className={`chip mr-1 border ${p.lavori_mq === v ? "border-brand-600 bg-brand-600 text-white" : "border-slate-200 bg-white text-slate-600"}`}
-                    onClick={() => set("lavori_mq", v)} title={v === 650 ? "valore usato dal bot" : undefined}>{v}</button>
+                    onClick={() => set("lavori_mq", v)} title={v === 650 ? "valore usato dal bot" : v === 370 ? "via Tombetta 2022: 298 €/mq, + circa 25% di aumento prezzi" : undefined}>{v}</button>
                 ))}</>} />
               <div className="mt-3 grid grid-cols-2 gap-3">
                 <Num label="Tecnico / DL" suffisso="%" value={p.tecnico_pct} onChange={setN("tecnico_pct", 0)} aiuto="sul totale lavori" />
                 <Num label="Imprevisti" suffisso="%" value={p.imprevisti_pct} onChange={setN("imprevisti_pct", 0)} aiuto="sul totale lavori" />
+                <Num label="Home staging" suffisso="€/u" step={500} value={p.home_staging} onChange={setN("home_staging", 0)} aiuto="per unità in vendita" />
               </div>
               <div className="mt-3">
                 <span className="label">Extra a corpo</span>
