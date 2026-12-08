@@ -6,6 +6,7 @@ import { pianoAltoSenzaAscensore } from "../lib/ascensore";
 import { data as fData, dataOra, eur, FONTE, num, pct, piano, STATO } from "../lib/format";
 import { copie } from "../lib/doppioni";
 import { indirizzoAgenzia, zonaDaVerificare } from "../lib/agenzia";
+import { CATEGORIE, separaIndizi } from "../lib/conversione";
 import { useAuth, useData } from "../lib/store";
 import type { FasePipeline, Prezzo, StatoValutazione } from "../lib/types";
 import GraficoPrezzi from "../components/GraficoPrezzi";
@@ -23,7 +24,8 @@ export default function Annuncio() {
   const { tutto: dataset, valutazioni, ricaricaValutazioni, pipeline, note, errorePipeline, ricaricaPipeline } = useData();
   const { utente } = useAuth();
   const [storia, setStoria] = useState<Prezzo[]>([]);
-  const a = dataset?.annunci.find((x) => x.uid === uid) ?? dataset?.aste.find((x) => x.uid === uid);
+  const a = dataset?.annunci.find((x) => x.uid === uid) ?? dataset?.aste.find((x) => x.uid === uid) ??
+    dataset?.commerciali?.find((x) => x.uid === uid);
   const fr = dataset?.frazionabili.find((x) => x.uid === uid);
   const mie = valutazioni.find((v) => v.uid === uid && v.user_id === utente?.id);
   const altre = valutazioni.filter((v) => v.uid === uid && v.user_id !== utente?.id);
@@ -109,6 +111,25 @@ export default function Annuncio() {
           {!!a.indizi_vendita?.length && <> Indizi nel testo: {a.indizi_vendita.join(", ")}.</>}
         </div>
       )}
+
+      {a.tipo_vendita === "commerciale" && (() => {
+        const { pro, contro } = separaIndizi(a.indizi_conversione);
+        return (
+          <div className="mb-4 rounded-xl border border-violet-200 bg-violet-50 p-3 text-sm text-violet-900">
+            <b>🏪 {CATEGORIE[a.categoria ?? ""] ?? "Locale commerciale"} da trasformare in casa</b>: escluso dalle mediane delle case.
+            Lo scostamento confronta il suo €/mq con le case nuove o ristrutturate della microzona
+            {a.valore_mercato != null && <> (da casa finita varrebbe circa <b>{eur(a.valore_mercato)}</b>)</>}.
+            {a.margine_stimato != null && <> Margine stimato dopo trasformazione: <b>{eur(a.margine_stimato)}</b>{a.margine_pct != null && <> ({pct(a.margine_pct, 0)})</>}.</>}
+            {(pro.length > 0 || contro.length > 0) && (
+              <div className="mt-2 flex flex-wrap gap-1">
+                {pro.map((i) => <span key={i} className="chip bg-emerald-100 text-emerald-800">✓ {i}</span>)}
+                {contro.map((i) => <span key={i} className="chip bg-amber-100 text-amber-800">⚠ {i}</span>)}
+              </div>
+            )}
+            <div className="mt-1 text-xs">Requisiti e costi del cambio d'uso: nel <Link className="underline" to={`/operazione/${encodeURIComponent(a.uid)}`}>Calcolo operazione</Link>.</div>
+          </div>
+        );
+      })()}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">

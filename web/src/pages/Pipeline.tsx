@@ -23,7 +23,7 @@ export default function Pipeline() {
 
   const vivi = useMemo(() => {
     const m = new Map<string, Annuncio>();
-    for (const a of [...(dataset?.annunci ?? []), ...(dataset?.aste ?? [])]) m.set(a.uid, a);
+    for (const a of [...(dataset?.annunci ?? []), ...(dataset?.aste ?? []), ...(dataset?.commerciali ?? [])]) m.set(a.uid, a);
     return m;
   }, [dataset]);
   // col comune scelto in alto restano gli immobili di quel comune (e quelli che non si sa più di dove sono)

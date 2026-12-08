@@ -21,8 +21,13 @@ let demoCache: Promise<DemoFile> | null = null;
 const demo = (): Promise<DemoFile> => (demoCache ??= fetch("./demo.json").then((r) => r.json() as Promise<DemoFile>));
 
 const eAsta = (a: Annuncio) => a.tipo_vendita === "asta" || a.tipo_vendita === "possibile_asta";
-/** Separa le aste dalle compravendite: le aste non entrano in mediane, occasioni e mappa. */
-const dividi = (tutti: Annuncio[]) => ({ annunci: tutti.filter((a) => !eAsta(a)), aste: tutti.filter(eAsta) });
+const eCommerciale = (a: Annuncio) => a.tipo_vendita === "commerciale";
+/** Separa aste e negozi/uffici dalle case in vendita: non entrano in mediane, occasioni e mappa. */
+const dividi = (tutti: Annuncio[]) => ({
+  annunci: tutti.filter((a) => !eAsta(a) && !eCommerciale(a)),
+  aste: tutti.filter(eAsta),
+  commerciali: tutti.filter(eCommerciale),
+});
 
 // ---------------------------------------------------------------- Supabase
 async function tutte<T>(table: string, filtro: (q: any) => any, cols = "*"): Promise<T[]> {
@@ -46,12 +51,13 @@ export async function territori(): Promise<string[]> {
 export async function caricaDataset(territorio: string): Promise<Dataset> {
   if (DEMO) {
     const d = await demo();
-    const { annunci, aste } = dividi(d.annunci);
+    const { annunci, aste, commerciali } = dividi(d.annunci);
     return {
       territorio: d.territorio,
       zone: d.zone,
       annunci,
       aste,
+      commerciali,
       mediane: d.mediane,
       frazionabili: d.frazionabili,
       soglia: d.soglia_occasione_pct,
@@ -71,9 +77,9 @@ export async function caricaDataset(territorio: string): Promise<Dataset> {
     supabase!.from("esecuzioni").select("*").eq("territorio", territorio).order("ts", { ascending: false }).limit(1),
   ]);
   const ult = (esec.data?.[0] as Esecuzione) ?? null;
-  const { annunci, aste } = dividi(tutti);
+  const { annunci, aste, commerciali } = dividi(tutti);
   return {
-    territorio, zone, annunci, aste, mediane, frazionabili, ultimaEsecuzione: ult,
+    territorio, zone, annunci, aste, commerciali, mediane, frazionabili, ultimaEsecuzione: ult,
     soglia: -15, fasce: ["30/50", "50/70", "70/100", "100+"],
   };
 }
@@ -194,7 +200,7 @@ export async function vendite(territorio: string): Promise<{ vendite: Venduto[];
   if (DEMO) {
     // demo: gli annunci "rimossi di recente" fanno da immobili spariti
     const d = await demo();
-    const v = d.annunci.filter((a) => !a.attivo && a.removed_at && !eAsta(a)).map((a): Venduto => ({
+    const v = d.annunci.filter((a) => !a.attivo && a.removed_at && !eAsta(a) && !eCommerciale(a)).map((a): Venduto => ({
       uid: a.uid, territorio: d.territorio, comune: null, microzona: a.microzona, tipologia: null, fascia: a.fascia,
       mq: a.mq, locali: a.locali, piano: a.piano, stato: a.stato, privato: a.privato, agenzia: a.agenzia,
       titolo: a.titolo, indirizzo: a.indirizzo, url: a.url, source: a.source, fonti: [a.source], lat: a.lat, lon: a.lon,

@@ -33,6 +33,8 @@ COL_ANNUNCI = ["uid", "source", "url", "titolo", "descrizione", "prezzo", "mq", 
 COL_NUOVE = ["comune"]
 COL_ASTE = ["tipo_vendita", "indizi_vendita", "prezzo_base", "offerta_minima", "data_asta",
             "scostamento_minima_pct", "valore_mercato", "diritto", "occupazione"]
+# negozi/uffici da trasformare in casa (migrazione 008): stessa tabella annunci, tipo_vendita "commerciale"
+COL_COMM = ["categoria", "indizi_conversione", "costo_conversione", "margine_stimato", "margine_pct"]
 COL_MEDIANE = ["microzona", "fascia", "n", "mediana_mq", "media_mq", "mediana_zona", "n_zona"]
 COL_FRAZ = ["uid", "n_unita", "mq_unita", "mediana_piccole_mq", "n_campione_piccole", "valore_post",
             "costo_lavori", "costo_impianti_oneri", "costi_transazione", "costi_totali", "margine",
@@ -83,7 +85,7 @@ def righe(df: pd.DataFrame, cols: list[str], extra: dict) -> list[dict]:
     out = []
     for rec in df.to_dict("records"):
         r = {c: _clean(rec.get(c), c) for c in cols}
-        for k in ("flags", "doppioni", "indizi_vendita", "fonti"):
+        for k in ("flags", "doppioni", "indizi_vendita", "fonti", "indizi_conversione"):
             if k in r and not isinstance(r[k], list):
                 r[k] = []
         r.update(extra)
@@ -101,6 +103,11 @@ def costruisci_payload(cfg, storage, risultato: dict, zone, run_id: str) -> dict
     if aste is not None and not aste.empty:
         # le aste vanno nella stessa tabella ma non sono mai "occasioni" del mercato libero
         ann += [{**a, "occasione": False} for a in righe(aste, COL_ANNUNCI + COL_NUOVE + COL_ASTE, {"territorio": terr, "run_id": run_id})]
+    comm = risultato.get("commerciali")
+    if comm is not None and not comm.empty:
+        # negozi e uffici: mai "occasioni" delle case, hanno la loro pagina sul sito
+        ann += [{**a, "occasione": False, "tipo_vendita": "commerciale"}
+                for a in righe(comm, COL_ANNUNCI + COL_NUOVE + COL_ASTE + COL_COMM, {"territorio": terr, "run_id": run_id})]
     uids = {a["uid"] for a in ann}
     prezzi = [{"uid": r["uid"], "data": r["data"], "prezzo": r["prezzo"]}
               for r in storage.conn.execute("SELECT uid, data, prezzo FROM prezzi").fetchall()
@@ -201,6 +208,32 @@ def credenziali(cfg) -> tuple[str | None, str | None]:
     return url, key
 
 
+def _pubblica_annunci(sb: "Supabase", p: dict) -> None:
+    """Upsert degli annunci; se al database mancano le colonne di una migrazione, si pubblica senza."""
+    for _ in range(4):
+        try:
+            sb.upsert("annunci", p["annunci"], "uid")
+            return
+        except RuntimeError as e:
+            msg = str(e)
+            if any(c in msg for c in COL_COMM):
+                log.warning("Il database del sito non ha ancora le colonne dei negozi/uffici "
+                            "(supabase/migrazione_008_commerciali.sql): li pubblico senza stima del cambio d'uso.")
+                p["annunci"] = [{k: v for k, v in a.items() if k not in COL_COMM} for a in p["annunci"]]
+            elif any(c in msg for c in COL_NUOVE):
+                log.warning("Il database del sito non ha ancora la colonna 'comune' degli annunci "
+                            "(supabase/migrazione_006_comune.sql): il sito ricava il comune dalla microzona.")
+                p["annunci"] = [{k: v for k, v in a.items() if k not in COL_NUOVE} for a in p["annunci"]]
+            elif any(c in msg for c in COL_ASTE):
+                log.warning("Il database del sito non ha ancora le colonne delle aste: esegui una volta "
+                            "supabase/migrazione_003_aste.sql nel SQL Editor di Supabase. Per ora pubblico senza le aste.")
+                p["annunci"] = [{k: v for k, v in a.items() if k not in COL_ASTE and k not in COL_COMM}
+                                for a in p["annunci"] if (a.get("tipo_vendita") or "compravendita") == "compravendita"]
+            else:
+                raise
+    sb.upsert("annunci", p["annunci"], "uid")
+
+
 def pubblica(cfg, storage, risultato: dict, zone) -> bool:
     s = cfg.get("supabase", {}) or {}
     url, key = credenziali(cfg)
@@ -215,24 +248,7 @@ def pubblica(cfg, storage, risultato: dict, zone) -> bool:
     sb.delete("zone", {"territorio": f"eq.{terr}", "nome": "not.in.(" + ",".join(
         '"' + z["nome"].replace('"', '""') + '"' for z in p["zone"]) + ")"} if p["zone"] else
         {"territorio": f"eq.{terr}"})
-    try:
-        try:
-            sb.upsert("annunci", p["annunci"], "uid")
-        except RuntimeError as e:
-            if not any(c in str(e) for c in COL_NUOVE):
-                raise
-            log.warning("Il database del sito non ha ancora la colonna 'comune' degli annunci "
-                        "(supabase/migrazione_006_comune.sql): il sito ricava il comune dalla microzona.")
-            p["annunci"] = [{k: v for k, v in a.items() if k not in COL_NUOVE} for a in p["annunci"]]
-            sb.upsert("annunci", p["annunci"], "uid")
-    except RuntimeError as e:
-        if not any(c in str(e) for c in COL_ASTE):
-            raise
-        log.warning("Il database del sito non ha ancora le colonne delle aste: esegui una volta "
-                    "supabase/migrazione_003_aste.sql nel SQL Editor di Supabase. Per ora pubblico senza le aste.")
-        p["annunci"] = [{k: v for k, v in a.items() if k not in COL_ASTE} for a in p["annunci"]
-                        if (a.get("tipo_vendita") or "compravendita") == "compravendita"]
-        sb.upsert("annunci", p["annunci"], "uid")
+    _pubblica_annunci(sb, p)
     sb.delete("annunci", {"territorio": f"eq.{terr}", "run_id": f"neq.{run_id}"})
     sb.upsert("prezzi", p["prezzi"], "uid,data")
     sb.upsert("mediane", p["mediane"], "territorio,microzona,fascia")

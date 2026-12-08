@@ -53,12 +53,14 @@ def _row_to_listing(r) -> Listing:
     return l
 
 
-def prepara(storage: Storage, cfg: dict, aste: list | None = None, zone=None) -> pd.DataFrame:
+def prepara(storage: Storage, cfg: dict, aste: list | None = None, zone=None,
+            commerciali: list | None = None) -> pd.DataFrame:
     """Annunci validi e deduplicati (attivi + rimossi di recente) con metadati storici.
 
     Se ``aste`` è una lista, ci finiscono gli annunci attivi riconosciuti come aste
     (esclusi dalla valutazione del territorio). ``zone`` (le microzone) serve al doppio controllo
-    della zona: senza, si fa solo il controllo dei punti generici."""
+    della zona: senza, si fa solo il controllo dei punti generici. Se ``commerciali`` è una lista,
+    ci finiscono i negozi/uffici attivi da valutare come cambio d'uso (fuori dalle mediane delle case)."""
     df = storage.dataframe()
     if df.empty:
         return df
@@ -78,6 +80,8 @@ def prepara(storage: Storage, cfg: dict, aste: list | None = None, zone=None) ->
             scarti[l.uid] = motivo
             if aste is not None and motivo and motivo.startswith(("asta", "possibile asta")) and r["attivo"] == 1:
                 aste.append((l, r))
+            if commerciali is not None and motivo and motivo.startswith("commerciale") and r["attivo"] == 1:
+                commerciali.append((l, r))
     storage.commit()
     n_aste = sum(1 for m in scarti.values() if m and m.startswith(("asta", "possibile asta")))
     log.info("annunci validi %d, scartati %d (di cui aste o possibili aste: %d)", len(tenuti), len(scarti), n_aste)

@@ -28,8 +28,8 @@ export function conteggioComuni(d: Dataset): ConteggioComune[] {
     const c = comuneDi(a, zone, d.territorio);
     n.set(c, (n.get(c) ?? 0) + 1);
   }
-  // anche i comuni con solo aste attive
-  for (const a of d.aste) {
+  // anche i comuni con solo aste o negozi attivi
+  for (const a of [...d.aste, ...(d.commerciali ?? [])]) {
     const c = comuneDi(a, zone, d.territorio);
     if (!n.has(c)) n.set(c, 0);
   }
@@ -52,6 +52,7 @@ export function filtraPerComune(d: Dataset, comune: string): Dataset {
     zone: zoneComune,
     annunci,
     aste: d.aste.filter(di),
+    commerciali: (d.commerciali ?? []).filter(di),
     // mediane fuori da ogni microzona (se ci sono) restano al comune principale, come i loro annunci
     mediane: d.mediane.filter((m) => nomi.has(m.microzona) ||
       (comune === d.territorio && !d.zone.some((z) => z.nome === m.microzona))),

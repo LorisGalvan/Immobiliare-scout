@@ -34,14 +34,14 @@ _PRIVATO = re.compile(r"privat|owner|particular", re.I)
 TETTO_CASA = 370
 
 
-def input_actor(cfg: dict, portale: str, fascia: tuple | None = None) -> dict:
+def input_actor(cfg: dict, portale: str, fascia: tuple | None = None, tipo: str = "homes") -> dict:
     t = cfg["territorio"]
     p = (cfg.get("portali_apify") or {}).get(portale) or {}
     f = cfg.get("scraping", {}).get("filtri", {})
     max_ = int(p.get("max_annunci", 3000))
     proxy = {"useApifyProxy": True, "apifyProxyGroups": ["RESIDENTIAL"], "apifyProxyCountry": "IT"}
     if portale == "idealista":
-        return {"country": "it", "operation": "sale", "propertyType": "homes",
+        return {"country": "it", "operation": "sale", "propertyType": tipo,
                 "locationQuery": p.get("luogo") or t["comune"], "maxResults": max_,
                 "fetchDetails": bool(p.get("descrizione", True)), "proxyConfiguration": proxy}
     out = {"locationSlugs": [p.get("slug") or t.get("slug_immobiliare") or t["comune"].lower()],
@@ -97,9 +97,14 @@ def scrape(cfg: dict, portale: str) -> tuple[list[Listing], bool]:
     run_id = os.environ.get("SCOUT_APIFY_RUN")
     # Casa.it: una run per fascia di prezzo (con il recupero di una run pagata, solo quella)
     fasce = fasce_prezzo(cfg) if portale == "casa" and not run_id and p.get("fasce", True) else [None]
+    # Idealista: le case e, se richiesto, negozi e uffici (ricerche separate sul portale)
+    tipi = ["homes"]
+    from ..commerciali import cerca_sui_portali
+    if portale == "idealista" and not run_id and cerca_sui_portali(cfg):
+        tipi += [t for t in (cfg["commerciali"].get("idealista_tipi") or []) if t != "homes"]
     righe_tutte, completa = [], True
-    for fascia in fasce:
-        inp = input_actor(cfg, portale, fascia)
+    for fascia, tipo in ((f, t) for f in fasce for t in tipi):
+        inp = input_actor(cfg, portale, fascia, tipo)
         try:
             righe = esegui_actor(tok, p.get("attore", PORTALI[portale]["attore"]), inp,
                                  int(p.get("attesa_max_min", 60)) * 60, run_id=run_id)

@@ -13,6 +13,7 @@ import Zona from "./pages/Zona";
 import Frazionabili from "./pages/Frazionabili";
 import Ribassi from "./pages/Ribassi";
 import Aste from "./pages/Aste";
+import Commerciali from "./pages/Commerciali";
 import Privati from "./pages/Privati";
 import Annuncio from "./pages/Annuncio";
 import Operazione from "./pages/Operazione";
@@ -42,6 +43,7 @@ function Contenuto() {
       <Route path="/ribassi" element={<Ribassi />} />
       <Route path="/privati" element={<Privati />} />
       <Route path="/aste" element={<Aste />} />
+      <Route path="/commerciali" element={<Commerciali />} />
       <Route path="/vendite" element={<Vendite />} />
       <Route path="/annuncio/:uid" element={<Annuncio />} />
       <Route path="/operazione/:uid" element={<Operazione />} />

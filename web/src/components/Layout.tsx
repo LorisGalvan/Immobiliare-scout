@@ -15,6 +15,7 @@ const VOCI = [
   { to: "/ribassi", label: "Ribassi", icona: ICONE.freccia },
   { to: "/privati", label: "Privati", icona: ICONE.persona },
   { to: "/aste", label: "Aste", icona: ICONE.martello },
+  { to: "/commerciali", label: "Negozi", icona: ICONE.negozio },
   { to: "/vendite", label: "Trend vendite", corto: "Trend", icona: ICONE.trend },
 ];
 
@@ -78,7 +79,7 @@ export default function Layout() {
         <Outlet />
       </main>
       {territorio && <Chat />}
-      <nav className="fixed inset-x-0 bottom-0 z-[1000] grid grid-cols-10 border-t border-slate-200 bg-white md:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-[1000] grid grid-cols-11 border-t border-slate-200 bg-white md:hidden">
         {VOCI.map((v) => (
           <NavLink key={v.to} to={v.to} end={v.end}
             className={({ isActive }) => `flex flex-col items-center gap-0.5 py-2 text-[9px] font-medium ${isActive ? "text-brand-700" : "text-slate-500"}`}>

@@ -218,7 +218,8 @@ def analizza_e_esporta(cfg, storage: Storage, zone: MicrozoneSet, alert: bool = 
                        dry_run_alert: bool = False) -> dict:
     riassegna_zone(storage, zone, cfg)
     aste_grezze: list = []
-    df = prepara(storage, cfg, aste_grezze, zone)
+    comm_grezzi: list = []
+    df = prepara(storage, cfg, aste_grezze, zone, comm_grezzi)
     omi = None
     if get(cfg, "analisi.omi.attivo", False):
         try:
@@ -229,6 +230,8 @@ def analizza_e_esporta(cfg, storage: Storage, zone: MicrozoneSet, alert: bool = 
     from .analysis import analizza_aste
     aste = analizza_aste(aste_grezze, df, med, cfg)
     fraz = analizza_frazionamento(df, med, cfg)
+    from .commerciali import analizza_commerciali
+    comm = analizza_commerciali(comm_grezzi, df, cfg)
     out = resolve(cfg, cfg.get("cartella_output", "output"))
     out.mkdir(parents=True, exist_ok=True)
     stamp = dt.date.today().isoformat()
@@ -237,7 +240,7 @@ def analizza_e_esporta(cfg, storage: Storage, zone: MicrozoneSet, alert: bool = 
     html = mappa_analisi(out / f"mappa_{nome}_{stamp}.html", zone, df, med, fraz,
                          f"Scout immobili {cfg['territorio']['nome']} - {stamp}")
     testi = notifica(cfg, storage, df, fraz, dry_run=dry_run_alert) if alert else []
-    risultato = {"excel": xlsx, "df": df, "med": med, "fraz": fraz, "aste": aste}
+    risultato = {"excel": xlsx, "df": df, "med": med, "fraz": fraz, "aste": aste, "commerciali": comm}
     pubblicato = False
     if get(cfg, "supabase.attivo", False):
         from .supabase_sync import pubblica
@@ -246,10 +249,10 @@ def analizza_e_esporta(cfg, storage: Storage, zone: MicrozoneSet, alert: bool = 
         except Exception as e:  # noqa: BLE001 - il report locale resta valido
             log.error("pubblicazione su Supabase fallita: %s", e)
     n_occ = int(df["occasione"].sum()) if not df.empty else 0
-    log.info("Excel: %s | Mappa: %s | occasioni: %d | frazionabili: %d | aste: %d | segnalazioni: %d",
-             xlsx, html, n_occ, len(fraz), len(aste), len(testi))
+    log.info("Excel: %s | Mappa: %s | occasioni: %d | frazionabili: %d | aste: %d | negozi/uffici: %d | segnalazioni: %d",
+             xlsx, html, n_occ, len(fraz), len(aste), len(comm), len(testi))
     return {"excel": xlsx, "mappa": html, "occasioni": n_occ, "frazionabili": len(fraz),
-            "segnalazioni": testi, "df": df, "med": med, "fraz": fraz, "aste": aste, "pubblicato": pubblicato}
+            "segnalazioni": testi, "df": df, "med": med, "fraz": fraz, "aste": aste, "commerciali": comm, "pubblicato": pubblicato}
 
 
 __all__ = ["Path", "carica_zone", "ingest", "scrape_tutto", "analizza_e_esporta"]
