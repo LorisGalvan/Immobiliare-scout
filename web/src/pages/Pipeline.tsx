@@ -1,8 +1,8 @@
 import { comuneDi, comuneZone } from "../lib/comuni";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useFiltri } from "../lib/filtri";
 import { Link } from "react-router-dom";
-import { aggiornaPipeline, aggiungiNota, cancellaNota } from "../lib/data";
+import { aggiornaPipeline, aggiungiNota, cancellaNota, uidOperazioni } from "../lib/data";
 import { data as fData, dataOra, eur, FONTE, num } from "../lib/format";
 import { etichettaFase, FASI } from "../lib/pipeline";
 import { useAuth, useData } from "../lib/store";
@@ -16,6 +16,8 @@ const ORDINE = Object.fromEntries(FASI.map((f, i) => [f.v, i])) as Record<FasePi
 export default function Pipeline() {
   const { pipeline: tutta, note, errorePipeline, tutto: dataset, comune } = useData();
   const { f, imposta } = useFiltri("pipeline", { fase: "in_corso" });
+  const [calcoli, setCalcoli] = useState<Set<string>>(new Set());
+  useEffect(() => { uidOperazioni().then((u) => setCalcoli(new Set(u))).catch(() => {}); }, []);
   const filtro = (f.fase === "in_corso" || FASI.some((x) => x.v === f.fase) ? f.fase : "in_corso") as Filtro;
   const setFiltro = (v: Filtro) => imposta("fase", v);
 
@@ -77,14 +79,14 @@ export default function Pipeline() {
         </Vuoto>
       ) : (
         <div className="grid gap-3 lg:grid-cols-2">
-          {lista.map((p) => <Scheda key={p.uid} p={p} vivo={vivi.get(p.uid)} note={notePer.get(p.uid) ?? []} />)}
+          {lista.map((p) => <Scheda key={p.uid} p={p} vivo={vivi.get(p.uid)} note={notePer.get(p.uid) ?? []} conCalcolo={calcoli.has(p.uid)} />)}
         </div>
       )}
     </>
   );
 }
 
-function Scheda({ p, vivo, note }: { p: VocePipeline; vivo: Annuncio | undefined; note: NotaPipeline[] }) {
+function Scheda({ p, vivo, note, conCalcolo }: { p: VocePipeline; vivo: Annuncio | undefined; note: NotaPipeline[]; conCalcolo: boolean }) {
   const { utente } = useAuth();
   const { ricaricaPipeline, territorio } = useData();
   const [testo, setTesto] = useState("");
@@ -149,6 +151,8 @@ function Scheda({ p, vivo, note }: { p: VocePipeline; vivo: Annuncio | undefined
         <Scostamento v={vivo?.scostamento_pct ?? s.scostamento_pct} />
         {tolto && <span className="chip bg-slate-200 text-slate-600" title="Non è più sui portali: restano la scheda e le note">tolto dal portale</span>}
         {url && <a className="text-xs text-brand-600 hover:underline" href={url} target="_blank" rel="noreferrer">annuncio ↗</a>}
+        <Link className={`chip border ${conCalcolo ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-slate-200 bg-white text-brand-700"} hover:underline`}
+          to={`/operazione/${encodeURIComponent(p.uid)}`} title={conCalcolo ? "Calcolo salvato" : "Calcola costi e margine"}>🧮 {conCalcolo ? "calcolo salvato" : "calcolo operazione"}</Link>
       </div>
       <div className="mt-1 text-xs text-slate-400">In pipeline dal {fData(p.entrato)} · ultima modifica {dataOra(p.aggiornato)}{p.aggiornato_da ? ` (${p.aggiornato_da.split("@")[0]})` : ""}</div>
 

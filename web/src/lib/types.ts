@@ -213,3 +213,13 @@ export interface ControlloFonte {
   ultimo_completo: string | null;
   rimossi_totali: number | null;
 }
+
+// ---------------------------------------------------------------- Calcolo operazione (migrazione 007)
+export interface Operazione {
+  uid: string;
+  territorio: string | null;
+  /** valori scritti a mano: vedi lib/operazione.ts -> Parametri */
+  parametri: Partial<import("./operazione").Parametri>;
+  aggiornato: string;
+  aggiornato_da: string | null;
+}
