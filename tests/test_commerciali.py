@@ -113,14 +113,14 @@ def _con_portali(cfg, si=True):
 
 def test_ricerche_sui_portali_solo_se_accese(monkeypatch):
     from scout.scrapers import apify_portali, apify_subito
-    assert CFG["commerciali"]["cerca_sui_portali"] is False       # spente finché Loris non dà l'ok
-    assert not any("locali-commerciali" in u for u in apify_subito.url_ricerca(CFG))
+    assert CFG["commerciali"]["cerca_sui_portali"] is True        # accese da Loris (8/12/2026)
+    assert not any("locali-commerciali" in u for u in apify_subito.url_ricerca(_con_portali(CFG, False)))
     assert any("uffici-e-locali-commerciali" in u for u in apify_subito.url_ricerca(_con_portali(CFG)))
 
     tipi = []
     monkeypatch.setattr(apify_portali, "token", lambda cfg: "t")
     monkeypatch.setattr(apify_portali, "esegui_actor", lambda tok, att, inp, *a, **k: tipi.append(inp["propertyType"]) or [])
-    apify_portali.scrape(CFG, "idealista")
+    apify_portali.scrape(_con_portali(CFG, False), "idealista")
     assert tipi == ["homes"]
     tipi.clear()
     apify_portali.scrape(_con_portali(CFG), "idealista")
