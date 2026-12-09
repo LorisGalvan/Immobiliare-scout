@@ -175,6 +175,15 @@ class Supabase:
         raise AssertionError("irraggiungibile")
 
     def upsert(self, table: str, rows: list[dict], on_conflict: str, batch: int = 200):
+        # PostgREST vuole le stesse chiavi in tutte le righe di un invio (PGRST102): righe con colonne
+        # diverse (es. negozi/uffici con i costi del cambio d'uso) vanno in invii separati
+        gruppi: dict[tuple, list[dict]] = {}
+        for x in rows:
+            gruppi.setdefault(tuple(sorted(x)), []).append(x)
+        for gruppo in gruppi.values():
+            self._upsert(table, gruppo, on_conflict, batch)
+
+    def _upsert(self, table: str, rows: list[dict], on_conflict: str, batch: int):
         for i in range(0, len(rows), batch):
             r = self._richiesta("POST", f"{self.url}/rest/v1/{table}", params={"on_conflict": on_conflict},
                                 json=rows[i:i + batch], timeout=self.timeout,

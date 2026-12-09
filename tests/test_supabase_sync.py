@@ -103,3 +103,27 @@ def test_pubblica_senza_colonna_comune(tmp_path, monkeypatch):
         monkeypatch.setattr(ss.Supabase, m, lambda self, *a, **k: None)
     ss.pubblica(cfg, st, r, zone)
     assert inviati and not any("comune" in a for a in inviati)
+
+
+def test_upsert_separa_righe_con_colonne_diverse(monkeypatch):
+    """PGRST102 del 9/12/2026: negozi/uffici hanno colonne in più delle case, vanno in invii separati."""
+    from scout.supabase_sync import Supabase
+
+    sb = Supabase("https://x.supabase.co", "sb_secret_prova")
+    invii = []
+
+    class R:
+        status_code = 201
+        text = ""
+
+    def finta(metodo, url, **kw):
+        chiavi = {tuple(sorted(r)) for r in kw["json"]}
+        assert len(chiavi) == 1                  # stesse chiavi in tutto l'invio
+        invii.append(len(kw["json"]))
+        return R()
+
+    monkeypatch.setattr(sb.s, "request", finta)
+    case = [{"uid": f"c{i}", "prezzo": 1} for i in range(3)]
+    negozi = [{"uid": f"n{i}", "prezzo": 1, "costo_conversione": 5} for i in range(2)]
+    sb.upsert("annunci", [case[0], negozi[0], case[1], negozi[1], case[2]], "uid")
+    assert sorted(invii) == [2, 3]
