@@ -167,3 +167,56 @@ def test_spesa_divisa_tra_esecuzioni_in_parallelo():
     b.chiudi(q1, 0.4)
     t.join(5)
     assert quote == [0.6]
+
+
+MEMO23 = {"id": 131508786, "title": "Attico - Mansarda", "creationDate": 1785775509,
+          "analytics": {"price": "590000", "typology": "Attico - Mansarda", "contract": "vendita", "floor": "T, 2",
+                        "elevator": True, "advertiser": "agenzia", "propertyStatus": "Ottimo / Ristrutturato",
+                        "agencyName": "Sede di Villafranca di Verona"},
+          "contract": {"id": 1, "name": "Vendita", "isHidden": False},
+          "topology": {"typology": {"id": 5, "name": "Attico - Mansarda"}, "surface": {"size": 163, "unitOfMeasure": "m²"},
+                       "rooms": "4", "bathrooms": "3", "floor": "T, 2", "lift": True},
+          "price": {"value": "€ 590.000", "raw": 590000, "currency": "EUR"},
+          "geography": {"municipality": {"id": 12588, "name": "Villafranca di Verona"},
+                        "geolocation": {"latitude": 45.3502, "longitude": 10.843}, "street": None},
+          "description": {"reference": "V-48", "content": "Nel cuore di Villafranca, attico con terrazza"}}
+
+
+def test_riga_memo23_formato_reale():
+    """Formato reale di memo23/immobiliare-scraper (prova del 3/12/2026)."""
+    l = ap.a_listing(MEMO23)
+    assert l.uid == "immobiliare:131508786" and l.prezzo == 590000 and l.mq == 163
+    assert l.locali == 4 and l.bagni == 3 and l.ascensore is True and l.privato is False
+    assert l.agenzia == "Sede di Villafranca di Verona" and l.lat == 45.3502
+    assert l.descrizione.startswith("Nel cuore") and l.data_pubblicazione == "2026-08-03"
+    assert l.stato_raw == "Ottimo / Ristrutturato" and l.flags == []
+    asta = {**MEMO23, "contract": {"id": 14, "name": "Asta"}}
+    assert ap.a_listing(asta).flags == ["portale: asta"]
+    # le aste di memo23 hanno contratto "Vendita" ma rty "as" (giro del 4/12/2026)
+    assert ap.a_listing({**MEMO23, "rty": "as"}).flags == ["portale: asta"]
+    assert ap.a_listing({**MEMO23, "rty": "ad"}).flags == []
+
+
+def test_input_memo23_per_comune():
+    cfg = load_config()
+    i = ap.input_actor(cfg, "memo23/immobiliare-scraper")
+    assert [x["operation"] for x in i] == ["buy", "auction"]
+    assert i[0]["municipality"] == "Verona" and i[0]["excludeAuctions"] is True and i[0]["minPrice"] == 30000
+    assert i[1]["maxItems"] == cfg["apify"]["max_aste"]
+
+
+def test_log_memo23_ok_non_e_parziale():
+    ok = "[MAIN] maxItems per startUrl: 600\n[ZERO-DIAG] ok — 175 row(s) produced (site total seen: 175)"
+    s = _Sessione([{"id": "1"}], log_actor=ok)
+    assert ap.esegui_actor("tok", "crawloop/immobiliare-it-scraper", {}, sessione=s, pausa_s=0).parziale is False
+    ko = "[ZERO-DIAG] This run produced 0 rows. reason=client_rejected"
+    s = _Sessione([{"id": "1"}], log_actor=ko)
+    assert ap.esegui_actor("tok", "crawloop/immobiliare-it-scraper", {}, sessione=s, pausa_s=0).parziale is True
+
+
+def test_recupero_mai_completo(monkeypatch):
+    cfg = load_config()
+    cfg["apify"] = {**cfg["apify"], "token": "x", "max_annunci": 100}
+    monkeypatch.setenv("SCOUT_APIFY_RUN", "R1")
+    monkeypatch.setattr(ap, "esegui_actor", lambda *a, **k: [{**CRAWLOOP, "id": "1"}])
+    assert ap.scrape(cfg)[1] is False

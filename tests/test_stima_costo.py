@@ -36,7 +36,7 @@ def test_stima_da_archivio_e_da_abitanti(tmp_path):
     assert (vf.annunci, vf.base) == (200, "abitanti")           # 2000 annunci a Verona / 10
     assert (sgl.annunci, sgl.base) == (150, "archivio")          # già letto: si usano i suoi annunci
     assert vf.massimo == 700                                     # 600 annunci + 100 aste
-    assert vf.usd == pytest.approx(0.5) and sgl.usd == pytest.approx(0.38)
+    assert vf.usd == pytest.approx(0.2) and sgl.usd == pytest.approx(0.15)
     assert "Verona" not in {v.comune for v in voci.values()}
 
 

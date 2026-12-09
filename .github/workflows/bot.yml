@@ -32,6 +32,7 @@ on:
           - "solo microzone dei comuni nuovi (gratis, nessuna raccolta)"
           - "controllo zone degli annunci (gratis, non modifica nulla)"
           - "diagnosi Apify (gratis: log di esecuzioni e campi degli actor, nella casella siti)"
+          - "prova actor Apify (a pagamento, entro la spesa massima: actor e input JSON nella casella siti)"
       comuni:
         description: "Quali comuni (i giri Apify costano in proporzione)"
         type: choice
@@ -95,8 +96,15 @@ jobs:
           if [ -z "$SCOUT_APIFY_TOKEN" ]; then echo "::error::Serve il segreto SCOUT_APIFY_TOKEN."; exit 1; fi
           python -m scout apify-diagnosi $(echo "$SITI_MANUALI" | tr ',' ' ')
 
+      - name: Prova di un actor Apify (non tocca l'archivio)
+        if: startsWith(env.AZIONE, 'prova actor Apify')
+        run: |
+          if [ -z "$SCOUT_APIFY_TOKEN" ]; then echo "::error::Serve il segreto SCOUT_APIFY_TOKEN."; exit 1; fi
+          ATTORE="${SITI_MANUALI%% *}"; INPUT="${SITI_MANUALI#* }"
+          python -m scout apify-prova "$ATTORE" "$INPUT" --spesa-max "$(echo "$SPESA_MAX" | tr ',' '.')"
+
       - name: Microzone dei comuni nuovi (da OpenStreetMap, solo se mancano)
-        if: "!startsWith(env.AZIONE, 'diagnosi Apify')"
+        if: "!startsWith(env.AZIONE, 'diagnosi Apify') && !startsWith(env.AZIONE, 'prova actor Apify')"
         # se OpenStreetMap è lento il giro va avanti lo stesso
         timeout-minutes: ${{ startsWith(github.event.inputs.azione || '', 'solo microzone') && 120 || 45 }}
         continue-on-error: true
@@ -107,7 +115,7 @@ jobs:
           python -m scout zone-hinterland --minuti "$MINUTI" || echo "::warning::Microzone non disegnate (OpenStreetMap non risponde): si riprova al prossimo giro"
 
       - name: Salva nel progetto le microzone disegnate
-        if: always() && !startsWith(env.AZIONE, 'diagnosi Apify')
+        if: always() && !startsWith(env.AZIONE, 'diagnosi Apify') && !startsWith(env.AZIONE, 'prova actor Apify')
         continue-on-error: true
         run: |
           git add data/zone/*.geojson
@@ -119,7 +127,7 @@ jobs:
 
       - name: Controllo segreti e archivio online
         id: pronto
-        if: "!startsWith(env.AZIONE, 'diagnosi Apify')"
+        if: "!startsWith(env.AZIONE, 'diagnosi Apify') && !startsWith(env.AZIONE, 'prova actor Apify')"
         run: |
           # Il giro automatico del mattino, finché la preparazione non è finita, si salta in silenzio
           # (niente email di errore ogni giorno); lanciato a mano invece spiega cosa manca.
