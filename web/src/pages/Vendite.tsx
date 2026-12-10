@@ -4,7 +4,9 @@ import { useFiltri } from "../lib/filtri";
 import { data, eur, FONTE, num, pct, STATO } from "../lib/format";
 import { etichettaFase } from "../lib/pipeline";
 import { useData } from "../lib/store";
-import type { ControlloFonte, Venduto } from "../lib/types";
+import type { ControlloFonte, RigaVendita } from "../lib/types";
+import { unisciVendite } from "../lib/vendute";
+import { dettaglioVenduta } from "../components/Venduta";
 import { perAnnuncio } from "../lib/valutazioni";
 import { AzzeraFiltri, Kpi, Titolo, Vuoto } from "../components/ui";
 
@@ -29,11 +31,13 @@ const giorniTra = (a: string, b: string) =>
   Math.round((new Date(b + "T00:00:00").getTime() - new Date(a + "T00:00:00").getTime()) / 86400000);
 
 export default function Vendite() {
-  const { dataset, territorio, valutazioni, pipeline, comune } = useData();
-  const [righe, setRighe] = useState<Venduto[] | null>(null);
+  const { dataset, territorio, valutazioni, pipeline, comune, vendute, vendutaDi } = useData();
+  const [righeBot, setRighe] = useState<RigaVendita[] | null>(null);
   const [controlli, setControlli] = useState<ControlloFonte[]>([]);
   const [errore, setErrore] = useState<string | null>(null);
-  const { f, imposta, azzera, attivi } = useFiltri("vendite", { periodo: 180, zona: "", stato: "", fascia: "" });
+  const { f, imposta, azzera, attivi } = useFiltri("vendite", { periodo: 180, zona: "", stato: "", fascia: "", confermate: false });
+  // spariti dai portali (bot) + case segnate "Venduta" a mano dal team
+  const righe = useMemo(() => (righeBot && territorio ? unisciVendite(righeBot, vendute, territorio) : righeBot), [righeBot, vendute, territorio]);
 
   useEffect(() => {
     if (!territorio) return;
@@ -51,7 +55,7 @@ export default function Vendite() {
   const base = useMemo(() => (righe ?? []).filter((r) =>
     (!da || r.removed_at >= da) && (!comune || (r.comune || dataset?.territorio) === comune) &&
     (!f.stato || (f.stato === "ristrutturato" ? r.stato === "ottimo" || r.stato === "nuovo" : r.stato === f.stato)) &&
-    (!f.fascia || r.fascia === f.fascia)), [righe, da, comune, dataset?.territorio, f.stato, f.fascia]);
+    (!f.fascia || r.fascia === f.fascia) && (!f.confermate || !!r.confermata)), [righe, da, comune, dataset?.territorio, f.stato, f.fascia, f.confermate]);
   const lista = useMemo(() => base.filter((r) => !f.zona || (r.microzona ?? "") === f.zona), [base, f.zona]);
 
   // mesi coperti dal periodo (per i "mesi di offerta"): dal primo sparito visto a oggi
@@ -64,12 +68,12 @@ export default function Vendite() {
 
   const zone = useMemo(() => {
     if (!dataset) return [];
-    const per = new Map<string, Venduto[]>();
+    const per = new Map<string, RigaVendita[]>();
     for (const r of base) {
       const k = r.microzona ?? "";
       per.set(k, [...(per.get(k) ?? []), r]);
     }
-    const attiviZona = (z: string) => dataset.annunci.filter((a) => a.attivo && (a.microzona ?? "") === z &&
+    const attiviZona = (z: string) => dataset.annunci.filter((a) => a.attivo && !vendutaDi.has(a.uid) && (a.microzona ?? "") === z &&
       (!f.fascia || a.fascia === f.fascia) &&
       (!f.stato || (f.stato === "ristrutturato" ? a.stato === "ottimo" || a.stato === "nuovo" : a.stato === f.stato))).length;
     return [...per.entries()].map(([z, vs]) => {
@@ -83,7 +87,7 @@ export default function Vendite() {
         mesiOfferta: alMese > 0 ? att / alMese : null,
       };
     }).sort((a, b) => b.n - a.n);
-  }, [base, dataset, mesiPeriodo, f.fascia, f.stato]);
+  }, [base, dataset, mesiPeriodo, f.fascia, f.stato, vendutaDi]);
 
   const mesi = useMemo(() => {
     const conta = new Map<string, number>();
@@ -121,7 +125,7 @@ export default function Vendite() {
 
   return (
     <>
-      <Titolo sotto="Immobili spariti da tutti i portali: probabilmente venduti (o ritirati dal venditore). Gli annunci che hai scartato tu restano fuori finché sono online.">
+      <Titolo sotto="Immobili spariti da tutti i portali: probabilmente venduti (o ritirati dal venditore). In più le case che il team ha segnato Venduta a mano: sono vendite confermate.">
         Trend vendite {righe && <span className="text-slate-400">({base.length})</span>}
       </Titolo>
 
@@ -142,6 +146,9 @@ export default function Vendite() {
           <option value="buono">Buono / abitabile</option>
           <option value="ristrutturato">Ristrutturato / nuovo</option>
         </select>
+        <label className="inline-flex items-center gap-1.5 text-sm text-slate-600" title="Solo le case che il team ha segnato vendute con il pulsante Venduta">
+          <input type="checkbox" checked={!!f.confermate} onChange={(e) => imposta("confermate", e.target.checked)} />Solo vendite confermate
+        </label>
         <AzzeraFiltri attivi={attivi} onClick={azzera} />
       </div>
 
@@ -156,7 +163,8 @@ export default function Vendite() {
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Kpi label="Spariti dai portali" valore={num(base.length)}
-              sotto={f.periodo ? `negli ultimi ${PERIODI.find((p) => p.v === f.periodo)?.label}` : "da quando il bot li segue"} />
+              sotto={<>{f.periodo ? `negli ultimi ${PERIODI.find((p) => p.v === f.periodo)?.label}` : "da quando il bot li segue"}
+                {base.some((r) => r.confermata) && <> · <b className="text-slate-700">{base.filter((r) => r.confermata).length} confermate</b> da voi</>}</>} />
             <Kpi label="Giorni online" valore={num(mediana(base.map((r) => r.giorni_online ?? NaN)))}
               sotto="mediana, dalla pubblicazione all'ultima volta visto" />
             <Kpi label="Sconto sulla richiesta" valore={pct(mediana(base.map((r) => r.ribasso_pct ?? NaN)))}
@@ -261,6 +269,15 @@ export default function Vendite() {
                             r.locali ? `${r.locali} locali` : null, r.stato ? STATO[r.stato] ?? r.stato : null,
                             r.privato ? "privato" : r.agenzia].filter(Boolean).join(" · ")}
                         </div>
+                        {r.confermata && (
+                          <div className="mt-1 flex flex-wrap items-center gap-1">
+                            <span className="chip bg-slate-700 text-white" title={dettaglioVenduta(r.confermata)}>
+                              ✔ venduta{r.confermata.segnato_da ? ` · segnata da ${r.confermata.segnato_da.split("@")[0]}` : ""}
+                            </span>
+                            {r.confermata.prezzo_vendita != null && <span className="chip bg-emerald-100 text-emerald-800">venduta a {eur(r.confermata.prezzo_vendita)}</span>}
+                            {r.confermata.nota && <span className="text-xs text-slate-500">{r.confermata.nota}</span>}
+                          </div>
+                        )}
                         {(t?.stato || fase) && (
                           <div className="mt-1 flex flex-wrap gap-1">
                             {t?.stato === "scartato" && <span className="chip bg-rose-100 text-rose-700">scartato da {t.autore}</span>}

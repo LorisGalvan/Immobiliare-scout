@@ -12,6 +12,7 @@ import type { FasePipeline, Prezzo, StatoValutazione } from "../lib/types";
 import GraficoPrezzi from "../components/GraficoPrezzi";
 import Mappa from "../components/Mappa";
 import { BadgeStato, ICONE, Icona, Scostamento, STATI_VAL, Vuoto } from "../components/ui";
+import { VendutaAnnuncio } from "../components/Venduta";
 
 function Riga({ k, v }: { k: string; v: React.ReactNode }) {
   return <div className="flex justify-between gap-4 py-1.5 text-sm"><dt className="text-slate-500">{k}</dt><dd className="text-right font-medium">{v}</dd></div>;
@@ -21,7 +22,7 @@ export default function Annuncio() {
   const { uid = "" } = useParams();
   const nav = useNavigate();
   // la scheda si apre anche se l'annuncio è di un comune diverso da quello scelto in alto
-  const { tutto: dataset, valutazioni, ricaricaValutazioni, pipeline, note, errorePipeline, ricaricaPipeline } = useData();
+  const { tutto: dataset, valutazioni, ricaricaValutazioni, pipeline, note, errorePipeline, ricaricaPipeline, vendutaDi, venduteOk } = useData();
   const { utente } = useAuth();
   const [storia, setStoria] = useState<Prezzo[]>([]);
   const a = dataset?.annunci.find((x) => x.uid === uid) ?? dataset?.aste.find((x) => x.uid === uid) ??
@@ -177,6 +178,14 @@ export default function Annuncio() {
         </div>
 
         <div className="space-y-4">
+          {venduteOk && (
+            <div className={`card flex flex-wrap items-center gap-2 p-3 text-sm ${vendutaDi.has(uid) ? "border-2 border-slate-700" : ""}`}>
+              <span className={vendutaDi.has(uid) ? "font-medium" : "text-slate-500"}>
+                {vendutaDi.has(uid) ? "Segnata venduta dal team" : "Sai che è stata venduta?"}
+              </span>
+              <span className="ml-auto"><VendutaAnnuncio a={a} /></span>
+            </div>
+          )}
           {!errorePipeline && (
             <div className="card flex flex-wrap items-center gap-2 p-3 text-sm">
               {inPipeline ? (

@@ -3,10 +3,10 @@ import type { Session } from "@supabase/supabase-js";
 import { DEMO, supabase, TIPO_LINK } from "./supabase";
 import {
   caricaDataset, notePipeline as caricaNote, pipeline as caricaPipeline, territori as listaTerritori,
-  valutazioni as caricaValutazioni,
+  valutazioni as caricaValutazioni, venduteManuali as caricaVendute,
 } from "./data";
 import { conteggioComuni, filtraPerComune, type ConteggioComune } from "./comuni";
-import type { Dataset, NotaPipeline, Valutazione, VocePipeline } from "./types";
+import type { Dataset, NotaPipeline, Valutazione, VendutaManuale, VocePipeline } from "./types";
 
 // ------------------------------------------------------------------ Auth
 interface Utente { id: string; email: string }
@@ -62,6 +62,13 @@ interface DataCtx {
   /** messaggio se la pipeline non si carica (es. tabella non ancora creata) */
   errorePipeline: string | null;
   ricaricaPipeline: () => Promise<void>;
+  /** case segnate "Venduta" a mano dal team (vuoto se la tabella non c'è ancora) */
+  vendute: VendutaManuale[];
+  /** uid → vendita segnata a mano */
+  vendutaDi: Map<string, VendutaManuale>;
+  /** false finché la tabella vendute_manuali non è sul database: i pulsanti restano nascosti */
+  venduteOk: boolean;
+  ricaricaVendute: () => Promise<void>;
 }
 const DataContext = createContext<DataCtx>(null as unknown as DataCtx);
 
@@ -80,6 +87,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [pipeline, setPipeline] = useState<VocePipeline[]>([]);
   const [note, setNote] = useState<NotaPipeline[]>([]);
   const [errorePipeline, setErrorePipeline] = useState<string | null>(null);
+  const [vendute, setVendute] = useState<VendutaManuale[]>([]);
+  const [venduteOk, setVenduteOk] = useState(false);
 
   useEffect(() => {
     listaTerritori()
@@ -116,6 +125,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }, []);
   useEffect(() => { ricaricaPipeline(); }, [ricaricaPipeline]);
 
+  const ricaricaVendute = useCallback(async () => {
+    try { setVendute(await caricaVendute()); setVenduteOk(true); }
+    catch { setVenduteOk(false); } // tabella non ancora creata
+  }, []);
+  useEffect(() => { ricaricaVendute(); }, [ricaricaVendute]);
+  const vendutaDi = useMemo(() => new Map(vendute.map((v) => [v.uid, v])), [vendute]);
+
   const comuni = useMemo(() => (tutto ? conteggioComuni(tutto) : []), [tutto]);
   // un comune salvato che non ha più annunci (o di un altro territorio) vale come "tutti"
   const comune = comuni.some((c) => c.nome === comuneScelto) ? comuneScelto : "";
@@ -123,12 +139,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<DataCtx>(() => ({
     territori, territorio, dataset, tutto, comuni, comune, errore, caricamento, valutazioni, ricaricaValutazioni,
-    pipeline, note, errorePipeline, ricaricaPipeline,
+    pipeline, note, errorePipeline, ricaricaPipeline, vendute, vendutaDi, venduteOk, ricaricaVendute,
     setComune: (c) => { scrivi("scout-comune", c); setComuneS(c); },
     setTerritorio: (t) => { scrivi("scout-territorio", t); setTerritorioS(t); },
     soglia: isNaN(soglia) ? (dataset?.soglia ?? -15) : soglia,
     setSoglia: (s) => { scrivi("scout-soglia", String(s)); setSogliaS(s); },
-  }), [territori, territorio, dataset, tutto, comuni, comune, errore, caricamento, soglia, valutazioni, ricaricaValutazioni, pipeline, note, errorePipeline, ricaricaPipeline]);
+  }), [territori, territorio, dataset, tutto, comuni, comune, errore, caricamento, soglia, valutazioni, ricaricaValutazioni, pipeline, note, errorePipeline, ricaricaPipeline, vendute, vendutaDi, venduteOk, ricaricaVendute]);
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }
 export const useData = () => useContext(DataContext);

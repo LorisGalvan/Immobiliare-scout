@@ -232,3 +232,47 @@ export interface Operazione {
   aggiornato: string;
   aggiornato_da: string | null;
 }
+
+// ---------------------------------------------------------------- Vendute segnate a mano (migrazione 009)
+/** "Foto" dell'immobile quando qualcuno del team lo segna venduto: serve alla pagina Trend vendite. */
+export interface SchedaVenduta {
+  indirizzo?: string | null;
+  titolo?: string | null;
+  microzona?: string | null;
+  fascia?: string | null;
+  tipologia?: string | null;
+  mq?: number | null;
+  locali?: number | null;
+  piano?: string | null;
+  stato?: string | null;
+  privato?: boolean | null;
+  agenzia?: string | null;
+  url?: string | null;
+  source?: string | null;
+  lat?: number | null;
+  lon?: number | null;
+  /** ultimo prezzo chiesto sul portale */
+  prezzo?: number | null;
+  prezzo_iniziale?: number | null;
+  prezzo_mq?: number | null;
+  ribasso_pct?: number | null;
+  first_seen?: string | null;
+  last_seen?: string | null;
+}
+
+export interface VendutaManuale {
+  uid: string;
+  territorio: string | null;
+  comune: string | null;
+  scheda: SchedaVenduta;
+  /** AAAA-MM-GG */
+  data_vendita: string;
+  /** prezzo di vendita vero, se lo si sa */
+  prezzo_vendita: number | null;
+  nota: string | null;
+  segnato: string;
+  segnato_da: string | null;
+}
+
+/** Riga della pagina Trend vendite: quelle del bot più quelle segnate a mano (confermata). */
+export type RigaVendita = Venduto & { confermata?: VendutaManuale };
