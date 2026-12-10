@@ -1,7 +1,7 @@
 import { DEMO, supabase } from "./supabase";
 import type {
   Annuncio, ControlloFonte, Dataset, Esecuzione, Venduto, FasePipeline, Frazionabile, Mediana, NotaPipeline, Prezzo, SchedaPipeline, Valutazione,
-  VocePipeline, Zona, Operazione,
+  VocePipeline, Zona, Operazione, VendutaManuale, SchedaVenduta,
 } from "./types";
 import type { Parametri } from "./operazione";
 
@@ -254,5 +254,40 @@ export async function cancellaOperazione(uid: string) {
     return;
   }
   const { error } = await supabase!.from("operazioni").delete().eq("uid", uid);
+  if (error) throw error;
+}
+
+// ---------------------------------------------------------------- Vendute segnate a mano (migrazione 009)
+// Tabella "vendute_manuali": non dipende da annunci, l'aggiornamento giornaliero del bot non la tocca.
+const LS_V = "scout-vendute-demo";
+
+export async function venduteManuali(): Promise<VendutaManuale[]> {
+  if (DEMO) return leggiDemo<VendutaManuale>(LS_V);
+  return tutte<VendutaManuale>("vendute_manuali", (q) => q.order("data_vendita", { ascending: false }));
+}
+
+export async function segnaVenduta(
+  v: { uid: string; territorio: string | null; comune: string | null; scheda: SchedaVenduta;
+       data_vendita: string; prezzo_vendita: number | null; nota: string | null },
+  email: string,
+) {
+  const rec: VendutaManuale = { ...v, segnato: new Date().toISOString(), segnato_da: email };
+  if (DEMO) {
+    scriviDemo(LS_V, [...leggiDemo<VendutaManuale>(LS_V).filter((x) => x.uid !== v.uid), rec]);
+    return;
+  }
+  const { error } = await supabase!.from("vendute_manuali").upsert(
+    { ...v, segnato: rec.segnato, segnato_da: email }, { onConflict: "uid" },
+  );
+  if (error) throw error;
+}
+
+/** Annulla: la casa torna "in vendita" nelle liste e sparisce dalle vendite confermate. */
+export async function annullaVenduta(uid: string) {
+  if (DEMO) {
+    scriviDemo(LS_V, leggiDemo<VendutaManuale>(LS_V).filter((x) => x.uid !== uid));
+    return;
+  }
+  const { error } = await supabase!.from("vendute_manuali").delete().eq("uid", uid);
   if (error) throw error;
 }

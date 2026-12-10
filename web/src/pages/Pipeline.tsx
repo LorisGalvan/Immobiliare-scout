@@ -9,16 +9,18 @@ import { useAuth, useData } from "../lib/store";
 import type { Annuncio, FasePipeline, NotaPipeline, VocePipeline } from "../lib/types";
 import { nomeUtente } from "../lib/valutazioni";
 import { Scostamento, Titolo, Vuoto } from "../components/ui";
+import { BottoneVenduta } from "../components/Venduta";
+import { schedaVendutaDa, schedaVendutaDaPipeline } from "../lib/vendute";
 
-type Filtro = "in_corso" | FasePipeline;
+type Filtro = "in_corso" | FasePipeline | "vendute";
 const ORDINE = Object.fromEntries(FASI.map((f, i) => [f.v, i])) as Record<FasePipeline, number>;
 
 export default function Pipeline() {
-  const { pipeline: tutta, note, errorePipeline, tutto: dataset, comune } = useData();
+  const { pipeline: tutta, note, errorePipeline, tutto: dataset, comune, vendutaDi } = useData();
   const { f, imposta } = useFiltri("pipeline", { fase: "in_corso" });
   const [calcoli, setCalcoli] = useState<Set<string>>(new Set());
   useEffect(() => { uidOperazioni().then((u) => setCalcoli(new Set(u))).catch(() => {}); }, []);
-  const filtro = (f.fase === "in_corso" || FASI.some((x) => x.v === f.fase) ? f.fase : "in_corso") as Filtro;
+  const filtro = (f.fase === "in_corso" || f.fase === "vendute" || FASI.some((x) => x.v === f.fase) ? f.fase : "in_corso") as Filtro;
   const setFiltro = (v: Filtro) => imposta("fase", v);
 
   const vivi = useMemo(() => {
@@ -41,10 +43,12 @@ export default function Pipeline() {
     return m;
   }, [note]);
 
-  const inCorso = (p: VocePipeline) => p.fase !== "scartato" && p.fase !== "comprato";
-  const conta = (f: Filtro) => pipeline.filter((p) => (f === "in_corso" ? inCorso(p) : p.fase === f)).length;
+  // una casa segnata venduta (a qualcun altro) non è più "in corso": la si ritrova in "Vendute"
+  const inCorso = (p: VocePipeline) => p.fase !== "scartato" && p.fase !== "comprato" && !vendutaDi.has(p.uid);
+  const passa = (p: VocePipeline, f: Filtro) => (f === "in_corso" ? inCorso(p) : f === "vendute" ? vendutaDi.has(p.uid) : p.fase === f);
+  const conta = (f: Filtro) => pipeline.filter((p) => passa(p, f)).length;
   const lista = pipeline
-    .filter((p) => (filtro === "in_corso" ? inCorso(p) : p.fase === filtro))
+    .filter((p) => passa(p, filtro))
     .sort((a, b) => ORDINE[a.fase] - ORDINE[b.fase] || b.aggiornato.localeCompare(a.aggiornato));
 
   if (errorePipeline) {
@@ -57,7 +61,8 @@ export default function Pipeline() {
     );
   }
 
-  const schede: [Filtro, string][] = [["in_corso", "In corso"], ...FASI.map((f) => [f.v, f.label] as [Filtro, string])];
+  const schede: [Filtro, string][] = [["in_corso", "In corso"], ...FASI.map((f) => [f.v, f.label] as [Filtro, string]),
+    ...(conta("vendute") || filtro === "vendute" ? [["vendute", "✔ Vendute"] as [Filtro, string]] : [])];
   return (
     <>
       <Titolo sotto="Gli immobili segnati Interessante, con la fase di lavoro e le note del team. Restano qui anche se il portale toglie l'annuncio.">
@@ -88,7 +93,9 @@ export default function Pipeline() {
 
 function Scheda({ p, vivo, note, conCalcolo }: { p: VocePipeline; vivo: Annuncio | undefined; note: NotaPipeline[]; conCalcolo: boolean }) {
   const { utente } = useAuth();
-  const { ricaricaPipeline, territorio } = useData();
+  const { ricaricaPipeline, territorio, vendutaDi, tutto } = useData();
+  const comuneVivo = vivo && tutto ? comuneDi(vivo, comuneZone(tutto), tutto.territorio) : null;
+  const venduta = vendutaDi.has(p.uid);
   const [testo, setTesto] = useState("");
   const [passo, setPasso] = useState(p.prossimo_passo ?? "");
   const [tutte, setTutte] = useState(false);
@@ -124,7 +131,7 @@ function Scheda({ p, vivo, note, conCalcolo }: { p: VocePipeline; vivo: Annuncio
   const visibili = tutte ? note : note.slice(0, 3);
 
   return (
-    <div className={`card border-t-4 p-4 ${fase.bordo} ${p.fase === "scartato" ? "opacity-70" : ""}`}>
+    <div className={`card border-t-4 p-4 ${venduta ? "border-t-slate-700" : fase.bordo} ${p.fase === "scartato" || venduta ? "opacity-70 hover:opacity-100" : ""}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="font-semibold">
@@ -135,10 +142,14 @@ function Scheda({ p, vivo, note, conCalcolo }: { p: VocePipeline; vivo: Annuncio
             {[s.microzona, p.territorio, s.privato ? "Privato" : s.agenzia, FONTE[s.source ?? ""] ?? s.source].filter(Boolean).join(" · ")}
           </div>
         </div>
-        <select className="input w-auto py-1 text-sm" value={p.fase} disabled={occupato} aria-label="Fase"
-          onChange={(e) => cambiaFase(e.target.value as FasePipeline)}>
-          {FASI.map((f) => <option key={f.v} value={f.v}>{f.label}</option>)}
-        </select>
+        <div className="flex shrink-0 flex-col items-end gap-1.5">
+          <select className="input w-auto py-1 text-sm" value={p.fase} disabled={occupato} aria-label="Fase"
+            onChange={(e) => cambiaFase(e.target.value as FasePipeline)}>
+            {FASI.map((f) => <option key={f.v} value={f.v}>{f.label}</option>)}
+          </select>
+          <BottoneVenduta uid={p.uid} territorio={vivo?.territorio ?? p.territorio} comune={comuneVivo}
+            scheda={() => (vivo ? schedaVendutaDa(vivo) : schedaVendutaDaPipeline(s, p.entrato))} />
+        </div>
       </div>
 
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm tabular-nums">

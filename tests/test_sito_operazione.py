@@ -57,3 +57,13 @@ def test_default_lavori_come_config():
     assert f"lavori_mq: {c['lavori_mq']}," in src
     assert f"impianti_unita: {c['impianti_per_unita']}," in src
     assert f"pratiche_unita: {c['oneri_per_unita']}," in src
+
+
+def test_vendute_segnate_a_mano():
+    node = _node_con_typescript()
+    if not node:
+        pytest.skip("serve Node 22.6 o più recente")
+    test = TEST.parent / "vendute.test.ts"
+    r = subprocess.run([node, "--experimental-strip-types", "--no-warnings", "--test", str(test)],
+                       capture_output=True, text=True, cwd=TEST.parents[2])
+    assert r.returncode == 0, r.stdout[-4000:] + r.stderr[-2000:]

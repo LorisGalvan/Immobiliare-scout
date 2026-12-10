@@ -9,6 +9,7 @@ import { useZoom } from "../lib/zoom";
 import type { Annuncio } from "../lib/types";
 import { nomeUtente, NESSUNA, perAnnuncio } from "../lib/valutazioni";
 import { BadgeStato, Scostamento, Vuoto } from "./ui";
+import { ChipVenduta, VendutaAnnuncio } from "./Venduta";
 
 /** Tabella su desktop, schede su telefono. */
 type Inserzionista = "tutti" | "privati" | "agenzie";
@@ -21,9 +22,14 @@ export default function ListaAnnunci({ annunci: tutti, vuoto = "Nessun annuncio"
     /** se la pagina vuole ricordarsi la scelta, la tiene lei */
     inserzionista?: string; onInserzionista?: (v: Inserzionista) => void }) {
   const [insLocale, setInsLocale] = useState<Inserzionista>("tutti");
+  const { vendutaDi } = useData();
+  const [mostraVendute, setMostraVendute] = useState(false);
   const ins: Inserzionista = inserzionista && inserzionista in ETICHETTE ? (inserzionista as Inserzionista) : onInserzionista ? "tutti" : insLocale;
   const setIns = onInserzionista ?? setInsLocale;
-  const annunci = filtroInserzionista ? tutti.filter((a) => passa(a, ins)) : tutti;
+  const perIns = filtroInserzionista ? tutti.filter((a) => passa(a, ins)) : tutti;
+  // le case segnate "Venduta" dal team escono dalla lista (si possono rivedere col pulsante)
+  const nVendute = perIns.filter((a) => vendutaDi.has(a.uid)).length;
+  const annunci = mostraVendute ? perIns : perIns.filter((a) => !vendutaDi.has(a.uid));
   const filtro = filtroInserzionista && tutti.length > 0 && (
     <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-sm" role="group" aria-label="Inserzionista">
       {(Object.keys(ETICHETTE) as Inserzionista[]).map((k) => (
@@ -39,6 +45,13 @@ export default function ListaAnnunci({ annunci: tutti, vuoto = "Nessun annuncio"
       {tutti.length > 0 && (
         <div className="mb-2 flex flex-wrap items-center gap-2">
           {filtro}
+          {nVendute > 0 && (
+            <button type="button" onClick={() => setMostraVendute(!mostraVendute)} aria-pressed={mostraVendute}
+              className={`chip border px-3 py-1 ${mostraVendute ? "border-slate-700 bg-slate-700 text-white" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}
+              title="Case che il team ha segnato vendute: sono nascoste dalla lista">
+              {mostraVendute ? "Nascondi" : "Mostra"} vendute <span className={`ml-1 ${mostraVendute ? "text-white/70" : "text-slate-400"}`}>{nVendute}</span>
+            </button>
+          )}
           <Zoom />
         </div>
       )}
@@ -64,7 +77,7 @@ function Zoom() {
 
 function Elenco({ annunci, vuoto, mostraZona }: { annunci: Annuncio[]; vuoto: string; mostraZona: boolean }) {
   const nav = useNavigate();
-  const { valutazioni } = useData();
+  const { valutazioni, vendutaDi } = useData();
   const { zoom } = useZoom();
   const scala = zoom === 100 ? undefined : ({ zoom: zoom / 100 } as CSSProperties);
   const team = perAnnuncio(valutazioni);
@@ -97,10 +110,10 @@ function Elenco({ annunci, vuoto, mostraZona }: { annunci: Annuncio[]; vuoto: st
           <tbody className="divide-y divide-slate-100">
             {annunci.map((a) => (
               <tr key={a.uid} onClick={() => nav(`/annuncio/${encodeURIComponent(a.uid)}`)}
-                className={`cursor-pointer hover:bg-brand-50/50 ${a.attivo ? "" : "text-slate-400 line-through"}`}>
+                className={`cursor-pointer hover:bg-brand-50/50 ${a.attivo && !vendutaDi.has(a.uid) ? "" : "text-slate-400 line-through"}`}>
                 <td className="td"><Scostamento v={a.scostamento_pct} /></td>
                 {mostraZona && <td className="td text-slate-600">{a.microzona ?? "–"}</td>}
-                <td className="td max-w-[16rem] truncate font-medium"><SedeAgenzia a={a} /><ZonaDubbia a={a} />{a.indirizzo || a.titolo}</td>
+                <td className="td max-w-[16rem] truncate font-medium">{vendutaDi.get(a.uid) && <ChipVenduta v={vendutaDi.get(a.uid)!} />}<SedeAgenzia a={a} /><ZonaDubbia a={a} />{a.indirizzo || a.titolo}</td>
                 <td className="td text-right tabular-nums">{num(a.mq)}</td>
                 <td className="td text-right tabular-nums">
                   {eur(a.prezzo)}
@@ -115,10 +128,11 @@ function Elenco({ annunci, vuoto, mostraZona }: { annunci: Annuncio[]; vuoto: st
                   <span className="ml-1 text-xs text-slate-400">{FONTE[a.source]?.split(".")[0]}</span>
                 </td>
                 <td className="td text-right tabular-nums text-slate-500">{a.giorni_online ?? "–"}</td>
-                <td className="td" title={dettaglio(a.uid)}>
+                <td className="td whitespace-nowrap" title={dettaglio(a.uid)}>
                   <BadgeStato stato={statoDi(a.uid)} />
                   {teamDi(a.uid).autore && <span className="ml-1 text-xs text-slate-400">{teamDi(a.uid).autore}</span>}
                   {teamDi(a.uid).voci.some((v) => v.nota?.trim()) && <span className="ml-1 text-xs text-slate-400" aria-label="con nota">✎</span>}
+                  <span className="ml-1"><VendutaAnnuncio a={a} piccolo /></span>
                 </td>
               </tr>
             ))}
@@ -127,8 +141,9 @@ function Elenco({ annunci, vuoto, mostraZona }: { annunci: Annuncio[]; vuoto: st
       </div>
       <div className="space-y-2 md:hidden" style={scala}>
         {annunci.map((a) => (
-          <button key={a.uid} onClick={() => nav(`/annuncio/${encodeURIComponent(a.uid)}`)}
-            className={`card block w-full p-3 text-left ${a.attivo ? "" : "opacity-60"}`}>
+          <div key={a.uid} role="button" tabIndex={0} onClick={() => nav(`/annuncio/${encodeURIComponent(a.uid)}`)}
+            onKeyDown={(e) => e.key === "Enter" && nav(`/annuncio/${encodeURIComponent(a.uid)}`)}
+            className={`card block w-full cursor-pointer p-3 text-left ${a.attivo && !vendutaDi.has(a.uid) ? "" : "opacity-60"}`}>
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <div className="truncate font-medium"><SedeAgenzia a={a} /><ZonaDubbia a={a} />{a.indirizzo || a.titolo}</div>
@@ -146,8 +161,9 @@ function Elenco({ annunci, vuoto, mostraZona }: { annunci: Annuncio[]; vuoto: st
               <Copie a={a} />
               <BadgeStato stato={statoDi(a.uid)} />
               {teamDi(a.uid).autore && <span className="text-xs text-slate-400">{teamDi(a.uid).autore}</span>}
+              <span className="ml-auto"><VendutaAnnuncio a={a} piccolo /></span>
             </div>
-          </button>
+          </div>
         ))}
       </div>
     </>
