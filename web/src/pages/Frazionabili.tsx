@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import { eur, num, pct } from "../lib/format";
 import { useData } from "../lib/store";
 import { type Gruppo, NESSUNA, perAnnuncio } from "../lib/valutazioni";
+import { useNascondiScartati } from "../lib/scartati";
+import { BottoneScartati } from "../components/Scartati";
 import { bordoStato, Scostamento, Titolo, ValutazioneTeam, Vuoto } from "../components/ui";
 
 type Filtro = "tutti" | Gruppo;
@@ -22,6 +24,7 @@ const ORDINE: Record<Gruppo, number> = { da_valutare: 0, in_valutazione: 1, scar
 export default function Frazionabili() {
   const { dataset, valutazioni } = useData();
   const [filtro, setFiltroS] = useState<Filtro>(leggi);
+  const { nascondi } = useNascondiScartati();
   const setFiltro = (f: Filtro) => { setFiltroS(f); try { localStorage.setItem(CHIAVE, f); } catch { /* ignora */ } };
 
   const righe = useMemo(() => {
@@ -36,20 +39,27 @@ export default function Frazionabili() {
   if (!dataset) return null;
 
   const conta = (k: Filtro) => (k === "tutti" ? righe.length : righe.filter((r) => r.t.gruppo === k).length);
-  const visibili = filtro === "tutti" ? righe : righe.filter((r) => r.t.gruppo === filtro);
+  // in "Tutti" gli scartati escono se l'interruttore "Nascondi scartati" (uguale in tutto il sito) è acceso;
+  // nella scheda "Scartati" si vedono sempre
+  const visibili = filtro === "tutti"
+    ? (nascondi ? righe.filter((r) => r.t.gruppo !== "scartati") : righe)
+    : righe.filter((r) => r.t.gruppo === filtro);
   return (
     <>
       <Titolo sotto="Immobili grandi: valore se divisi in unità piccole (mediana della fascia piccola nella stessa microzona) meno costi stimati">
         Frazionabili <span className="text-slate-400">({righe.length})</span>
       </Titolo>
       {righe.length > 0 && (
-        <div className="mb-3 inline-flex flex-wrap rounded-lg border border-slate-200 bg-white p-0.5 text-sm" role="group" aria-label="Valutazione">
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+        <div className="inline-flex flex-wrap rounded-lg border border-slate-200 bg-white p-0.5 text-sm" role="group" aria-label="Valutazione">
           {FILTRI.map(({ k, label }) => (
             <button key={k} type="button" onClick={() => setFiltro(k)} aria-pressed={filtro === k}
               className={`rounded-md px-3 py-1 font-medium ${filtro === k ? "bg-brand-700 text-white" : "text-slate-600 hover:bg-slate-100"}`}>
               {label} <span className={filtro === k ? "text-white/70" : "text-slate-400"}>{conta(k)}</span>
             </button>
           ))}
+        </div>
+        {filtro === "tutti" && <BottoneScartati n={conta("scartati")} />}
         </div>
       )}
       {!righe.length && <Vuoto>Nessun candidato sopra il margine minimo configurato.</Vuoto>}

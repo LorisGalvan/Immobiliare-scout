@@ -43,3 +43,8 @@ export function perAnnuncio(valutazioni: Valutazione[]): Map<string, Team> {
 }
 
 export const NESSUNA: Team = { stato: null, autore: null, voci: [], gruppo: "da_valutare" };
+
+/** Gli annunci che il team ha segnato "Scartato" (conta l'ultimo stato scelto: se poi è cambiato, non lo sono più). */
+export function uidScartati(valutazioni: Valutazione[]): Set<string> {
+  return new Set([...perAnnuncio(valutazioni)].filter(([, t]) => t.stato === "scartato").map(([uid]) => uid));
+}

@@ -5,25 +5,25 @@ import { FONTE, eur, num } from "../lib/format";
 import { useData } from "../lib/store";
 import ListaAnnunci from "../components/ListaAnnunci";
 import { pianoAltoSenzaAscensore } from "../lib/ascensore";
-import { AzzeraFiltri, Legenda, STATI_VAL, Titolo } from "../components/ui";
+import { useNascondiScartati } from "../lib/scartati";
+import { AzzeraFiltri, Legenda, Titolo } from "../components/ui";
 
 type Ordine = "scostamento" | "prezzo" | "recenti" | "giorni";
 
 export default function Occasioni() {
-  const { dataset, soglia, setSoglia, valutazioni, pipeline } = useData();
+  const { dataset, soglia, setSoglia, pipeline } = useData();
   // restano salvati quando si cambia pagina o si ricarica (prezzi: solo cifre, es. "150000")
   const { f, imposta, azzera, attivi } = useFiltri("occasioni", {
-    zona: "", fascia: "", fonte: "", nascondiScartati: true, nascondiPipeline: true, nascondiNoAscensore: false,
+    zona: "", fascia: "", fonte: "", nascondiPipeline: true, nascondiNoAscensore: false,
     ordine: "scostamento", testo: "", prezzoMin: "", prezzoMax: "", inserzionista: "tutti",
   });
-  const { fascia, fonte, nascondiScartati, nascondiPipeline, nascondiNoAscensore, testo, prezzoMin, prezzoMax } = f;
+  const { fascia, fonte, nascondiPipeline, nascondiNoAscensore, testo, prezzoMin, prezzoMax } = f;
   const ordine = f.ordine as Ordine;
   // una microzona salvata che non c'è più (es. cambiato territorio) non deve svuotare la lista
   const zona = dataset?.zone.some((z) => z.nome === f.zona) ? f.zona : "";
   const setZona = (v: string) => imposta("zona", v);
   const setFascia = (v: string) => imposta("fascia", v);
   const setFonte = (v: string) => imposta("fonte", v);
-  const setNascondiScartati = (v: boolean) => imposta("nascondiScartati", v);
   const setNascondiPipeline = (v: boolean) => imposta("nascondiPipeline", v);
   const setNascondiNoAscensore = (v: boolean) => imposta("nascondiNoAscensore", v);
   const setOrdine = (v: Ordine) => imposta("ordine", v);
@@ -32,7 +32,8 @@ export default function Occasioni() {
   const setPrezzoMax = (v: string) => imposta("prezzoMax", v);
   const [filtriAperti, setFiltriAperti] = useState(() => window.innerWidth >= 768);
 
-  const scartati = useMemo(() => new Set(valutazioni.filter((v) => v.stato === "scartato").map((v) => v.uid)), [valutazioni]);
+  // gli scartati li toglie la lista sotto, con l'interruttore "Nascondi scartati" (uguale in tutto il sito)
+  const { filtra } = useNascondiScartati();
   // gli immobili già in pipeline si seguono nella loro pagina: qui darebbero solo fastidio
   const inPipeline = useMemo(() => new Set(pipeline.map((p) => p.uid)), [pipeline]);
   const lista = useMemo(() => {
@@ -44,7 +45,6 @@ export default function Occasioni() {
       a.attivo && a.scostamento_pct != null && a.scostamento_pct <= soglia &&
       (!zona || a.microzona === zona) && (!fascia || a.fascia === fascia) && (!fonte || a.source === fonte) &&
       a.prezzo >= min && a.prezzo <= max &&
-      (!nascondiScartati || !scartati.has(a.uid)) &&
       (!nascondiPipeline || !inPipeline.has(a.uid)) &&
       (!nascondiNoAscensore || pianoAltoSenzaAscensore(a) == null) &&
       (!t || `${a.indirizzo} ${a.titolo} ${a.agenzia}`.toLowerCase().includes(t)));
@@ -55,7 +55,7 @@ export default function Occasioni() {
       giorni: (a, b) => (b.giorni_online ?? 0) - (a.giorni_online ?? 0),
     };
     return l.sort(cmp[ordine] ?? cmp.scostamento);
-  }, [dataset, soglia, zona, fascia, fonte, nascondiScartati, ordine, testo, scartati, prezzoMin, prezzoMax, nascondiNoAscensore, nascondiPipeline, inPipeline]);
+  }, [dataset, soglia, zona, fascia, fonte, ordine, testo, prezzoMin, prezzoMax, nascondiNoAscensore, nascondiPipeline, inPipeline]);
 
   if (!dataset) return null;
   const fonti = [...new Set(dataset.annunci.map((a) => a.source))];
@@ -68,7 +68,7 @@ export default function Occasioni() {
   return (
     <>
       <Titolo sotto="Annunci attivi con €/mq sotto la mediana della loro microzona e fascia" azioni={<Legenda />}>
-        Occasioni <span className="text-slate-400">({lista.length})</span>
+        Occasioni <span className="text-slate-400">({filtra(lista).length})</span>
       </Titolo>
       <button className="btn-ghost mb-2 w-full border border-slate-200 bg-white md:hidden" onClick={() => setFiltriAperti(!filtriAperti)}>
         {filtriAperti ? "Nascondi filtri" : `Filtri · soglia ${soglia}%${filtroPrezzo}${attivi ? ` · ${attivi} attivi` : ""}`}
@@ -136,7 +136,6 @@ export default function Occasioni() {
           {(prezzoMin || prezzoMax) && (
             <button type="button" className="text-brand-600 hover:underline" onClick={() => { setPrezzoMin(""); setPrezzoMax(""); }}>Togli filtro prezzo</button>
           )}
-          <label className="inline-flex items-center gap-2"><input type="checkbox" checked={nascondiScartati} onChange={(e) => setNascondiScartati(e.target.checked)} />Nascondi "{STATI_VAL[4].label}"</label>
           <label className="inline-flex items-center gap-2" title="Gli immobili segnati Interessante si seguono nella pagina Pipeline">
             <input type="checkbox" checked={nascondiPipeline} onChange={(e) => setNascondiPipeline(e.target.checked)} />Nascondi quelli in Pipeline
             {pipeline.length > 0 && <Link className="text-brand-600 hover:underline" to="/pipeline">({pipeline.length})</Link>}
