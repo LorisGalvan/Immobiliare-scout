@@ -5,6 +5,8 @@ import { eur, FONTE, num, pct, piano } from "../lib/format";
 import { useData } from "../lib/store";
 import type { Annuncio } from "../lib/types";
 import { CATEGORIE, DEFAULT_CONVERSIONE, REQUISITI, separaIndizi } from "../lib/conversione";
+import { useNascondiScartati } from "../lib/scartati";
+import { BottoneScartati } from "../components/Scartati";
 import { AzzeraFiltri, Scostamento, Titolo, Vuoto } from "../components/ui";
 
 type Ordine = "margine" | "scostamento" | "prezzo" | "prezzo_mq" | "recenti";
@@ -20,7 +22,8 @@ export default function Commerciali() {
   const tutti = useMemo(() => (dataset?.commerciali ?? []).filter((a) => a.attivo), [dataset]);
   const categorie = useMemo(() => [...new Set(tutti.map((a) => a.categoria).filter(Boolean) as string[])].sort(), [tutti]);
 
-  const lista = useMemo(() => {
+  const { filtra, quanti } = useNascondiScartati();
+  const conFiltri = useMemo(() => {
     const l = tutti.filter((a) => {
       const { pro } = separaIndizi(a.indizi_conversione);
       return (!f.categoria || a.categoria === f.categoria) && (!zona || a.microzona === zona) &&
@@ -39,6 +42,8 @@ export default function Commerciali() {
     };
     return l.sort(cmp[ordine] ?? cmp.margine);
   }, [tutti, f, zona, ordine]);
+  // gli scartati dal team escono con l'interruttore "Nascondi scartati" (uguale in tutto il sito)
+  const lista = filtra(conFiltri);
 
   if (!dataset) return null;
   return (
@@ -99,7 +104,9 @@ export default function Commerciali() {
           <label className="inline-flex items-center gap-2"><input type="checkbox" checked={f.soloCambioUso} onChange={(e) => imposta("soloCambioUso", e.target.checked)} />Cambio d'uso citato</label>
           <label className="inline-flex items-center gap-2"><input type="checkbox" checked={f.nascondiPiccoli} onChange={(e) => imposta("nascondiPiccoli", e.target.checked)} />Nascondi sotto {DEFAULT_CONVERSIONE.mq_min_casa} mq</label>
         </div>
-        <div className="col-span-2 empty:hidden sm:col-span-3 lg:col-span-6"><AzzeraFiltri attivi={attivi} onClick={azzera} /></div>
+        <div className="col-span-2 flex flex-wrap items-center gap-2 empty:hidden sm:col-span-3 lg:col-span-6">
+          <BottoneScartati n={quanti(conFiltri)} /><AzzeraFiltri attivi={attivi} onClick={azzera} />
+        </div>
       </div>
 
       {!tutti.length ? (

@@ -10,6 +10,8 @@ import type { Annuncio } from "../lib/types";
 import { nomeUtente, NESSUNA, perAnnuncio } from "../lib/valutazioni";
 import { BadgeStato, Scostamento, Vuoto } from "./ui";
 import { ChipVenduta, VendutaAnnuncio } from "./Venduta";
+import { BottoneScartati } from "./Scartati";
+import { useNascondiScartati } from "../lib/scartati";
 
 /** Tabella su desktop, schede su telefono. */
 type Inserzionista = "tutti" | "privati" | "agenzie";
@@ -29,7 +31,11 @@ export default function ListaAnnunci({ annunci: tutti, vuoto = "Nessun annuncio"
   const perIns = filtroInserzionista ? tutti.filter((a) => passa(a, ins)) : tutti;
   // le case segnate "Venduta" dal team escono dalla lista (si possono rivedere col pulsante)
   const nVendute = perIns.filter((a) => vendutaDi.has(a.uid)).length;
-  const annunci = mostraVendute ? perIns : perIns.filter((a) => !vendutaDi.has(a.uid));
+  const nonVendute = mostraVendute ? perIns : perIns.filter((a) => !vendutaDi.has(a.uid));
+  // gli scartati dal team escono dalla lista se l'interruttore (uguale in tutto il sito) è acceso
+  const { filtra, quanti } = useNascondiScartati();
+  const nScartati = quanti(nonVendute);
+  const annunci = filtra(nonVendute);
   const filtro = filtroInserzionista && tutti.length > 0 && (
     <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-sm" role="group" aria-label="Inserzionista">
       {(Object.keys(ETICHETTE) as Inserzionista[]).map((k) => (
@@ -45,6 +51,7 @@ export default function ListaAnnunci({ annunci: tutti, vuoto = "Nessun annuncio"
       {tutti.length > 0 && (
         <div className="mb-2 flex flex-wrap items-center gap-2">
           {filtro}
+          <BottoneScartati n={nScartati} />
           {nVendute > 0 && (
             <button type="button" onClick={() => setMostraVendute(!mostraVendute)} aria-pressed={mostraVendute}
               className={`chip border px-3 py-1 ${mostraVendute ? "border-slate-700 bg-slate-700 text-white" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}

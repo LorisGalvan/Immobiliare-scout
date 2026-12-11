@@ -5,11 +5,13 @@ import { urlReport } from "../lib/data";
 import { dataOra, eur, num, pct } from "../lib/format";
 import { useData } from "../lib/store";
 import { NESSUNA, perAnnuncio } from "../lib/valutazioni";
+import { useNascondiScartati } from "../lib/scartati";
 import ListaAnnunci from "../components/ListaAnnunci";
 import { BadgeStato, bordoStato, ICONE, Icona, Kpi, Titolo } from "../components/ui";
 
 export default function Panoramica() {
   const { dataset, soglia, valutazioni, comuni } = useData();
+  const { nascondi, scartati } = useNascondiScartati();
   const [report, setReport] = useState<string | null>(null);
   useEffect(() => {
     if (dataset?.ultimaEsecuzione?.report_xlsx) urlReport(dataset.ultimaEsecuzione.report_xlsx).then(setReport);
@@ -33,6 +35,12 @@ export default function Panoramica() {
 
   if (!dataset || !s) return null;
   const perUid = new Map(dataset.annunci.map((a) => [a.uid, a]));
+  // le prime 8 occasioni non scartate (gli scartati in mezzo restano, li nasconde la lista col suo interruttore)
+  const primeOcc: typeof s.occ = [];
+  for (const a of s.occ) {
+    primeOcc.push(a);
+    if (primeOcc.filter((x) => !(nascondi && scartati.has(x.uid))).length === 8) break;
+  }
   return (
     <>
       <Titolo
@@ -55,7 +63,7 @@ export default function Panoramica() {
           <h2 className="font-semibold">Migliori occasioni</h2>
           <Link to="/occasioni" className="text-sm text-brand-600 hover:underline">Vedi tutte →</Link>
         </div>
-        <ListaAnnunci annunci={s.occ.slice(0, 8)} vuoto="Nessuna occasione sotto la soglia." />
+        <ListaAnnunci annunci={primeOcc} vuoto="Nessuna occasione sotto la soglia." />
       </section>
 
       {s.sedeAgenzia.length > 0 && (

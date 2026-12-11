@@ -4,6 +4,8 @@ import { useNavigate } from "react-router-dom";
 import { data, eur, FONTE, num } from "../lib/format";
 import { useData } from "../lib/store";
 import type { Annuncio } from "../lib/types";
+import { useNascondiScartati } from "../lib/scartati";
+import { BottoneScartati } from "../components/Scartati";
 import { AzzeraFiltri, Scostamento, Titolo, Vuoto } from "../components/ui";
 
 type Ordine = "scostamento" | "minima" | "data" | "prezzo";
@@ -29,8 +31,9 @@ export default function Aste() {
   const setSoloFuture = (v: boolean) => imposta("soloFuture", v);
   const setOrdine = (v: Ordine) => imposta("ordine", v);
   const oggi = new Date().toISOString().slice(0, 10);
+  const { filtra, quanti } = useNascondiScartati();
 
-  const lista = useMemo(() => {
+  const tutteFiltrate = useMemo(() => {
     if (!dataset) return [];
     const l = dataset.aste.filter((a) =>
       a.attivo && (!tipo || a.tipo_vendita === tipo) && (!zona || a.microzona === zona) &&
@@ -45,6 +48,8 @@ export default function Aste() {
     };
     return l.sort(cmp[ordine] ?? cmp.scostamento);
   }, [dataset, tipo, zona, soglia, soloFuture, ordine, oggi]);
+  // gli scartati dal team escono con l'interruttore "Nascondi scartati" (uguale in tutto il sito)
+  const lista = filtra(tutteFiltrate);
 
   if (!dataset) return null;
   return (
@@ -84,7 +89,9 @@ export default function Aste() {
         <label className="inline-flex items-center gap-2 self-end pb-2 text-sm">
           <input type="checkbox" checked={soloFuture} onChange={(e) => setSoloFuture(e.target.checked)} />Nascondi aste passate
         </label>
-        <div className="col-span-2 sm:col-span-3 lg:col-span-5 empty:hidden"><AzzeraFiltri attivi={attivi} onClick={azzera} /></div>
+        <div className="col-span-2 flex flex-wrap items-center gap-2 empty:hidden sm:col-span-3 lg:col-span-5">
+          <BottoneScartati n={quanti(tutteFiltrate)} /><AzzeraFiltri attivi={attivi} onClick={azzera} />
+        </div>
       </div>
       {!lista.length ? <Vuoto>Nessuna asta con questi filtri.</Vuoto> : (
         <div className="grid gap-3 md:grid-cols-2">
