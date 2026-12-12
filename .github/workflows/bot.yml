@@ -8,6 +8,8 @@
 #     SCOUT_SUPABASE_SERVICE_KEY  (obbligatorio: la stessa chiave di config.local.yaml)
 #     SCOUT_APIFY_TOKEN           (solo per i giri con Apify)
 #     SCOUT_TELEGRAM_TOKEN, SCOUT_TELEGRAM_CHAT_ID  (facoltativi: avvisi su Telegram)
+#     TAILSCALE_AUTHKEY           (facoltativo: telefono del negozio come uscita per Immobiliare,
+#                                  Idealista e Casa.it, guida in docs/TELEFONO_NEGOZIO.md)
 #   e dal PC di casa, una volta sola: CARICA_ARCHIVIO.bat
 name: Bot immobili
 
@@ -24,6 +26,7 @@ on:
           - "solo ricalcolo e pubblicazione"
           - "stima costo Apify (gratis, non raccoglie nulla)"
           - "raccolta gratuita (Subito + aste PVP)"
+          - "prova telefono del negozio (gratis, 1 pagina per portale)"
           - "Apify: tutti i portali (fai prima la stima)"
           - "Apify: Immobiliare (circa 2-5 $)"
           - "Apify: Idealista + Casa.it (circa 2 $)"
@@ -68,7 +71,7 @@ concurrency:
 jobs:
   bot:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 210
     env:
       SCOUT_SUPABASE_URL: https://unpzkdkgnorvakiqllrb.supabase.co
       SCOUT_SUPABASE_SERVICE_KEY: ${{ secrets.SCOUT_SUPABASE_SERVICE_KEY }}
@@ -81,6 +84,7 @@ jobs:
       ELENCO_COMUNI: ${{ github.event.inputs.elenco_comuni }}
       SPESA_MAX: ${{ github.event.inputs.spesa_max || '5' }}
       SCOUT_APIFY_RUN: ${{ github.event.inputs.recupera_run }}
+      TAILSCALE_AUTHKEY: ${{ secrets.TAILSCALE_AUTHKEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -161,6 +165,13 @@ jobs:
             exit 1
           fi
           echo "ok=true" >> "$GITHUB_OUTPUT"
+          # il telefono del negozio serve al giro gratuito, alla prova e ai siti scritti a mano che lo usano
+          TEL=false
+          case "$AZIONE" in "raccolta gratuita"*|"prova telefono"*) TEL=true ;; esac
+          if [ -n "$SITI_MANUALI" ]; then
+            TEL=false; echo ",$SITI_MANUALI," | grep -qE ",(immobiliare|idealista|casa)," && TEL=true
+          fi
+          echo "telefono=$TEL" >> "$GITHUB_OUTPUT"
 
       - name: Impostazioni del giro (nessun segreto scritto su file)
         if: steps.pronto.outputs.ok == 'true'
@@ -177,6 +188,76 @@ jobs:
               attivo: $TELEGRAM
           EOF
 
+      - name: "Telefono del negozio: controllo della chiave"
+        id: tel
+        if: steps.pronto.outputs.ok == 'true' && steps.pronto.outputs.telefono == 'true'
+        run: |
+          if [ -z "$TAILSCALE_AUTHKEY" ]; then
+            echo "SCOUT_TELEFONO_MOTIVO=manca il segreto TAILSCALE_AUTHKEY, vedi la guida" >> "$GITHUB_ENV"
+            echo "usa=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "usa=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: "Telefono del negozio: ingresso nella rete Tailscale"
+        id: ts
+        if: steps.tel.outputs.usa == 'true'
+        continue-on-error: true      # telefono o chiave non validi: si saltano solo quei portali
+        timeout-minutes: 6
+        uses: tailscale/github-action@v4
+        with:
+          authkey: ${{ secrets.TAILSCALE_AUTHKEY }}
+          hostname: bot-immobili-github
+          # rete "in un processo": solo il browser dei portali passa dal telefono (proxy locale),
+          # archivio, Subito, aste e sito restano sulla rete di GitHub
+          tailscaled-args: --tun=userspace-networking --outbound-http-proxy-listen=localhost:1056
+          retry: 2
+          log-mode: quiet
+
+      - name: "Telefono del negozio: uscita verso internet"
+        if: steps.tel.outputs.usa == 'true'
+        timeout-minutes: 5
+        run: |
+          motivo=""
+          if [ "${{ steps.ts.outcome }}" != "success" ]; then
+            motivo="chiave Tailscale scaduta o non valida (o Tailscale non risponde): rifai il passo 4 della guida"
+          else
+            # il telefono: quello scelto nella variabile TELEFONO_NOME, altrimenti il primo che fa da uscita
+            STATO=$(sudo tailscale status --json)
+            SCELTA=$(echo "$STATO" | jq -r --arg nome "${{ vars.TELEFONO_NOME }}" '
+              [.Peer[] | select(.ExitNodeOption == true) | select($nome == "" or (.HostName | ascii_downcase) == ($nome | ascii_downcase))]
+              | sort_by(.Online | not) | .[0] // empty | "\(.TailscaleIPs[0]) \(.Online)"')
+            IP=${SCELTA%% *}; ONLINE=${SCELTA##* }
+            if [ -z "$SCELTA" ]; then
+              motivo="nessun telefono disponibile come uscita: controlla 'Run as exit node' nell'app e l'approvazione (passi 2 e 3)"
+            elif [ "$ONLINE" != "true" ]; then
+              motivo="il telefono risulta spento o senza internet"
+            elif ! sudo tailscale set --exit-node="$IP"; then
+              motivo="il telefono non accetta di fare da uscita (approvazione al passo 3?)"
+            else
+              DIRETTO=$(curl -s -m 15 https://api.ipify.org || true)
+              VIA=""
+              for i in 1 2 3 4 5 6; do
+                VIA=$(curl -s -m 20 -x http://localhost:1056 https://api.ipify.org || true)
+                [ -n "$VIA" ] && break
+                sleep 10
+              done
+              if [ -z "$VIA" ]; then
+                motivo="il telefono non fa passare il traffico: riavvia il telefono e riapri Tailscale"
+              elif [ "$VIA" = "$DIRETTO" ]; then
+                motivo="il traffico non esce dal telefono"
+              fi
+            fi
+          fi
+          if [ -n "$motivo" ]; then
+            echo "SCOUT_TELEFONO_MOTIVO=$motivo" >> "$GITHUB_ENV"
+            echo "::warning::Telefono del negozio non raggiungibile: $motivo. Oggi Immobiliare, Idealista e Casa.it saltati."
+          else
+            # gli indirizzi non si scrivono: il progetto è pubblico
+            echo "SCOUT_PROXY_TELEFONO=http://localhost:1056" >> "$GITHUB_ENV"
+            echo "Telefono del negozio collegato: i portali vedono la linea del negozio."
+          fi
+
       - name: Controllo zone degli annunci (non modifica nulla)
         if: steps.pronto.outputs.ok == 'true' && steps.pronto.outputs.solo_controllo == 'true' && startsWith(env.AZIONE, 'controllo zone')
         run: python -m scout controllo-zone --uid $SITI_MANUALI
@@ -191,7 +272,10 @@ jobs:
         if: steps.pronto.outputs.ok == 'true' && steps.pronto.outputs.solo_controllo != 'true'
         run: |
           case "$AZIONE" in
-            "raccolta gratuita"*) SITI="subito,pvp" ;;
+            "raccolta gratuita"*) SITI="subito,pvp,immobiliare,idealista,casa" ;;   # gli ultimi tre dal telefono del negozio
+            "prova telefono"*)
+              SITI="immobiliare,idealista,casa"; QUALI="verona"
+              export SCOUT_TELEFONO_MAX_PAGINE=1 ;;
             "Apify: tutti i portali"*) SITI="immobiliare_apify,idealista_apify,casa_apify,subito_apify,wikicasa_apify" ;;
             "Apify: Immobiliare"*) SITI="immobiliare_apify" ;;
             "Apify: Idealista"*) SITI="idealista_apify,casa_apify" ;;
@@ -212,8 +296,9 @@ jobs:
             python -m scout stima-costo --siti "$SITI" --comuni "$QUALI" --riepilogo "$GITHUB_STEP_SUMMARY" || true
             SPESA=(--spesa-max "$(echo "$SPESA_MAX" | tr ',' '.')") ;;
           esac
-          if echo ",$SITI," | grep -q ",subito,"; then
-            # Subito si legge con un browser vero: dai computer di GitHub le richieste semplici ricevono 403
+          if echo ",$SITI," | grep -qE ",(subito|immobiliare|idealista|casa),"; then
+            # Subito si legge con un browser vero: dai computer di GitHub le richieste semplici ricevono 403;
+            # anche i portali letti dal telefono del negozio usano il browser
             python -m playwright install --with-deps chromium > /dev/null || echo "::warning::Browser non installato: Subito con richieste semplici"
           fi
           set -o pipefail
@@ -223,7 +308,7 @@ jobs:
           fi
 
       - name: Ricalcolo e pubblicazione sul sito
-        if: steps.pronto.outputs.ok == 'true' && steps.pronto.outputs.solo_controllo != 'true'
+        if: steps.pronto.outputs.ok == 'true' && steps.pronto.outputs.solo_controllo != 'true' && !startsWith(env.AZIONE, 'prova telefono')
         run: |
           if [ "$AZIONE" = "solo ricalcolo e pubblicazione" ] && [ -z "$SITI_MANUALI" ]; then
             python -m scout analizza --no-alert

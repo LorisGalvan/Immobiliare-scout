@@ -28,7 +28,7 @@ BLOCK_MARKERS = ("captcha-delivery", "datadome", "px-captcha", "cf-chl", "Access
 
 
 class PoliteClient:
-    def __init__(self, cfg: dict):
+    def __init__(self, cfg: dict, proxy: str | None = None):
         s = cfg.get("scraping", {})
         self.ua = s.get("user_agent", "scout-immobili/1.0")
         self.pmin = float(s.get("pausa_min_s", 6))
@@ -43,6 +43,8 @@ class PoliteClient:
             "User-Agent": self.ua,
             "Accept-Language": "it-IT,it;q=0.9",
         })
+        if proxy:      # es. il telefono del negozio: anche robots.txt passa da lì
+            self.session.proxies = {"http": proxy, "https": proxy}
         self._last: dict[str, float] = {}
         self._robots: dict[str, urllib.robotparser.RobotFileParser | None] = {}
         self.blocchi: dict[str, int] = {}

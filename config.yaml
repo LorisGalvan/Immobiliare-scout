@@ -120,6 +120,21 @@ stima_costi:
   scarica_dettaglio: true
   max_dettagli_per_run: 40
 
+# ---------------------------------------------------------------------
+#  TELEFONO DEL NEGOZIO (uscita internet per i portali che bloccano GitHub)
+# ---------------------------------------------------------------------
+# Un telefono Android sempre acceso sul Wi-Fi del negozio fa da "exit node" Tailscale (guida:
+# docs/TELEFONO_NEGOZIO.md, segreto GitHub TAILSCALE_AUTHKEY). Solo le pagine di questi portali
+# passano dal telefono; se il telefono non risponde si saltano con un avviso nel riepilogo del giro.
+telefono:
+  attivo: true
+  siti: [immobiliare, idealista, casa]
+  pagine_per_ricerca: 3   # ogni giorno solo le prime pagine di ogni ricerca (le novità); 0 = tutte
+  max_pagine_sito: 80     # tetto di pagine per portale a giro: la linea del negozio lavora poco
+  pausa_min_s: 10         # pause più lunghe del solito tra due pagine dello stesso portale
+  pausa_max_s: 20
+  casa_url: "https://www.casa.it/vendita/residenziale/{slug}/?sortType=date_desc"
+
 # Immobiliare.it tramite Apify (https://apify.com): pochi dollari ogni 1.000 annunci.
 # Il token va SOLO in config.local.yaml (apify: {token: ...}) o in SCOUT_APIFY_TOKEN, mai qui.
 apify:

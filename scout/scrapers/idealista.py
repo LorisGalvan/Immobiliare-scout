@@ -96,3 +96,30 @@ def scrape(cfg: dict, client: PoliteClient, poligoni: dict[str, list]) -> list[L
             if not has_next or not annunci:
                 break
     return list(tutti.values())
+
+
+def comune_url(cfg: dict, page: int = 1) -> str:
+    """Ricerca su tutto il comune (pagine ``lista-N.htm``), annunci più recenti per primi."""
+    slug = cfg.get("territorio", {}).get("idealista_slug") or "verona-verona"
+    return f"{BASE}/vendita-case/{slug}/" + (f"lista-{page}.htm" if page > 1 else "") + "?ordine=pubblicazione-desc"
+
+
+def scrape_comune(cfg: dict, client) -> tuple[list[Listing], bool]:
+    """Restituisce (annunci, completo): completo se si arriva all'ultima pagina senza blocchi."""
+    tutti: dict[str, Listing] = {}
+    max_pag = int(cfg.get("scraping", {}).get("max_pagine", 40))
+    for page in range(1, max_pag + 1):
+        try:
+            r = client.get(comune_url(cfg, page))
+        except (BloccatoError, PermissionError, RuntimeError) as e:
+            log.error("Idealista: %s", e)
+            return list(tutti.values()), False
+        annunci, has_next = parse_search_page(r.text)
+        log.info("Idealista %s pag %d: %d annunci", cfg.get("territorio", {}).get("comune", ""), page, len(annunci))
+        for a in annunci:
+            tutti[a.source_id] = a
+        if not annunci:
+            return list(tutti.values()), False
+        if not has_next:
+            return list(tutti.values()), True
+    return list(tutti.values()), False
