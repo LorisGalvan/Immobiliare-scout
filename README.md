@@ -414,7 +414,7 @@ I log sono in `data/log/scout.log`.
 
 L'archivio degli annunci (`data/scout.sqlite`) viene tenuto anche online, in uno spazio **privato** di
 Supabase (bucket `archivio`, piano gratuito). Il bot gira sui computer di GitHub (gratis, il progetto è pubblico):
-ogni mattina un giro gratuito (Subito + aste PVP) con ricalcolo e pubblicazione sul sito, e quando vuoi
+ogni mattina un giro gratuito (Subito + aste PVP + avvisi email dei portali, vedi docs/AVVISI_EMAIL.md) con ricalcolo e pubblicazione sul sito, e quando vuoi
 da telefono o da qualsiasi PC: **GitHub → Actions → "Bot immobili" → Run workflow**, scegliendo
 "solo ricalcolo", "raccolta gratuita" o un giro con Apify (a pagamento, mai automatico).
 
@@ -459,7 +459,7 @@ comune (es. "Villafranca m3"), quindi mediane, occasioni, aste e frazionabili re
   si ripete e, se supera la "spesa massima" (default 5 $), il giro si ferma prima di spendere. La stima usa gli
   annunci già in archivio o, per i comuni mai letti, gli abitanti (`stima_costi` in config.yaml, con i prezzi
   indicativi degli actor). Da riga di comando: `python -m scout stima-costo --comuni villafranca,lupatoto`.
-- **Giro gratuito del mattino** (Subito + aste PVP): comprende già tutti i comuni. Le aste del PVP si dividono
+- **Giro gratuito del mattino** (Subito + aste PVP + avvisi email): comprende già tutti i comuni. Le aste del PVP si dividono
   per comune leggendo la città del lotto (Villafranca di Verona non viene più contata come Verona).
 - Dal PC: `python -m scout scrape --comuni hinterland` (oppure `verona`, o nomi separati da virgola);
   i `PROVA_*.bat` leggono solo Verona.
