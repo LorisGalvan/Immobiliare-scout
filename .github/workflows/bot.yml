@@ -212,6 +212,10 @@ jobs:
             python -m scout stima-costo --siti "$SITI" --comuni "$QUALI" --riepilogo "$GITHUB_STEP_SUMMARY" || true
             SPESA=(--spesa-max "$(echo "$SPESA_MAX" | tr ',' '.')") ;;
           esac
+          if echo ",$SITI," | grep -q ",subito,"; then
+            # Subito si legge con un browser vero: dai computer di GitHub le richieste semplici ricevono 403
+            python -m playwright install --with-deps chromium > /dev/null || echo "::warning::Browser non installato: Subito con richieste semplici"
+          fi
           set -o pipefail
           python -m scout scrape --siti "$SITI" --comuni "$QUALI" "${SPESA[@]}" 2>&1 | tee raccolta.log
           if grep -q "Subito: .*blocca le richieste" raccolta.log; then

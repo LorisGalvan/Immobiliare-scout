@@ -16,7 +16,7 @@ from .geo.geocode import Geocoder
 from .geo.microzones import MicrozoneSet
 from .mappa import mappa_analisi
 from .models import Listing
-from .scrapers import apify_facebook, apify_immobiliare, apify_portali, apify_subito, apify_wikicasa, idealista, immobiliare, pvp, subito
+from .scrapers import browser, apify_facebook, apify_immobiliare, apify_portali, apify_subito, apify_wikicasa, idealista, immobiliare, pvp, subito
 from .scrapers.base import PoliteClient
 from .storage import Storage
 from .territori import comuni_hinterland, file_zone, nome_breve, norm, principale, tutti_i_comuni, variante
@@ -128,6 +128,7 @@ def scrape_tutto(cfg, storage: Storage, zone: MicrozoneSet, siti: list[str] | No
                  comuni: list[str] | None = None) -> dict:
     """``comuni``: quali comuni leggere (default: il principale e tutto l'hinterland)."""
     client = PoliteClient(cfg)
+    browser_client = None
     attivi = siti or [s for s, on in (get(cfg, "scraping.siti", {}) or {}).items() if on]
     comuni = comuni or tutti_i_comuni(cfg)
     if os.environ.get("SCOUT_APIFY_RUN") and len(comuni) > 1:
@@ -149,8 +150,18 @@ def scrape_tutto(cfg, storage: Storage, zone: MicrozoneSet, siti: list[str] | No
             risultati[sito] = ingest(cfg, storage, res, zone, "pvp", {n: ok for n in comuni})
             continue
 
-        def uno(nome: str):
-            r = _scrape_comune(sito, variante(cfg, nome), client, zone, poligoni, norm(nome) == norm(princ))
+        cli = client
+        if sito == "subito" and get(cfg, "scraping.subito_browser", True):
+            # dai computer di GitHub Subito rifiuta le richieste semplici ma serve un browser vero
+            if browser.disponibile():
+                browser_client = browser_client or browser.BrowserClient(cfg, client)
+                cli = browser_client
+                log.info("Subito: lettura con il browser (Chromium)")
+            else:
+                log.warning("Subito: Playwright non installato, uso le richieste semplici")
+
+        def uno(nome: str, cli=cli):
+            r = _scrape_comune(sito, variante(cfg, nome), cli, zone, poligoni, norm(nome) == norm(princ))
             if r is not None:
                 for l in r[0]:
                     l.comune = nome
@@ -175,6 +186,9 @@ def scrape_tutto(cfg, storage: Storage, zone: MicrozoneSet, siti: list[str] | No
         risultati[sito] = ingest(cfg, storage, res_tutti, zone, SITI_APIFY.get(sito, sito), per_comune)
         if sito == "immobiliare" and get(cfg, "scraping.scarica_dettaglio", True):
             _dettagli_immobiliare(cfg, storage, client, res_tutti)
+    if browser_client:
+        log.info("pagine aperte con il browser: %d", browser_client.richieste)
+        browser_client.chiudi()
     log.info("richieste HTTP totali: %d", client.richieste)
     return risultati
 

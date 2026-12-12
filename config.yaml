@@ -71,6 +71,10 @@ scraping:
   # lo scraping di quel sito si ferma per questa esecuzione.
   stop_dopo_blocchi: 3
   rispetta_robots_txt: true
+  # Subito si legge con un browser vero (Chromium): dai computer di GitHub le richieste semplici
+  # vengono rifiutate (403 Akamai), il browser no. false = richieste semplici come prima.
+  subito_browser: true
+  browser_attesa_s: 3     # secondi di attesa dopo l'apertura di ogni pagina
   # "comune": una ricerca su tutto il comune (meno richieste)
   # "microzone": una ricerca per ogni poligono (più precisa, più richieste)
   modalita: comune
