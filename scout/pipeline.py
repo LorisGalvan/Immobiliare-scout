@@ -161,6 +161,9 @@ def scrape_tutto(cfg, storage: Storage, zone: MicrozoneSet, siti: list[str] | No
     for sito in attivi:
         if sito in tel_saltati:
             continue
+        if sito == "email":
+            risultati.update(leggi_avvisi_email(cfg, storage, zone))
+            continue
         if sito == "pvp":
             # il PVP si interroga una volta sola per tribunale: i lotti si dividono poi per comune
             blocchi_prima = sum(client.blocchi.values())
@@ -240,6 +243,25 @@ def scrape_tutto(cfg, storage: Storage, zone: MicrozoneSet, siti: list[str] | No
         log.info("pagine aperte con il browser: %d", browser_client.richieste)
         browser_client.chiudi()
     log.info("richieste HTTP totali: %d", client.richieste)
+    return risultati
+
+
+def leggi_avvisi_email(cfg, storage: Storage, zone: MicrozoneSet, cartella: str | None = None) -> dict:
+    """Novità di Immobiliare, Idealista e Casa.it dalle email di avviso delle ricerche salvate.
+    Elenco sempre parziale: nessun annuncio viene segnato come sparito."""
+    from . import email_avvisi
+    esito = email_avvisi.leggi_cartella(cartella, cfg) if cartella else email_avvisi.leggi_casella(cfg, storage)
+    if esito.errore:
+        (log.info if esito.errore.startswith("casella non impostata") else log.warning)("avvisi email: %s", esito.errore)
+    per_portale = email_avvisi.prepara(esito, cfg, storage)
+    log.info("avvisi email: %d email nuove (%d con annunci), %d annunci, %d di comuni non seguiti",
+             esito.email_lette, esito.email_con_annunci, sum(len(v) for v in per_portale.values()), esito.fuori_zona)
+    risultati, nuovi = {}, 0
+    for portale, res in per_portale.items():
+        r = ingest(cfg, storage, res, zone, portale, False)
+        nuovi += len(r["nuovi"])
+        risultati[f"email_{portale}"] = r
+    email_avvisi.riepilogo(esito, nuovi)
     return risultati
 
 

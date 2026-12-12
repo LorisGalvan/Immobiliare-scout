@@ -8,6 +8,8 @@
 #     SCOUT_SUPABASE_SERVICE_KEY  (obbligatorio: la stessa chiave di config.local.yaml)
 #     SCOUT_APIFY_TOKEN           (solo per i giri con Apify)
 #     SCOUT_TELEGRAM_TOKEN, SCOUT_TELEGRAM_CHAT_ID  (facoltativi: avvisi su Telegram)
+#     SCOUT_EMAIL_UTENTE, SCOUT_EMAIL_PASSWORD  (facoltativi: casella degli avvisi email dei portali,
+#                                  guida in docs/AVVISI_EMAIL.md)
 #     TAILSCALE_AUTHKEY           (facoltativo: telefono del negozio come uscita per Immobiliare,
 #                                  Idealista e Casa.it, guida in docs/TELEFONO_NEGOZIO.md)
 #   e dal PC di casa, una volta sola: CARICA_ARCHIVIO.bat
@@ -25,7 +27,8 @@ on:
         options:
           - "solo ricalcolo e pubblicazione"
           - "stima costo Apify (gratis, non raccoglie nulla)"
-          - "raccolta gratuita (Subito + aste PVP)"
+          - "raccolta gratuita (Subito + aste PVP + avvisi email)"
+          - "solo avvisi email dei portali (gratis)"
           - "prova telefono del negozio (gratis, 1 pagina per portale)"
           - "Apify: tutti i portali (fai prima la stima)"
           - "Apify: Immobiliare (circa 2-5 $)"
@@ -78,13 +81,16 @@ jobs:
       SCOUT_APIFY_TOKEN: ${{ secrets.SCOUT_APIFY_TOKEN }}
       SCOUT_TELEGRAM_TOKEN: ${{ secrets.SCOUT_TELEGRAM_TOKEN }}
       SCOUT_TELEGRAM_CHAT_ID: ${{ secrets.SCOUT_TELEGRAM_CHAT_ID }}
-      AZIONE: ${{ github.event.inputs.azione || 'raccolta gratuita (Subito + aste PVP)' }}
+      AZIONE: ${{ github.event.inputs.azione || 'raccolta gratuita (Subito + aste PVP + avvisi email)' }}
       SITI_MANUALI: ${{ github.event.inputs.siti }}
       COMUNI: ${{ github.event.inputs.comuni || 'Verona e hinterland' }}
       ELENCO_COMUNI: ${{ github.event.inputs.elenco_comuni }}
       SPESA_MAX: ${{ github.event.inputs.spesa_max || '5' }}
       SCOUT_APIFY_RUN: ${{ github.event.inputs.recupera_run }}
       TAILSCALE_AUTHKEY: ${{ secrets.TAILSCALE_AUTHKEY }}
+      SCOUT_EMAIL_UTENTE: ${{ secrets.SCOUT_EMAIL_UTENTE }}
+      SCOUT_EMAIL_PASSWORD: ${{ secrets.SCOUT_EMAIL_PASSWORD }}
+      SCOUT_EMAIL_SERVER: ${{ vars.SCOUT_EMAIL_SERVER }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -274,7 +280,9 @@ jobs:
           case "$AZIONE" in
             # Immobiliare, Idealista e Casa.it bloccano il browser anche dalla linea del negozio (prova del 12/12/2026:
             # DataDome e Cloudflare): fuori dal giro di ogni giorno, restano provabili con "prova telefono"
-            "raccolta gratuita"*) SITI="subito,pvp" ;;
+            # + avvisi email delle ricerche salvate su quei portali (docs/AVVISI_EMAIL.md)
+            "raccolta gratuita"*) SITI="subito,pvp,email" ;;
+            "solo avvisi email"*) SITI="email" ;;
             "prova telefono"*)
               SITI="immobiliare,idealista,casa"; QUALI="verona"
               export SCOUT_TELEFONO_MAX_PAGINE=1 ;;
