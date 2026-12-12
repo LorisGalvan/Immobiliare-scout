@@ -24,3 +24,9 @@ Come funziona nel giro (`.github/workflows/bot.yml`, `scout/telefono.py`):
   80 pagine per portale (`telefono.max_pagine_sito`): elenco parziale, nessun annuncio segnato come sparito;
 - se qualcosa non va, quei portali si saltano e il motivo finisce nel riepilogo del giro.
 - Wikicasa non ha ancora un lettore diretto: resta nel giro a pagamento.
+
+## Esito della prova (12/12/2026)
+Il collegamento funziona (il traffico esce dal telefono), ma tutti e tre i portali rifiutano comunque il
+browser automatico: Immobiliare e Casa.it con DataDome (captcha), Idealista con Cloudflare. Il blocco
+riguarda il browser automatico, non solo l'indirizzo. Il bot non aggira questi filtri, quindi il giro di
+ogni giorno è tornato a Subito + aste; la prova manuale resta disponibile.

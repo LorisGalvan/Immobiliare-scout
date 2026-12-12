@@ -165,9 +165,9 @@ jobs:
             exit 1
           fi
           echo "ok=true" >> "$GITHUB_OUTPUT"
-          # il telefono del negozio serve al giro gratuito, alla prova e ai siti scritti a mano che lo usano
+          # il telefono del negozio serve alla prova e ai siti scritti a mano che lo usano
           TEL=false
-          case "$AZIONE" in "raccolta gratuita"*|"prova telefono"*) TEL=true ;; esac
+          case "$AZIONE" in "prova telefono"*) TEL=true ;; esac
           if [ -n "$SITI_MANUALI" ]; then
             TEL=false; echo ",$SITI_MANUALI," | grep -qE ",(immobiliare|idealista|casa)," && TEL=true
           fi
@@ -272,7 +272,9 @@ jobs:
         if: steps.pronto.outputs.ok == 'true' && steps.pronto.outputs.solo_controllo != 'true'
         run: |
           case "$AZIONE" in
-            "raccolta gratuita"*) SITI="subito,pvp,immobiliare,idealista,casa" ;;   # gli ultimi tre dal telefono del negozio
+            # Immobiliare, Idealista e Casa.it bloccano il browser anche dalla linea del negozio (prova del 12/12/2026:
+            # DataDome e Cloudflare): fuori dal giro di ogni giorno, restano provabili con "prova telefono"
+            "raccolta gratuita"*) SITI="subito,pvp" ;;
             "prova telefono"*)
               SITI="immobiliare,idealista,casa"; QUALI="verona"
               export SCOUT_TELEFONO_MAX_PAGINE=1 ;;
