@@ -16,7 +16,8 @@ from .geo.geocode import Geocoder
 from .geo.microzones import MicrozoneSet
 from .mappa import mappa_analisi
 from .models import Listing
-from .scrapers import browser, apify_facebook, apify_immobiliare, apify_portali, apify_subito, apify_wikicasa, idealista, immobiliare, pvp, subito
+from . import telefono
+from .scrapers import browser, apify_facebook, apify_immobiliare, apify_portali, apify_subito, apify_wikicasa, casa, idealista, immobiliare, pvp, subito
 from .scrapers.base import PoliteClient
 from .storage import Storage
 from .territori import comuni_hinterland, file_zone, nome_breve, norm, principale, tutti_i_comuni, variante
@@ -115,9 +116,16 @@ def _scrape_comune(sito: str, c: dict, client: PoliteClient, zone: MicrozoneSet,
     elif sito == "subito":
         res = subito.scrape(c, client)
     elif sito == "idealista":
+        if get(c, "scraping.modalita", "comune") == "comune":
+            # ricerca su tutto il comune (anche per l'hinterland): poche pagine, elenco completo
+            res, completo = idealista.scrape_comune(c, client)
+            return res, completo and sum(client.blocchi.values()) == blocchi_prima
         if not principale_:
             return None
         res = idealista.scrape(c, client, {z.nome: z.latlon for z in zone.zone})
+    elif sito == "casa":
+        res, completo = casa.scrape(c, client)
+        return res, completo and sum(client.blocchi.values()) == blocchi_prima
     else:
         log.warning("sito sconosciuto: %s", sito)
         return None
@@ -141,7 +149,18 @@ def scrape_tutto(cfg, storage: Storage, zone: MicrozoneSet, siti: list[str] | No
     if len(comuni) > 1 or comuni[0] != princ:
         log.info("comuni di questo giro: %s", ", ".join(comuni))
     risultati = {}
+    sul_telefono = set(telefono.siti(cfg))
+    tel_client = None
+    tel_righe: list[str] = []
+    tel_saltati = [s for s in attivi if s in sul_telefono] if not telefono.proxy() else []
+    if tel_saltati:
+        motivo = os.environ.get("SCOUT_TELEFONO_MOTIVO") or "il collegamento al telefono non è attivo"
+        log.warning("TELEFONO del negozio non raggiungibile (%s): salto %s", motivo, ", ".join(tel_saltati))
+        tel_righe.append(f"⚠️ Telefono non raggiungibile ({motivo}): oggi saltati {', '.join(tel_saltati)}. "
+                         "Subito e aste lette normalmente.")
     for sito in attivi:
+        if sito in tel_saltati:
+            continue
         if sito == "pvp":
             # il PVP si interroga una volta sola per tribunale: i lotti si dividono poi per comune
             blocchi_prima = sum(client.blocchi.values())
@@ -159,9 +178,27 @@ def scrape_tutto(cfg, storage: Storage, zone: MicrozoneSet, siti: list[str] | No
                 log.info("Subito: lettura con il browser (Chromium)")
             else:
                 log.warning("Subito: Playwright non installato, uso le richieste semplici")
+        comuni_sito = comuni
+        if sito in sul_telefono:
+            if not browser.disponibile():
+                log.warning("%s: Playwright non installato, impossibile passare dal telefono: salto", sito)
+                tel_righe.append(f"⚠️ {sito}: browser non installato, saltato")
+                continue
+            tel_client = tel_client or telefono.crea_client(cfg)
+            cli = tel_client
+            # prima i comuni piccoli: se si arriva al tetto di pagine resta fuori solo una parte del principale
+            comuni_sito = [n for n in comuni if norm(n) != norm(princ)] + [n for n in comuni if norm(n) == norm(princ)]
+            log.info("%s: lettura dal telefono del negozio (tetto %d pagine)", sito, tel_client.max_pagine)
 
         def uno(nome: str, cli=cli):
-            r = _scrape_comune(sito, variante(cfg, nome), cli, zone, poligoni, norm(nome) == norm(princ))
+            c = variante(cfg, nome)
+            limitato = False
+            if sito in sul_telefono:
+                c, limitato = telefono.limita_pagine(c)
+            r = _scrape_comune(sito, c, cli, zone, poligoni, norm(nome) == norm(princ))
+            if r is not None and limitato:
+                # lette solo le prime pagine (le novità): elenco parziale, nessun annuncio segnato come sparito
+                r = (r[0], False)
             if r is not None:
                 for l in r[0]:
                     l.comune = nome
@@ -171,7 +208,7 @@ def scrape_tutto(cfg, storage: Storage, zone: MicrozoneSet, siti: list[str] | No
             with ThreadPoolExecutor(max_workers=int(get(cfg, "hinterland.apify_in_parallelo", 3))) as ex:
                 esiti = list(ex.map(uno, comuni))
         else:
-            esiti = [uno(n) for n in comuni]
+            esiti = [uno(n) for n in comuni_sito]
         res_tutti: list[Listing] = []
         per_comune: dict[str, bool] = {}
         for nome, r in esiti:
@@ -181,11 +218,24 @@ def scrape_tutto(cfg, storage: Storage, zone: MicrozoneSet, siti: list[str] | No
             per_comune[nome] = r[1]
             if len(comuni) > 1:
                 log.info("%s - %s: %d annunci%s", sito, nome, len(r[0]), "" if r[1] else " (elenco parziale)")
+        if sito in sul_telefono:
+            host = {"immobiliare": "www.immobiliare.it", "idealista": "www.idealista.it",
+                    "casa": "www.casa.it"}.get(sito, sito)
+            stato = ("fermato: il portale blocca anche dal telefono" if host in tel_client.blocchi
+                     and tel_client.blocchi[host] >= tel_client.stop_blocchi and host not in tel_client.limite
+                     else "tetto di pagine raggiunto, elenco parziale" if host in tel_client.limite
+                     else "letto per intero" if per_comune and all(per_comune.values()) else "elenco parziale")
+            tel_righe.append(f"{sito}: {len(res_tutti)} annunci da {tel_client.pagine.get(host, 0)} pagine ({stato})")
         if not per_comune:
             continue
         risultati[sito] = ingest(cfg, storage, res_tutti, zone, SITI_APIFY.get(sito, sito), per_comune)
         if sito == "immobiliare" and get(cfg, "scraping.scarica_dettaglio", True):
-            _dettagli_immobiliare(cfg, storage, client, res_tutti)
+            _dettagli_immobiliare(cfg, storage, cli, res_tutti)
+    if tel_client:
+        log.info("pagine aperte dal telefono del negozio: %d", tel_client.richieste)
+        tel_client.chiudi()
+        tel_righe.insert(0, f"✅ Telefono raggiungibile: {tel_client.richieste} pagine aperte passando dal negozio")
+    telefono.riepilogo(tel_righe)
     if browser_client:
         log.info("pagine aperte con il browser: %d", browser_client.richieste)
         browser_client.chiudi()

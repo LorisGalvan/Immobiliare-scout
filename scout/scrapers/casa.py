@@ -79,3 +79,42 @@ def parse_search_page(html: str) -> tuple[list[Listing], int | None]:
     out = [l for l in (parse_item(it) for it in search.get("list") or []) if l]
     tot = (search.get("paginator") or {}).get("totalPages")
     return out, tot if isinstance(tot, int) else None
+
+
+# ------------------------------------------------------------------ lettura diretta (dal telefono del negozio)
+def search_url(cfg: dict, page: int = 1) -> str:
+    """Ricerca per comune, annunci più recenti per primi. Modello in ``telefono.casa_url``."""
+    t = cfg.get("territorio", {})
+    slug = ((cfg.get("portali_apify") or {}).get("casa") or {}).get("slug") \
+        or t.get("slug_immobiliare") or t.get("comune", "verona").lower()
+    modello = (cfg.get("telefono") or {}).get("casa_url") or BASE + "/vendita/residenziale/{slug}/"
+    url = modello.format(slug=slug)
+    return url if page == 1 else url + ("&" if "?" in url else "?") + f"page={page}"
+
+
+def scrape(cfg: dict, client) -> tuple[list[Listing], bool]:
+    """Restituisce (annunci, completo). Completo solo se sono state lette tutte le pagine dichiarate:
+    Casa.it mostra al massimo circa 19 pagine per ricerca, quindi a Verona l'elenco resta parziale
+    e nessun annuncio viene segnato come sparito."""
+    from .base import BloccatoError
+    max_pag = int(cfg.get("scraping", {}).get("max_pagine", 40))
+    tutti: dict[str, Listing] = {}
+    page, tot = 1, None
+    while page <= max_pag and (tot is None or page <= tot):
+        try:
+            r = client.get(search_url(cfg, page))
+        except (BloccatoError, PermissionError, RuntimeError) as e:
+            log.error("Casa.it: %s", e)
+            return list(tutti.values()), False
+        if r.status_code == 404:
+            break
+        annunci, tot_pag = parse_search_page(r.text)
+        tot = tot_pag or tot
+        log.info("Casa.it %s pag %d/%s: %d annunci", cfg.get("territorio", {}).get("comune", ""), page, tot, len(annunci))
+        if not annunci:
+            break
+        for a in annunci:
+            tutti[a.source_id] = a
+        page += 1
+    completo = tot is not None and page > tot
+    return list(tutti.values()), completo and bool(tutti)

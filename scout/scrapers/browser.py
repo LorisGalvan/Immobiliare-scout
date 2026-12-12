@@ -33,13 +33,28 @@ class Risposta:
     headers: dict = field(default_factory=dict)
 
 
+# risorse non necessarie a leggere gli annunci: non scaricarle alleggerisce la linea del telefono
+RISORSE_INUTILI = ("image", "media", "font")
+
+
 class BrowserClient:
-    def __init__(self, cfg: dict, polite: PoliteClient | None = None):
+    """``proxy``: indirizzo da cui far passare il browser (il telefono del negozio).
+    ``max_pagine``: tetto di pagine per sito in questa esecuzione; raggiunto, il sito si ferma
+    come dopo un blocco (elenco parziale: nessun annuncio viene segnato come sparito).
+    ``leggero``: non scarica immagini, video e caratteri."""
+
+    def __init__(self, cfg: dict, polite: PoliteClient | None = None, proxy: str | None = None,
+                 max_pagine: int | None = None, leggero: bool = False):
         # pause, robots.txt e soglia di blocchi sono quelli del client normale
         self.polite = polite or PoliteClient(cfg)
         self.stop_blocchi = self.polite.stop_blocchi
         self.attesa_ms = int(float((cfg.get("scraping") or {}).get("browser_attesa_s", 3)) * 1000)
+        self.proxy = proxy
+        self.max_pagine = max_pagine
+        self.leggero = leggero
         self.blocchi: dict[str, int] = {}
+        self.pagine: dict[str, int] = {}
+        self.limite: set[str] = set()
         self.richieste = 0
         self._pw = self._browser = self._ctx = None
 
@@ -47,9 +62,16 @@ class BrowserClient:
         if self._ctx is None:
             from playwright.sync_api import sync_playwright
             self._pw = sync_playwright().start()
-            self._browser = self._pw.chromium.launch()
+            try:
+                self._browser = self._pw.chromium.launch(proxy={"server": self.proxy} if self.proxy else None)
+            except Exception:
+                self.chiudi()     # altrimenti i tentativi successivi trovano Playwright mezzo avviato
+                raise
             self._ctx = self._browser.new_context(locale="it-IT", timezone_id="Europe/Rome",
                                                   viewport={"width": 1366, "height": 900})
+            if self.leggero:
+                self._ctx.route("**/*", lambda route: route.abort()
+                                if route.request.resource_type in RISORSE_INUTILI else route.continue_())
         return self._ctx
 
     def chiudi(self):
@@ -80,8 +102,14 @@ class BrowserClient:
         host = urlparse(url).netloc
         if self.blocchi.get(host, 0) >= self.stop_blocchi:
             raise BloccatoError(f"{host}: troppi blocchi, sito sospeso per questa esecuzione")
+        if self.max_pagine is not None and self.pagine.get(host, 0) >= self.max_pagine:
+            # tetto raggiunto: il sito si sospende come dopo un blocco, così l'elenco risulta parziale
+            self.limite.add(host)
+            self.blocchi[host] = self.stop_blocchi
+            raise BloccatoError(f"{host}: raggiunto il tetto di {self.max_pagine} pagine per questo giro")
         if not self.polite._robots_ok(url):
             raise PermissionError(f"robots.txt non consente {url}")
+        self.pagine[host] = self.pagine.get(host, 0) + 1
         err = None
         for i in range(self.polite.tentativi):
             self.polite._wait(host)
