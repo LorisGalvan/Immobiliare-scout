@@ -294,6 +294,20 @@ def credenziali() -> tuple[str, str, str] | None:
     return utente, pw, server
 
 
+MITTENTI = ("immobiliare.it", "idealista", "casa.it")
+
+
+def _criteri(dal: str, tutta_la_cartella: bool) -> list[str]:
+    """Ricerca IMAP: solo le email dei portali (così nella casella di tutti i giorni il bot non scarica
+    nient'altro); in una cartella/etichetta dedicata si leggono tutte (anche gli avvisi inoltrati a mano)."""
+    if tutta_la_cartella:
+        return ["SINCE", dal]
+    crit = [f'FROM "{m}"' for m in MITTENTI]
+    while len(crit) > 1:
+        crit = [f"(OR {crit[0]} {crit[1]})"] + crit[2:]
+    return ["SINCE", dal, crit[0]]
+
+
 def _cartelle(imap) -> list[str]:
     """Posta in arrivo + spam (gli avvisi a volte finiscono lì); su Gmail "Tutti i messaggi" al posto
     della posta in arrivo, così si leggono anche le email archiviate."""
@@ -351,11 +365,14 @@ def leggi_casella(cfg: dict, storage) -> Esito:
                         if isinstance(e, imaplib.IMAP4.error) else f"server della posta non raggiungibile ({msg[:80]})")
         return esito
     try:
-        for cartella in _cartelle(imap):
+        scelta = os.environ.get("SCOUT_EMAIL_CARTELLA", "").strip() or get(cfg, "email_avvisi.cartella", "")
+        for cartella in ([scelta] if scelta else _cartelle(imap)):
             typ, _ = imap.select(f'"{cartella}"', readonly=True)
             if typ != "OK":
+                if scelta:
+                    esito.errore = "cartella/etichetta degli avvisi non trovata nella casella"
                 continue
-            typ, dati = imap.search(None, "SINCE", dal)
+            typ, dati = imap.search(None, *_criteri(dal, bool(scelta)))
             if typ != "OK" or not dati or not dati[0]:
                 continue
             for num_msg in dati[0].split():

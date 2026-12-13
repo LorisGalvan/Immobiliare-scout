@@ -91,6 +91,7 @@ jobs:
       SCOUT_EMAIL_UTENTE: ${{ secrets.SCOUT_EMAIL_UTENTE }}
       SCOUT_EMAIL_PASSWORD: ${{ secrets.SCOUT_EMAIL_PASSWORD }}
       SCOUT_EMAIL_SERVER: ${{ vars.SCOUT_EMAIL_SERVER }}
+      SCOUT_EMAIL_CARTELLA: ${{ vars.SCOUT_EMAIL_CARTELLA }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

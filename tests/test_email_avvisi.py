@@ -167,6 +167,7 @@ def test_senza_casella_si_salta(tmp_path, monkeypatch):
 def test_casella_finta(tmp_path, monkeypatch):
     """Lettura IMAP con un server finto: email già lette saltate, nessuna email modificata."""
     grezza = _email(HTML_IMMOBILIARE).as_bytes()
+    cercati = []
 
     class Finto:
         def __init__(self, *a, **k):
@@ -184,8 +185,9 @@ def test_casella_finta(tmp_path, monkeypatch):
             self.cartella = c
             return "OK", [b"1"]
 
-        def search(self, *a):
-            return "OK", [b"1" if "Tutti" in self.cartella else b""]
+        def search(self, _, *crit):
+            cercati.append(crit)
+            return "OK", [b"1" if ("Tutti" in self.cartella or "Avvisi" in self.cartella) else b""]
 
         def fetch(self, n, cosa):
             assert "PEEK" in cosa
@@ -206,3 +208,9 @@ def test_casella_finta(tmp_path, monkeypatch):
     assert e1.email_lette == 1 and len(e1.annunci) == 3 and e1.errore is None
     e2 = ea.leggi_casella(cfg, st)
     assert e2.email_lette == 0 and not e2.annunci          # già letta: non si rilegge
+    # casella di tutti i giorni: si cercano solo le email dei portali
+    assert all('FROM "immobiliare.it"' in c[-1] and 'FROM "casa.it"' in c[-1] for c in cercati)
+    cercati.clear()
+    monkeypatch.setenv("SCOUT_EMAIL_CARTELLA", "Avvisi portali")
+    e3 = ea.leggi_casella(cfg, Storage(tmp_path / "t.sqlite"))
+    assert e3.errore is None and cercati and all(len(c) == 2 for c in cercati)   # etichetta dedicata: tutte

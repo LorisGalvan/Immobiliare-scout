@@ -104,7 +104,10 @@ scraping:
 email_avvisi:
   giorni: 7                    # email degli ultimi N giorni (quelle già lette dal bot si saltano)
   segui_link_contatore: true   # link "contatore di clic" delle newsletter: si chiede al contatore dove porta (mai al portale)
-  comune_se_manca: ""          # comune da usare se l'email non dice il comune ("" = annuncio lasciato fuori)
+  comune_se_manca: ""
+  # cartella/etichetta da leggere (anche con la variabile GitHub SCOUT_EMAIL_CARTELLA). Vuota = tutta la casella,
+  # ma solo le email che arrivano da Immobiliare, Idealista e Casa.it: le altre email il bot non le scarica
+  cartella: ""          # comune da usare se l'email non dice il comune ("" = annuncio lasciato fuori)
 
 stima_costi:
   usd_ogni_1000: {immobiliare: 2.5, idealista: 1.0, casa: 1.5, subito: 2.5, wikicasa: 3.5, facebook: 15.0}
