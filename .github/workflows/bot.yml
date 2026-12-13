@@ -118,7 +118,7 @@ jobs:
           python -m scout zone-hinterland --minuti "$MINUTI" || echo "::warning::Microzone non disegnate (OpenStreetMap non risponde): si riprova al prossimo giro"
           # poi ogni comune si divide in centro / frazioni / campagna (una volta sola; le zone di prima in data/zone/prima)
           # "rifai-abitati" nella casella siti: ridivide tutti i comuni coi dati OSM già salvati (per esperti)
-          RIFAI=""; [ "$SITI_MANUALI" = "rifai-abitati" ] && RIFAI="--rifai"
+          RIFAI=""; [ "$SITI_MANUALI" = "rifai-abitati" ] && RIFAI="--rifai" && MINUTI=40
           python -m scout abitati-hinterland --minuti "$MINUTI" $RIFAI || echo "::warning::Comuni non divisi per centro/frazioni/campagna (OpenStreetMap non risponde): si riprova al prossimo giro"
 
       - name: Salva nel progetto le microzone disegnate

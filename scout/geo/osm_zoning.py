@@ -280,7 +280,8 @@ def disegna_hinterland(cfg: dict, livello: str = "medio", area_min_m2: float = 1
             break
         path = resolve(cfg, file_zone(c))
         zs = MicrozoneSet.load(path)
-        auto = [z for z in zs.zone if z.props.get("fonte") == "osm_auto"]
+        # anche le zone già divise per centro/frazioni/campagna (abitati.py) sono automatiche
+        auto = [z for z in zs.zone if z.props.get("fonte") in ("osm_auto", "osm_abitati")]
         if auto and not rifai:
             righe.append(f"{c['nome']}: {len(zs)} microzone già presenti")
             continue

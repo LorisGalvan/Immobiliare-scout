@@ -81,3 +81,13 @@ def test_salva_e_ricarica(tmp_path):
     MicrozoneSet(_zone()).save(tmp_path / "z.geojson")
     zs = MicrozoneSet.load(tmp_path / "z.geojson")
     assert {z.props["contesto"] for z in zs.zone} == {"centro", "frazione", "campagna"}
+
+
+def test_paese_ricavato_dalle_case_e_file_lungo_la_strada():
+    # su OSM manca il landuse: 20 x 20 case ogni 30 m (paese) e 30 case in fila lungo una strada
+    paese = [(10.950 + i * 0.0004, 45.405 + j * 0.00027) for i in range(20) for j in range(20)]
+    fila = [(10.905 + i * 0.0006, 45.445) for i in range(30)]
+    luoghi = LUOGHI + [{"nome": "Casette", "tipo": "hamlet", "lat": 45.4076, "lon": 10.954}]
+    ms = MicrozoneSet(_zone(costruito=[CENTRO], luoghi=luoghi, edifici=paese + fila))
+    assert ms.assign(45.4076, 10.954) == "Casette"                  # 24 ettari di case fitte: frazione
+    assert ms.assign(45.445, 10.911) == "Paese campagna"            # case in fila: campagna
