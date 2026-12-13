@@ -100,6 +100,33 @@ def _taglia(geom, strade_m: list, area_min: float) -> list:
     return pezzi
 
 
+def _spezza(geom, punti_m: list, area_min: float) -> list:
+    """Divide un pezzo troppo grande che le strade non tagliano: gruppi di case vicine (k-medie)
+    e confini a metà strada tra un gruppo e l'altro."""
+    import numpy as np
+    k = int(geom.area // area_min)
+    pts = np.array([(p.x, p.y) for p in punti_m if geom.contains(p)]) if punti_m else np.empty((0, 2))
+    if k < 2 or len(pts) < 4 * k:
+        # poche case note: punti a griglia dentro il pezzo
+        minx, miny, maxx, maxy = geom.bounds
+        passo = math.sqrt(area_min) / 3
+        pts = np.array([(x, y) for x in np.arange(minx, maxx, passo) for y in np.arange(miny, maxy, passo)
+                        if geom.contains(Point(x, y))])
+        if k < 2 or len(pts) < 2 * k:
+            return [geom]
+    rng = np.random.default_rng(0)
+    centri = pts[rng.choice(len(pts), k, replace=False)]
+    for _ in range(30):
+        gruppo = ((pts[:, None, :] - centri[None, :, :]) ** 2).sum(-1).argmin(1)
+        nuovi = np.array([pts[gruppo == i].mean(0) if (gruppo == i).any() else centri[i] for i in range(k)])
+        if np.allclose(nuovi, centri):
+            break
+        centri = nuovi
+    celle = voronoi_diagram(unary_union([Point(*c) for c in centri]), envelope=geom.envelope.buffer(500))
+    pezzi = [geom.intersection(c).buffer(0) for c in celle.geoms]
+    return [unary_union(_poligoni(p)) for p in pezzi if p.area > 1]
+
+
 def dividi_comune(confine: Polygon, costruito: list[Polygon], luoghi: list[dict], strade: list[LineString],
                   comune: str, breve: str, parametri: dict | None = None,
                   zone_mie: list[Microzona] | None = None, edifici: list | None = None,
@@ -177,11 +204,12 @@ def dividi_comune(confine: Polygon, costruito: list[Polygon], luoghi: list[dict]
         if altri:
             nome = altri[0]["nome"]
         else:
-            v = min(paesi, key=lambda l: l["p"].distance(comp), default=None)
+            v = min(pts, key=lambda l: l["p"].distance(comp), default=None)
             nome = v["nome"] if v is not None and v["p"].distance(comp) < 1000 else f"{breve} abitato"
         aggiungi(nome, comp, _norm(nome) in capoluogo)
 
     strade_m = [pr.m(s) for s in strade]
+    case_pt = [pr.m(Point(x, y)) for x, y in edifici or []]
     zone: list[Microzona] = []
     usati: set[str] = {z.nome for z in zone_mie or []}
     for nome, g in sorted(gruppi.items(), key=lambda t: -sum(p.area for p in t[1]["pezzi"])):
@@ -191,7 +219,10 @@ def dividi_comune(confine: Polygon, costruito: list[Polygon], luoghi: list[dict]
         contesto = "centro" if g["centro"] else "frazione"
         etichetta = breve if g["centro"] else nome
         if geom.area > par["dividi_oltre_m2"]:
-            pezzi = _taglia(geom, strade_m, par["zona_min_m2"])
+            pezzi = []
+            for p in _taglia(geom, strade_m, par["zona_min_m2"]):
+                # dove le strade non bastano (paesi con poche strade su OSM) si divide per gruppi di case
+                pezzi += _spezza(p, case_pt, par["zona_min_m2"]) if p.area > 2.5 * par["zona_min_m2"] else [p]
             # da nord a sud, da ovest a est
             pezzi.sort(key=lambda p: (-round(p.centroid.y / 500), p.centroid.x))
             nomi = [f"{etichetta} {k}" for k in range(1, len(pezzi) + 1)] if len(pezzi) > 1 else [etichetta]
@@ -341,10 +372,15 @@ def abitati_hinterland(cfg: dict, rifai: bool = False, minuti: float = 30) -> li
             if "non raggiungibile" in str(e):
                 break
             continue
+        # le frazioni scritte in config (controllo_zona.frazioni) contano come paesi anche se su OSM
+        # sono segnate come semplici località (es. Marcellise)
+        note = {_norm(n) for n in ((cfg.get("controllo_zona") or {}).get("frazioni") or {}).get(c["nome"], [])}
+        luoghi = [{**l, "tipo": "village"} if _norm(l.get("nome") or "") in note and
+                  RANGO.get(l.get("tipo"), 9) > RANGO["village"] else l for l in d["luoghi"]]
         confine = shape(d["confine"]).buffer(0)
         if mie:
             confine = confine.difference(unary_union([z.geom for z in mie])).buffer(0)
-        nuove = dividi_comune(confine, [shape(a) for a in d["costruito"]], d["luoghi"],
+        nuove = dividi_comune(confine, [shape(a) for a in d["costruito"]], luoghi,
                               [shape(s) for s in d["strade"]], c["nome"], nome_breve(c),
                               c.get("abitati_parametri"), mie, d.get("edifici"),
                               [shape(a) for a in d.get("produttivo", [])])

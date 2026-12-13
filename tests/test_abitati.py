@@ -33,7 +33,8 @@ def test_centro_frazione_campagna():
     per = {z.nome: z for z in zone}
     centro = [z for z in zone if z.props["contesto"] == "centro"]
     # il centro (2,8 km²) si taglia con le strade di quartiere, solo nella parte costruita
-    assert sorted(z.nome for z in centro) == ["Paese 1", "Paese 2", "Paese 3", "Paese 4"]
+    assert len(centro) >= 4 and all(z.nome.startswith("Paese ") for z in centro)
+    assert all(z.props["area_m2"] < 900_000 for z in centro)
     assert all(z.props["abitato"] == "Paese" for z in centro)
     assert abs(sum(z.geom.area for z in centro) - CENTRO.area) / CENTRO.area < 0.02
     # la frazione piccola è una zona sola col suo nome
@@ -45,7 +46,8 @@ def test_centro_frazione_campagna():
     tot = sum(z.geom.area for z in zone)
     assert abs(tot - CONFINE.area) / CONFINE.area < 0.02
     ms = MicrozoneSet(zone)
-    assert ms.assign(45.430, 10.930) == "Paese 1" and ms.assign(45.418, 10.940) == "Paese 4"
+    assert ms.assign(45.430, 10.930) != ms.assign(45.418, 10.940)
+    assert {ms.assign(45.430, 10.930), ms.assign(45.418, 10.940)} <= {z.nome for z in centro}
     assert ms.assign(45.443, 10.957) == "Frazionetta"
     assert ms.assign(45.4054, 10.9055) == "Paese campagna"
     assert ms.assign(45.445, 10.91) == "Paese campagna"
