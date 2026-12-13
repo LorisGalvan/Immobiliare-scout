@@ -297,6 +297,75 @@ export function stessoComune(a: string | undefined | null, b: string | undefined
   return !!a && !!b && n(a) === n(b);
 }
 
+// ---------------------------------------------------------------- nomi delle vie
+const TIPI_VIA = new Set([
+  "via", "v", "viale", "vle", "vicolo", "vic", "piazza", "pza", "pzza", "piazzale", "corso", "cso", "strada", "str",
+  "localita", "loc", "largo", "contra", "contrada", "stradone", "stradella", "borgo", "salita", "traversa", "lungadige",
+  "galleria", "piazzetta", "vicoletto", "frazione", "fraz",
+]);
+const PAROLINE = new Set(["del", "dell", "dall", "sull", "nell", "della", "dello", "dei", "degli", "delle", "di", "d", "da", "dal", "al", "alla", "alle", "ai", "agli", "lo", "la", "le", "il", "l"]);
+
+/**
+ * Nome di una via ridotto all'essenziale, per confrontare come lo scrive l'utente con come lo scrive la mappa:
+ * "Via del Caval 12" -> "caval", "V.le Cesare Battisti, 7/a" -> "cesare battisti", "via IV Novembre" -> "iv novembre".
+ */
+export function chiaveVia(testo: string | null | undefined): string {
+  let t = String(testo ?? "").split(",")[0].toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[’'`.]/g, " ").replace(/[^a-z0-9/ ]/g, " ").replace(/\s+/g, " ").trim();
+  // civico in fondo: "12", "12/a", "12 a", "snc"
+  t = t.replace(/(\s+(\d+\s*(\/\s*\w+|[a-z])?|snc|sn))+$/, "").trim();
+  const parole = t.split(" ").filter(Boolean);
+  while (parole.length > 1 && TIPI_VIA.has(parole[0])) parole.shift();
+  return parole.filter((p, i) => i === parole.length - 1 || !PAROLINE.has(p)).join(" ");
+}
+
+function distanzaModifica(a: string, b: string): number {
+  const d = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let prec = d[0];
+    d[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const t = d[j];
+      d[j] = Math.min(d[j] + 1, d[j - 1] + 1, prec + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prec = t;
+    }
+  }
+  return d[b.length];
+}
+
+/**
+ * Quanto due nomi di via si somigliano, da 0 a 1: 1 uguali, ~0.85 uno è l'inizio dell'altro ("caval" / "cavalponte"),
+ * ~0.8 mancano nomi propri ("battisti" / "cesare battisti"), fino a ~0.85 per errori di battitura. Sotto 0.75: vie diverse.
+ */
+export function somiglianzaVia(a: string | null | undefined, b: string | null | undefined): number {
+  const ka = chiaveVia(a), kb = chiaveVia(b);
+  if (!ka || !kb) return 0;
+  if (ka === kb) return 1;
+  const ca = ka.replace(/ /g, ""), cb = kb.replace(/ /g, "");
+  if (ca === cb) return 0.95;
+  const [corta, lunga] = ca.length <= cb.length ? [ca, cb] : [cb, ca];
+  if (corta.length >= 4 && lunga.startsWith(corta)) return 0.85;
+  const [pc, pl] = ka.split(" ").length <= kb.split(" ").length ? [ka.split(" "), kb.split(" ")] : [kb.split(" "), ka.split(" ")];
+  if (pc.join("").length >= 4 && pc.every((p) => pl.some((q) => q === p || (p.length >= 4 && q.startsWith(p))))) return 0.8;
+  const r = quasiUguali(ca, cb);
+  if (r) return Math.round(r * 0.9 * 100) / 100;
+  // errore di battitura e nome proprio mancante insieme: "mazzinni" / "giuseppe mazzini"
+  if (pc.join("").length >= 5 && pc.every((p) => pl.some((q) => q === p || quasiUguali(p, q)))) return 0.76;
+  return 0;
+}
+
+/** Somiglianza tra due parole con qualche lettera sbagliata (0 se troppo diverse o troppo corte). */
+function quasiUguali(a: string, b: string): number {
+  if (Math.min(a.length, b.length) < 5) return 0;
+  const r = 1 - distanzaModifica(a, b) / Math.max(a.length, b.length);
+  return r >= 0.8 ? r : 0;
+}
+
+/** Parola più lunga del nome della via: serve per cercarla nell'archivio con ilike. */
+export function parolaChiaveVia(testo: string): string {
+  return chiaveVia(testo).split(" ").filter((p) => !/^\d+$/.test(p)).sort((a, b) => b.length - a.length)[0] ?? "";
+}
+
 /**
  * Un link è sicuro da leggere? Solo http(s) verso un nome di dominio pubblico:
  * niente indirizzi IP, porte particolari, localhost o nomi interni.

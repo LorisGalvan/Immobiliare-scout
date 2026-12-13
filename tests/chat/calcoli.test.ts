@@ -163,3 +163,28 @@ test("testo da una pagina HTML", () => {
   assert.match(p.testo, /Superficie: 142 mq/);
   assert.ok(!p.testo.includes("segreto") && !p.testo.includes("color"));
 });
+
+import { chiaveVia, parolaChiaveVia, somiglianzaVia } from "../../supabase/functions/chiedi/calcoli.ts";
+
+test("nome della via ridotto all'essenziale", () => {
+  assert.equal(chiaveVia("Via del Caval 12"), "caval");
+  assert.equal(chiaveVia("via caval"), "caval");
+  assert.equal(chiaveVia("V.le Cesare Battisti, 7/a"), "cesare battisti");
+  assert.equal(chiaveVia("Via IV Novembre 3"), "iv novembre");
+  assert.equal(chiaveVia("Via 4 Novembre"), "4 novembre");
+  assert.equal(chiaveVia("Piazza dell'Erbe"), "erbe");
+  assert.equal(chiaveVia("Località Ca' di Cozzi snc"), "ca cozzi");
+  assert.equal(chiaveVia("Via Roma"), "roma");
+  assert.equal(parolaChiaveVia("via Cesare Battisti 7"), "battisti");
+});
+
+test("somiglianza tra nomi di via", () => {
+  assert.equal(somiglianzaVia("via caval", "Via del Caval"), 1);
+  assert.ok(somiglianzaVia("via caval", "Via Cavalponte") >= 0.75);
+  assert.ok(somiglianzaVia("via battisti", "Via Cesare Battisti 7") >= 0.75);
+  assert.ok(somiglianzaVia("via mazzinni", "Via Giuseppe Mazzini") >= 0.75);
+  assert.ok(somiglianzaVia("via marconi 5", "Via Guglielmo Marconi") >= 0.75);
+  assert.ok(somiglianzaVia("via caval", "Via Mazzini") < 0.75);
+  assert.ok(somiglianzaVia("via verdi", "Via Venezia") < 0.75);
+  assert.equal(somiglianzaVia("", "Via Roma"), 0);
+});
