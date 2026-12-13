@@ -449,6 +449,18 @@ comune (es. "Villafranca m3"), quindi mediane, occasioni, aste e frazionabili re
   ferrovie, fiumi, come per Verona) e le salva in `data/zone/<comune>.geojson`. Le zone fatte a mano
   (es. le 4 di San Giovanni Lupatoto) restano; quelle nuove coprono il resto del comune. Per disegnarle
   senza fare altro: Run workflow → "solo microzone dei comuni nuovi". Da riga di comando: `python -m scout zone-hinterland`.
+- **Centro, frazioni, campagna** (`scout/geo/abitati.py`): subito dopo, ogni comune si divide per contesto,
+  perché una casa in mezzo ai campi non si confronta con un appartamento in paese. Gli abitati sono le aree
+  residenziali di OpenStreetMap più le zone fitte di case (villette sì, file di case lungo le strade e corti no);
+  il centro e le frazioni grandi si tagliano in zone da circa 0,3-0,7 km², ogni frazione piccola è una zona,
+  tutto il resto è la "campagna" del comune. Rustici, casali e case "in aperta campagna" (dal testo
+  dell'annuncio) passano nella campagna anche se il punto cade in paese (`scout/contesto.py`).
+  Se una zona ha pochi annunci la mediana si prende dall'abitato intero, poi dal comune (centro e frazioni)
+  o, per la campagna, dalla campagna di tutti i comuni vicini: mai centro e campagna insieme.
+  Le zone di prima restano in `data/zone/prima/`, i dati di OpenStreetMap in `data/zone/osm/`
+  (per ridividere con altre regole senza riscaricarli: casella siti = `rifai-abitati`).
+  Le frazioni scritte in `controllo_zona.frazioni` contano come paesi anche se OSM le segna come località.
+  Confronto delle mediane prima/dopo: "controllo zone degli annunci" (`python -m scout confronto-zone`).
 - **Costi Apify**: Run workflow ha la scelta "Verona e hinterland", "solo Verona", "solo hinterland".
   Ogni comune ha limiti propri più bassi (`hinterland.max_annunci`, una ricerca unica senza fasce di prezzo),
   Wikicasa resta solo per Verona (`wikicasa_pagine: 0`). Un giro su un solo gruppo di comuni non segna come
