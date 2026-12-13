@@ -80,6 +80,9 @@ def main(argv=None):
     p.add_argument("--fonte-completa", action="store_true",
                    help="le pagine coprono tutta la ricerca: segna come rimossi gli annunci non presenti")
 
+    p = sub.add_parser("avvisi-email", help="legge gli avvisi email dei portali (casella dei segreti SCOUT_EMAIL_*)")
+    p.add_argument("--cartella", help="leggi invece le email salvate come file .eml in questa cartella")
+
     p = sub.add_parser("importa-csv", help="importa annunci da CSV (es. Facebook Marketplace)")
     p.add_argument("file")
     p.add_argument("--fonte", default="facebook")
@@ -271,6 +274,11 @@ def _esegui(a, cfg, log):
             per_fonte.setdefault(l.source, []).append(l)
         for fonte, ls in per_fonte.items():
             ingest(cfg, st, ls, carica_zone(cfg), fonte, a.fonte_completa)
+
+    elif a.cmd == "avvisi-email":
+        from .pipeline import leggi_avvisi_email
+        st = Storage(resolve(cfg, cfg["database"]))
+        leggi_avvisi_email(cfg, st, carica_zone(cfg), a.cartella)
 
     elif a.cmd == "importa-csv":
         from .importa import importa_csv
