@@ -43,8 +43,10 @@ PARAMETRI = {
     "dividi_oltre_m2": 900_000,  # abitato più grande di così: tagliato con le strade di quartiere
     "zona_min_m2": 300_000,     # dimensione delle zone dentro gli abitati grandi
     "raggio_senza_landuse_m": {"town": 500, "village": 250},
-    "edificio_m": 35,           # ogni edificio conta come un cerchio di questo raggio
-    "striscia_m": 40,           # file di case lungo una strada di campagna (più strette di 2x questo): campagna
+    "edificio_m": 45,           # ogni edificio in zona fitta conta come un cerchio di questo raggio
+    "fitto_raggio_m": 150,      # zona fitta: almeno ``fitto_min`` edifici entro questo raggio
+    "fitto_min": 12,            # (villette con giardino sì; file di case lungo una strada e corti no)
+    "striscia_m": 25,           # strisce più strette di 2x questo: via
     "buco_max_m2": 200_000,     # parchi, piazze, lotti vuoti dentro un paese restano del paese
 }
 
@@ -153,8 +155,12 @@ def dividi_comune(confine: Polygon, costruito: list[Polygon], luoghi: list[dict]
 
     aree = [pr.m(a).buffer(0) for a in costruito]
     if edifici:
+        import numpy as np
         r, st = float(par["edificio_m"]), float(par["striscia_m"])
-        case = unary_union([pr.m(Point(x, y)).buffer(r, 4) for x, y in edifici])
+        punti = [pr.m(Point(x, y)) for x, y in edifici]
+        coppie = shapely.STRtree(punti).query(punti, predicate="dwithin", distance=float(par["fitto_raggio_m"]))
+        vicini = np.bincount(coppie[0], minlength=len(punti))
+        case = unary_union([p.buffer(r, 4) for p, n in zip(punti, vicini) if n >= par["fitto_min"]])
         case = case.buffer(-st).buffer(st)          # via le file di case lungo le strade di campagna
         if produttivo:
             case = case.difference(unary_union([pr.m(a).buffer(0) for a in produttivo]))
