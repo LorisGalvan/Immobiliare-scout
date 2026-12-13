@@ -58,6 +58,12 @@ def main(argv=None):
     p.add_argument("--rifai", action="store_true", help="ridisegna anche le zone automatiche già fatte (le tue restano)")
     p.add_argument("--minuti", type=float, default=20, help="tempo massimo: i comuni rimasti si fanno la volta dopo")
 
+    p = sub.add_parser("abitati-hinterland", help="divide i comuni dell'hinterland in centro / frazioni / campagna (OSM)")
+    p.add_argument("--rifai", action="store_true", help="ridivide anche i comuni già divisi (dalle zone di prima)")
+    p.add_argument("--minuti", type=float, default=30, help="tempo massimo: i comuni rimasti si fanno la volta dopo")
+    p = sub.add_parser("confronto-zone", help="mediane dei comuni vicini con le zone di prima e con quelle nuove "
+                                              "(non modifica nulla)")
+
     p = sub.add_parser("scrape", help="scarica gli annunci dai siti attivi")
     p.add_argument("--siti", help="es. immobiliare,subito")
     p.add_argument("--comuni", help="tutti (default), verona, hinterland, oppure nomi separati da virgola")
@@ -220,6 +226,16 @@ def _esegui(a, cfg, log):
         from .geo.osm_zoning import disegna_hinterland
         for riga in disegna_hinterland(cfg, a.livello, a.area_min, a.rifai, a.minuti):
             log.info(riga)
+
+    elif a.cmd == "abitati-hinterland":
+        from .geo.abitati import abitati_hinterland
+        for riga in abitati_hinterland(cfg, a.rifai, a.minuti):
+            log.info(riga)
+
+    elif a.cmd == "confronto-zone":
+        from .geo.abitati import confronto
+        st = Storage(resolve(cfg, cfg["database"]))
+        print(confronto(cfg, st, carica_zone(cfg)))
 
     elif a.cmd == "scrape":
         st = Storage(resolve(cfg, cfg["database"]))

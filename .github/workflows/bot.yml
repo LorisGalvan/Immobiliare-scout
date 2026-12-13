@@ -116,16 +116,19 @@ jobs:
           # nei giri normali al massimo 20 minuti (i comuni rimasti al giro dopo), con "solo microzone" fino a 100
           MINUTI=20; case "$AZIONE" in "solo microzone"*) MINUTI=100 ;; esac
           python -m scout zone-hinterland --minuti "$MINUTI" || echo "::warning::Microzone non disegnate (OpenStreetMap non risponde): si riprova al prossimo giro"
+          # poi ogni comune si divide in centro / frazioni / campagna (una volta sola; le zone di prima in data/zone/prima)
+          python -m scout abitati-hinterland --minuti "$MINUTI" || echo "::warning::Comuni non divisi per centro/frazioni/campagna (OpenStreetMap non risponde): si riprova al prossimo giro"
 
       - name: Salva nel progetto le microzone disegnate
         if: always() && !startsWith(env.AZIONE, 'diagnosi Apify')
         continue-on-error: true
         run: |
           git add data/zone/*.geojson
+          git add data/zone/prima/*.geojson 2>/dev/null || true
           if git diff --cached --quiet; then echo "Nessuna microzona nuova."; exit 0; fi
           git config user.name "bot-immobili"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Microzone disegnate da OpenStreetMap per i comuni nuovi dell'hinterland"
+          git commit -m "Microzone da OpenStreetMap per i comuni dell'hinterland (nuove o divise per centro/frazioni/campagna)"
           for i in 1 2 3; do git pull --rebase -q origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME" && break; sleep 10; done
 
       - name: Controllo segreti e archivio online
@@ -267,7 +270,10 @@ jobs:
 
       - name: Controllo zone degli annunci (non modifica nulla)
         if: steps.pronto.outputs.ok == 'true' && steps.pronto.outputs.solo_controllo == 'true' && startsWith(env.AZIONE, 'controllo zone')
-        run: python -m scout controllo-zone --uid $SITI_MANUALI
+        run: |
+          python -m scout controllo-zone --uid $SITI_MANUALI
+          # comuni vicini: mediane con le zone di prima e con quelle divise per centro/frazioni/campagna
+          python -m scout confronto-zone
 
       - name: Stima del costo Apify (non raccoglie nulla, non spende nulla)
         if: steps.pronto.outputs.ok == 'true' && startsWith(env.AZIONE, 'stima costo')
