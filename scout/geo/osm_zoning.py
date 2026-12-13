@@ -63,7 +63,8 @@ def overpass(query: str, user_agent: str | None = None, tentativi: int = 2) -> d
                     try:
                         dati = r.json()
                     except ValueError:
-                        last = f"{url}: risposta non JSON"
+                        last = f"{url}: risposta non JSON ({r.text[:120]!r})"
+                        log.warning("Overpass %s", last)
                         continue
                     if dati.get("remark") and not dati.get("elements"):
                         last = f"{url}: {dati['remark'][:200]}"      # es. timeout lato server

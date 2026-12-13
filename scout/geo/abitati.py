@@ -205,7 +205,7 @@ def scarica_costruito(confine: Polygon) -> tuple[list[Polygon], list[dict]]:
     out geom;
     node["place"~"^(town|village|suburb|quarter|hamlet|neighbourhood|locality)$"]({bbox});
     out;"""
-    data = overpass(q)
+    data = overpass(q, tentativi=4)
     aree, luoghi = [], []
     for el in data.get("elements", []):
         tags = el.get("tags", {})
