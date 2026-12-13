@@ -117,7 +117,9 @@ jobs:
           MINUTI=20; case "$AZIONE" in "solo microzone"*) MINUTI=100 ;; esac
           python -m scout zone-hinterland --minuti "$MINUTI" || echo "::warning::Microzone non disegnate (OpenStreetMap non risponde): si riprova al prossimo giro"
           # poi ogni comune si divide in centro / frazioni / campagna (una volta sola; le zone di prima in data/zone/prima)
-          python -m scout abitati-hinterland --minuti "$MINUTI" || echo "::warning::Comuni non divisi per centro/frazioni/campagna (OpenStreetMap non risponde): si riprova al prossimo giro"
+          # "rifai-abitati" nella casella siti: ridivide tutti i comuni coi dati OSM già salvati (per esperti)
+          RIFAI=""; [ "$SITI_MANUALI" = "rifai-abitati" ] && RIFAI="--rifai"
+          python -m scout abitati-hinterland --minuti "$MINUTI" $RIFAI || echo "::warning::Comuni non divisi per centro/frazioni/campagna (OpenStreetMap non risponde): si riprova al prossimo giro"
 
       - name: Salva nel progetto le microzone disegnate
         if: always() && !startsWith(env.AZIONE, 'diagnosi Apify')
@@ -125,6 +127,7 @@ jobs:
         run: |
           git add data/zone/*.geojson
           git add data/zone/prima/*.geojson 2>/dev/null || true
+          git add data/zone/osm/*.geojson 2>/dev/null || true
           if git diff --cached --quiet; then echo "Nessuna microzona nuova."; exit 0; fi
           git config user.name "bot-immobili"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

@@ -1,28 +1,32 @@
 """Zone dei comuni dell'hinterland divise per contesto: centro, frazioni, campagna.
 
-Le prime zone dei comuni vicini erano tagliate solo da strade, ferrovie e fiumi: fuori dai centri
-venivano grandi (fino a 30 km²) e mettevano insieme case di paese e case isolate in mezzo ai campi,
-che non si possono confrontare. Qui ogni comune si divide così:
+Le prime zone dei comuni vicini erano tagliate solo da strade principali, ferrovie e fiumi: fuori dai
+centri venivano grandi (fino a 30 km²) e mettevano insieme case di paese e case isolate in mezzo ai
+campi, che non si possono confrontare. Qui ogni comune si divide così:
 
-- **abitati**: le aree costruite segnate su OpenStreetMap (landuse residenziale/commerciale),
-  ognuna col nome del paese o della frazione che contiene (place=town/village/hamlet...).
-  Il capoluogo, che è grande, resta diviso con le zone di prima (solo la parte costruita);
-  una frazione grande si divide allo stesso modo, una piccola è una zona sola.
-- **campagna**: tutto il resto del comune (case sparse, corti, rustici), una zona per comune.
+- **abitati**: le aree residenziali segnate su OpenStreetMap (landuse=residential), ognuna col nome
+  del paese o della frazione che contiene (place=town/village...). Un abitato grande (il capoluogo,
+  una frazione grande) si taglia ancora con le strade di quartiere, in zone da circa 0,3 km²
+  come quelle disegnate a mano a San Giovanni Lupatoto.
+- **campagna**: tutto il resto del comune (case sparse, corti, piccoli borghi), una zona per comune.
 
 Le zone disegnate a mano (es. quelle di San Giovanni Lupatoto dall'Excel) non si toccano.
 Ogni zona porta nelle proprietà ``contesto`` (centro / frazione / campagna) e ``abitato``:
 servono alle mediane per ripiegare su un gruppo più largo quando una zona ha pochi annunci.
+I dati scaricati da OpenStreetMap si salvano in ``data/zone/osm/``: per ridividere con altre
+regole non serve interrogare di nuovo i server (che sono spesso lenti).
 """
 from __future__ import annotations
 
+import json
 import logging
 import math
 import time
+from pathlib import Path
 
-from shapely.geometry import MultiPolygon, Point, Polygon
 import shapely
-from shapely.ops import unary_union, voronoi_diagram
+from shapely.geometry import LineString, MultiPolygon, Point, Polygon, mapping, shape
+from shapely.ops import polygonize, unary_union, voronoi_diagram
 
 from .microzones import Microzona, MicrozoneSet
 
@@ -33,11 +37,12 @@ FONTE = "osm_abitati"
 RANGO = {"city": 0, "town": 1, "village": 2, "suburb": 3, "quarter": 4, "hamlet": 5,
          "neighbourhood": 6, "locality": 7, "isolated_dwelling": 8}
 PARAMETRI = {
-    "chiusura_m": 40,          # due aree costruite separate da una strada sono lo stesso abitato
-    "abitato_min_m2": 60_000,  # sotto: case sparse / corte isolata -> campagna (anche se ha un nome)
-    "frazione_grande_m2": 1_500_000,   # sopra: la frazione si divide con le zone di prima
-    "pezzo_min_m2": 80_000,    # pezzi più piccoli si uniscono al vicino dello stesso abitato
-    "raggio_senza_landuse_m": {"town": 500, "village": 300, "hamlet": 150},
+    "chiusura_m": 40,           # due aree costruite separate da una strada sono lo stesso abitato
+    "abitato_min_m2": 60_000,   # paese/frazione (place=village/town) più piccolo di così -> campagna
+    "nucleo_min_m2": 150_000,   # gruppo di case con solo un nome di località: sotto è campagna (borgo, corte)
+    "dividi_oltre_m2": 900_000,  # abitato più grande di così: tagliato con le strade di quartiere
+    "zona_min_m2": 300_000,     # dimensione delle zone dentro gli abitati grandi
+    "raggio_senza_landuse_m": {"town": 500, "village": 250},
 }
 
 
@@ -65,55 +70,57 @@ def _poligoni(g) -> list[Polygon]:
     return [p for p in getattr(g, "geoms", []) if isinstance(p, Polygon)]
 
 
-def _unisci_piccoli(pezzi: list[tuple[str, Polygon]], area_min: float) -> list[tuple[str, Polygon]]:
-    """Fonde i pezzi sotto ``area_min`` (m², geometrie già in metri) col vicino di confine più lungo;
-    un pezzo senza vicini resta com'è."""
-    pezzi = [(n, p) for n, p in pezzi if not p.is_empty]
-    soli: set[str] = set()
+def _taglia(geom, strade_m: list, area_min: float) -> list:
+    """Taglia un abitato (in metri) con le strade e fonde i pezzi sotto ``area_min`` col vicino di
+    confine più lungo. Restituisce i pezzi (in metri), che coprono tutto l'abitato."""
+    linee = [geom.boundary] + [l.intersection(geom) for l in strade_m if l.intersects(geom)]
+    facce = [f for f in polygonize(unary_union([l for l in linee if not l.is_empty]))
+             if geom.contains(f.representative_point())]
+    # quello che il taglio non copre (bordi irregolari) si aggiunge al pezzo vicino
+    resto = geom.difference(unary_union(facce)) if facce else geom
+    facce += [p for p in _poligoni(resto.buffer(0)) if p.area > 1]
+    pezzi = [f.buffer(0) for f in facce]
     while len(pezzi) > 1:
-        pezzi.sort(key=lambda t: t[1].area)
-        i = next((k for k, (n, p) in enumerate(pezzi) if p.area < area_min and n not in soli), None)
-        if i is None:
+        pezzi.sort(key=lambda p: p.area)
+        if pezzi[0].area >= area_min:
             break
-        nome, p = pezzi[i]
+        p = pezzi[0]
         best, lung = None, 0.0
-        for j, (_, q) in enumerate(pezzi):
-            if j != i:
-                l = p.buffer(2).intersection(q.buffer(2)).area
-                if l > lung:
-                    best, lung = j, l
-        if best is None:
-            soli.add(nome)
-            continue
-        n2, q = pezzi[best]
-        pezzi = [t for k, t in enumerate(pezzi) if k not in (i, best)] + [(n2, unary_union([p, q]).buffer(0))]
+        for j in range(1, len(pezzi)):
+            l = p.buffer(1).intersection(pezzi[j].buffer(1)).area
+            if l > lung:
+                best, lung = j, l
+        if best is None:                       # isolato: si unisce al più vicino
+            best = min(range(1, len(pezzi)), key=lambda j: pezzi[j].distance(p))
+        unito = unary_union([p, pezzi[best]]).buffer(0)
+        pezzi = [q for k, q in enumerate(pezzi) if k not in (0, best)] + [unito]
     return pezzi
 
 
-def dividi_comune(confine: Polygon, zone_prima: list[Microzona], costruito: list[Polygon],
-                  luoghi: list[dict], comune: str, breve: str, parametri: dict | None = None) -> list[Microzona]:
-    """Nuove zone del comune. ``confine`` e ``costruito`` in lon/lat; ``luoghi`` = [{nome, tipo, lat, lon}];
-    ``zone_prima`` = le zone automatiche di prima (danno i tagli dentro gli abitati grandi).
-    Le zone disegnate a mano vanno tolte prima dal confine."""
+def dividi_comune(confine: Polygon, costruito: list[Polygon], luoghi: list[dict], strade: list[LineString],
+                  comune: str, breve: str, parametri: dict | None = None,
+                  zone_mie: list[Microzona] | None = None) -> list[Microzona]:
+    """Nuove zone del comune. Geometrie in lon/lat; ``luoghi`` = [{nome, tipo, lat, lon}].
+    ``zone_mie`` = zone disegnate a mano (già tolte dal confine): gli abitati attaccati sono il centro."""
     par = {**PARAMETRI, **(parametri or {})}
     pr = _Proiezione(confine.centroid.y)
     terr = pr.m(confine).buffer(0)
     chiusura = float(par["chiusura_m"])
+    mie = unary_union([pr.m(z.geom) for z in zone_mie]) if zone_mie else None
 
-    # luoghi dentro il comune, il più importante prima
     pts = []
     for l in luoghi:
         if l.get("tipo") not in RANGO or not l.get("nome"):
             continue
         p = pr.m(Point(l["lon"], l["lat"]))
-        if terr.contains(p):
+        if terr.buffer(300).contains(p):
             pts.append({**l, "p": p, "rango": RANGO[l["tipo"]]})
     pts.sort(key=lambda l: (l["rango"], l["nome"]))
+    paesi = [l for l in pts if l["rango"] <= RANGO["village"]]
 
-    # aree costruite (+ un cerchio attorno ai paesi senza landuse disegnato su OSM)
     aree = [pr.m(a).buffer(0) for a in costruito]
     gia = unary_union(aree) if aree else Polygon()
-    for l in pts:
+    for l in paesi:                    # paese senza landuse disegnato su OSM: un cerchio attorno al punto
         r = par["raggio_senza_landuse_m"].get(l["tipo"])
         if r and gia.distance(l["p"]) > r:
             aree.append(l["p"].buffer(r))
@@ -121,62 +128,69 @@ def dividi_comune(confine: Polygon, zone_prima: list[Microzona], costruito: list
         return []
     abitato = unary_union(aree).buffer(chiusura).buffer(-chiusura).intersection(terr)
 
-    # un pezzo per ogni area costruita abbastanza grande, col nome del luogo che contiene
-    capoluogo = _norm(comune)
-    gruppi: dict[str, list[Polygon]] = {}
+    capoluogo = {_norm(comune), _norm(breve)}
+    gruppi: dict[str, dict] = {}
+
+    def aggiungi(nome, geom, centro):
+        g = gruppi.setdefault(nome, {"pezzi": [], "centro": centro})
+        g["pezzi"].append(geom)
+        g["centro"] = g["centro"] or centro
+
     for comp in _poligoni(abitato):
         if comp.area < par["abitato_min_m2"]:
             continue
-        dentro = [l for l in pts if comp.buffer(150).contains(l["p"])]
-        principali = [l for l in dentro if l["rango"] <= RANGO["village"]]
-        if len(principali) >= 2:
-            # due paesi attaccati (es. capoluogo e frazione cresciuti insieme): si divide a metà strada
-            centri = unary_union([l["p"] for l in principali])
-            celle = voronoi_diagram(centri, envelope=comp.envelope.buffer(1000))
-            for l in principali:
+        vicino_mie = mie is not None and comp.distance(mie) < 100
+        dentro = [l for l in paesi if comp.buffer(150).contains(l["p"])]
+        if len(dentro) >= 2:
+            # due paesi cresciuti insieme (es. capoluogo e frazione): si divide a metà strada
+            celle = voronoi_diagram(unary_union([l["p"] for l in dentro]), envelope=comp.envelope.buffer(2000))
+            for l in dentro:
                 cella = next((c for c in celle.geoms if c.contains(l["p"])), None)
                 if cella is not None:
-                    gruppi.setdefault(l["nome"], []).append(comp.intersection(cella))
+                    aggiungi(l["nome"], comp.intersection(cella), _norm(l["nome"]) in capoluogo)
             continue
         if dentro:
-            nome = dentro[0]["nome"]
+            aggiungi(dentro[0]["nome"], comp, _norm(dentro[0]["nome"]) in capoluogo or vicino_mie)
+            continue
+        if vicino_mie:
+            aggiungi(breve, comp, True)
+            continue
+        if comp.area < par["nucleo_min_m2"]:
+            continue                   # borgo o gruppo di case senza un paese: campagna
+        altri = [l for l in pts if comp.buffer(150).contains(l["p"])]
+        if altri:
+            nome = altri[0]["nome"]
         else:
-            vicino = min(pts, key=lambda l: l["p"].distance(comp), default=None)
-            nome = vicino["nome"] if vicino is not None and vicino["p"].distance(comp) < 800 else None
-            nome = nome or f"{breve} abitato"
-        gruppi.setdefault(nome, []).append(comp)
+            v = min(paesi, key=lambda l: l["p"].distance(comp), default=None)
+            nome = v["nome"] if v is not None and v["p"].distance(comp) < 1000 else f"{breve} abitato"
+        aggiungi(nome, comp, _norm(nome) in capoluogo)
 
+    strade_m = [pr.m(s) for s in strade]
     zone: list[Microzona] = []
-    prima = [(z.nome, pr.m(z.geom).buffer(0)) for z in zone_prima]
-    usati: set[str] = set()
-    for nome, pezzi in sorted(gruppi.items(), key=lambda t: -sum(p.area for p in t[1])):
-        geom = unary_union(pezzi).buffer(0)
+    usati: set[str] = {z.nome for z in zone_mie or []}
+    for nome, g in sorted(gruppi.items(), key=lambda t: -sum(p.area for p in t[1]["pezzi"])):
+        geom = unary_union(g["pezzi"]).buffer(0)
         if geom.area < par["abitato_min_m2"]:
             continue
-        centro = _norm(nome) == capoluogo or _norm(nome) == _norm(breve)
-        contesto = "centro" if centro else "frazione"
-        etichetta = breve if centro else nome
-        if (centro or geom.area > par["frazione_grande_m2"]) and prima:
-            # abitato grande: tagliato con le zone di prima, ognuna ridotta alla parte costruita
-            tagli = [(n, geom.intersection(g)) for n, g in prima]
-            tagli = [(n, unary_union(_poligoni(g))) for n, g in tagli if not g.is_empty]
-            tagli = _unisci_piccoli(tagli, par["pezzo_min_m2"])
-            if centro:
-                nomi = [n for n, _ in tagli]
-            else:
-                nomi = [f"{etichetta} {k}" for k in range(1, len(tagli) + 1)] if len(tagli) > 1 else [etichetta]
-            pezzi_z = list(zip(nomi, [g for _, g in tagli]))
+        contesto = "centro" if g["centro"] else "frazione"
+        etichetta = breve if g["centro"] else nome
+        if geom.area > par["dividi_oltre_m2"]:
+            pezzi = []
+            for parte in _poligoni(geom):
+                pezzi += _taglia(parte, strade_m, par["zona_min_m2"]) if parte.area > par["zona_min_m2"] else [parte]
+            # da nord a sud, da ovest a est
+            pezzi.sort(key=lambda p: (-round(p.centroid.y / 500), p.centroid.x))
+            nomi = [f"{etichetta} {k}" for k in range(1, len(pezzi) + 1)] if len(pezzi) > 1 else [etichetta]
         else:
-            pezzi_z = [(etichetta if not centro else f"{breve} centro", geom)]
-        for n, g in pezzi_z:
+            pezzi, nomi = [geom], [etichetta]
+        for n, p in zip(nomi, pezzi):
             while n in usati:
                 n += "b"
             usati.add(n)
-            zone.append(Microzona(n, pr.deg(g).simplify(0.00003), {
+            zone.append(Microzona(n, pr.deg(p).simplify(0.00003), {
                 "fonte": FONTE, "comune": comune, "contesto": contesto, "abitato": etichetta,
-                "area_m2": round(g.area)}))
+                "area_m2": round(p.area)}))
 
-    # campagna: tutto quello che resta del comune
     resto = terr.difference(unary_union([pr.m(z.geom) for z in zone]).buffer(1)) if zone else terr
     resto = unary_union([p for p in _poligoni(resto.buffer(0)) if p.area > 5_000])
     if not resto.is_empty:
@@ -192,40 +206,52 @@ def _norm(s: str) -> str:
 
 
 # ----------------------------------------------------------------- OpenStreetMap
-def scarica_costruito(confine: Polygon) -> tuple[list[Polygon], list[dict]]:
-    """Aree costruite (landuse residenziale/commerciale) e luoghi con nome nel riquadro del comune."""
-    from .osm_zoning import _relation_polygon, overpass
+def scarica_osm(confine: Polygon) -> dict:
+    """Aree residenziali, luoghi con nome e strade di quartiere nel riquadro del comune."""
+    from .osm_zoning import ROAD_LEVELS, _relation_polygon, _ways_to_lines, overpass
     minx, miny, maxx, maxy = confine.bounds
     bbox = f"{miny},{minx},{maxy},{maxx}"
-    q = f"""[out:json][timeout:150];
+    q = f"""[out:json][timeout:170];
     (
-      way["landuse"~"^(residential|commercial|retail)$"]({bbox});
-      rel["landuse"~"^(residential|commercial|retail)$"]({bbox});
+      way["landuse"="residential"]({bbox});
+      rel["landuse"="residential"]({bbox});
     );
     out geom;
     node["place"~"^(town|village|suburb|quarter|hamlet|neighbourhood|locality)$"]({bbox});
-    out;"""
+    out;
+    (
+      way["highway"~"^({ROAD_LEVELS['fine']}|residential)$"]({bbox});
+      way["railway"="rail"]["service"!~"."]({bbox});
+      way["waterway"~"^(river|canal)$"]({bbox});
+    );
+    out geom({bbox});"""
     data = overpass(q, tentativi=4)
-    aree, luoghi = [], []
+    aree, luoghi, strade = [], [], []
     for el in data.get("elements", []):
         tags = el.get("tags", {})
         if el["type"] == "node":
-            luoghi.append({"nome": tags.get("name"), "tipo": tags.get("place"), "lat": el["lat"], "lon": el["lon"]})
-        elif el["type"] == "way":
-            coords = [(g["lon"], g["lat"]) for g in el.get("geometry") or [] if g]
-            if len(coords) >= 4:
-                p = Polygon(coords).buffer(0)
-                if not p.is_empty:
-                    aree.append(p)
-        elif el["type"] == "relation":
-            p = _relation_polygon(el)
+            luoghi.append({"nome": tags.get("name"), "tipo": tags.get("place"),
+                           "lat": round(el["lat"], 6), "lon": round(el["lon"], 6)})
+        elif tags.get("landuse") == "residential":
+            if el["type"] == "way":
+                coords = [(g["lon"], g["lat"]) for g in el.get("geometry") or [] if g]
+                p = Polygon(coords).buffer(0) if len(coords) >= 4 else None
+            else:
+                p = _relation_polygon(el)
             if p is not None and not p.is_empty:
                 aree.append(p.buffer(0))
-    return aree, luoghi
+        else:
+            # strade residenziali solo per tagliare: si tengono quelle lunghe (assi di quartiere)
+            for l in _ways_to_lines([el]):
+                if tags.get("highway") != "residential" or l.length > 0.004:
+                    strade.append(l)
+    return {"costruito": [mapping(shapely.set_precision(a, 1e-6)) for a in aree], "luoghi": luoghi,
+            "strade": [mapping(shapely.set_precision(s, 1e-6)) for s in strade]}
 
 
 def abitati_hinterland(cfg: dict, rifai: bool = False, minuti: float = 30) -> list[str]:
-    """Divide in centro / frazioni / campagna i comuni dell'hinterland che non lo sono ancora."""
+    """Divide in centro / frazioni / campagna i comuni dell'hinterland che non lo sono ancora.
+    Con ``rifai`` ridivide anche quelli già divisi, coi dati OSM salvati (senza scaricarli di nuovo)."""
     from ..config import resolve
     from ..territori import RIQUADRO_VR, comuni_hinterland, file_zone, nome_breve
     from .osm_zoning import fetch_comune_boundary
@@ -244,26 +270,31 @@ def abitati_hinterland(cfg: dict, rifai: bool = False, minuti: float = 30) -> li
             righe.append(f"{c['nome']}: già diviso per centro/frazioni/campagna")
             continue
         mie = [z for z in zs.zone if z.props.get("fonte") not in ("osm_auto", FONTE)]
-        # le zone automatiche di prima si tengono da parte: servono per ridividere e per tornare indietro
+        # le zone automatiche di prima si tengono da parte (per tornare indietro e per il confronto)
         copia = resolve(cfg, file_zone(c).replace("data/zone/", "data/zone/prima/"))
-        if copia.exists():
-            auto = MicrozoneSet.load(copia).zone
-        else:
-            auto = [z for z in zs.zone if z.props.get("fonte") == "osm_auto"]
-            if not auto:
-                continue
-            MicrozoneSet(auto).save(copia)
+        if not copia.exists():
+            MicrozoneSet([z for z in zs.zone if z.props.get("fonte") == "osm_auto"]).save(copia)
+        dati_osm = Path(resolve(cfg, file_zone(c).replace("data/zone/", "data/zone/osm/")))
+        scaricati = not dati_osm.exists()
         try:
-            confine = fetch_comune_boundary(c.get("nome_osm", c["nome"]), None, RIQUADRO_VR)
-            if mie:
-                confine = confine.difference(unary_union([z.geom for z in mie])).buffer(0)
-            costruito, luoghi = scarica_costruito(confine)
+            if not scaricati:
+                d = json.loads(dati_osm.read_text(encoding="utf-8"))
+            else:
+                confine = fetch_comune_boundary(c.get("nome_osm", c["nome"]), None, RIQUADRO_VR)
+                d = {"confine": mapping(shapely.set_precision(confine, 1e-6)), **scarica_osm(confine)}
+                dati_osm.parent.mkdir(parents=True, exist_ok=True)
+                dati_osm.write_text(json.dumps(d, separators=(",", ":")), encoding="utf-8")
         except Exception as e:  # noqa: BLE001 - un comune che non riesce non ferma gli altri
             righe.append(f"{c['nome']}: non diviso ({e}); si riprova al prossimo giro")
             if "non raggiungibile" in str(e):
                 break
             continue
-        nuove = dividi_comune(confine, auto, costruito, luoghi, c["nome"], nome_breve(c), c.get("abitati_parametri"))
+        confine = shape(d["confine"]).buffer(0)
+        if mie:
+            confine = confine.difference(unary_union([z.geom for z in mie])).buffer(0)
+        nuove = dividi_comune(confine, [shape(a) for a in d["costruito"]], d["luoghi"],
+                              [shape(s) for s in d["strade"]], c["nome"], nome_breve(c),
+                              c.get("abitati_parametri"), mie)
         if not nuove:
             righe.append(f"{c['nome']}: nessuna area costruita trovata su OpenStreetMap, zone lasciate com'erano")
             continue
@@ -271,12 +302,12 @@ def abitati_hinterland(cfg: dict, rifai: bool = False, minuti: float = 30) -> li
             z.props.setdefault("contesto", "centro")
             z.props.setdefault("abitato", nome_breve(c))
         MicrozoneSet(mie + nuove).save(path)
-        conta = {k: sum(1 for z in nuove if z.props["contesto"] == k) for k in ("centro", "frazione", "campagna")}
-        righe.append(f"{c['nome']}: {len(auto)} zone di prima -> {conta['centro'] + len(mie)} nel centro, "
-                     f"{conta['frazione']} nelle frazioni, campagna a parte ("
-                     + ", ".join(sorted({z.props['abitato'] for z in nuove if z.props['contesto'] == 'frazione'}))
-                     + ")")
-        time.sleep(5)
+        n_centro = sum(1 for z in nuove if z.props["contesto"] == "centro") + len(mie)
+        fraz = sorted({z.props["abitato"] for z in nuove if z.props["contesto"] == "frazione"})
+        righe.append(f"{c['nome']}: {n_centro} zone nel centro, {len(fraz)} frazioni ({', '.join(fraz)}), "
+                     f"campagna a parte")
+        if scaricati:
+            time.sleep(5)                 # gentilezza verso i server Overpass
     return righe
 
 

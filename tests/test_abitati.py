@@ -1,12 +1,12 @@
 """Zone dei comuni vicini divise per contesto: centro, frazioni, campagna."""
-from shapely.geometry import box
+from shapely.geometry import LineString, box
 
 from scout.geo.abitati import dividi_comune
 from scout.geo.microzones import Microzona, MicrozoneSet
 
 # un grado di lon a 45,4° ~ 78 km, di lat ~ 110,5 km: 0,01° lon ~ 780 m, 0,01° lat ~ 1,1 km
 CONFINE = box(10.90, 45.40, 10.97, 45.45)                     # ~5,5 x 5,5 km
-PRIMA = [Microzona("Paese m1", box(10.90, 45.40, 10.935, 45.425)),
+_PRIMA = [Microzona("Paese m1", box(10.90, 45.40, 10.935, 45.425)),
          Microzona("Paese m2", box(10.935, 45.40, 10.97, 45.425)),
          Microzona("Paese m3", box(10.90, 45.425, 10.935, 45.45)),
          Microzona("Paese m4", box(10.935, 45.425, 10.97, 45.45))]
@@ -19,18 +19,23 @@ LUOGHI = [{"nome": "Paese", "tipo": "town", "lat": 45.424, "lon": 10.934},
           {"nome": "Fuori", "tipo": "village", "lat": 45.50, "lon": 11.20}]
 
 
-def _zone():
-    return dividi_comune(CONFINE, PRIMA, [CENTRO, FRAZIONE, CORTE], LUOGHI, "Paese", "Paese")
+# strade di quartiere che tagliano il centro in 4
+STRADE = [LineString([(10.935, 45.40), (10.935, 45.45)]), LineString([(10.90, 45.424), (10.97, 45.424)])]
+
+
+def _zone(**kw):
+    return dividi_comune(CONFINE, kw.pop("costruito", [CENTRO, FRAZIONE, CORTE]), kw.pop("luoghi", LUOGHI),
+                         STRADE, "Paese", "Paese", **kw)
 
 
 def test_centro_frazione_campagna():
     zone = _zone()
     per = {z.nome: z for z in zone}
     centro = [z for z in zone if z.props["contesto"] == "centro"]
-    # il centro resta diviso con le zone di prima, ma solo nella parte costruita
-    assert sorted(z.nome for z in centro) == ["Paese m1", "Paese m2", "Paese m3", "Paese m4"]
+    # il centro (2,8 km²) si taglia con le strade di quartiere, solo nella parte costruita
+    assert sorted(z.nome for z in centro) == ["Paese 1", "Paese 2", "Paese 3", "Paese 4"]
     assert all(z.props["abitato"] == "Paese" for z in centro)
-    assert all(z.geom.area < 0.4 * p.geom.area for z, p in zip(sorted(centro, key=lambda z: z.nome), PRIMA))
+    assert abs(sum(z.geom.area for z in centro) - CENTRO.area) / CENTRO.area < 0.02
     # la frazione piccola è una zona sola col suo nome
     assert per["Frazionetta"].props["contesto"] == "frazione"
     # tutto il resto (anche la corte isolata) è campagna, una zona per comune
@@ -40,7 +45,7 @@ def test_centro_frazione_campagna():
     tot = sum(z.geom.area for z in zone)
     assert abs(tot - CONFINE.area) / CONFINE.area < 0.02
     ms = MicrozoneSet(zone)
-    assert ms.assign(45.424, 10.934) in {"Paese m1", "Paese m2", "Paese m3", "Paese m4"}
+    assert ms.assign(45.430, 10.930) == "Paese 1" and ms.assign(45.418, 10.940) == "Paese 4"
     assert ms.assign(45.443, 10.957) == "Frazionetta"
     assert ms.assign(45.4054, 10.9055) == "Paese campagna"
     assert ms.assign(45.445, 10.91) == "Paese campagna"
@@ -49,16 +54,27 @@ def test_centro_frazione_campagna():
 def test_due_paesi_attaccati_si_dividono():
     attaccati = [CENTRO, box(10.945, 45.415, 10.960, 45.432)]   # la frazione è cresciuta fino al centro
     luoghi = LUOGHI + [{"nome": "Borgonuovo", "tipo": "village", "lat": 45.424, "lon": 10.955}]
-    zone = dividi_comune(CONFINE, PRIMA, attaccati, luoghi, "Paese", "Paese")
-    ms = MicrozoneSet(zone)
-    assert ms.assign(45.424, 10.957).startswith("Borgonuovo")   # grande: divisa in pezzi
-    assert ms.assign(45.424, 10.930) in {"Paese m1", "Paese m3"}
+    ms = MicrozoneSet(_zone(costruito=attaccati, luoghi=luoghi))
+    assert ms.assign(45.424, 10.957).startswith("Borgonuovo")
+    assert ms.assign(45.424, 10.930).startswith("Paese ") and "campagna" not in ms.assign(45.424, 10.930)
 
 
 def test_paese_senza_aree_disegnate():
     # su OSM manca il landuse della frazione: si usa un cerchio attorno al punto del paese
-    zone = dividi_comune(CONFINE, PRIMA, [CENTRO], LUOGHI, "Paese", "Paese")
-    assert MicrozoneSet(zone).assign(45.443, 10.957) == "Frazionetta"
+    assert MicrozoneSet(_zone(costruito=[CENTRO])).assign(45.443, 10.957) == "Frazionetta"
+
+
+def test_gruppo_di_case_senza_paese_e_campagna():
+    # 10 ettari di case con solo un nome di località (hamlet): borgo in campagna, non frazione
+    borgo = box(10.91, 45.441, 10.914, 45.4435)
+    luoghi = LUOGHI + [{"nome": "Corte Alta", "tipo": "hamlet", "lat": 45.442, "lon": 10.912}]
+    assert MicrozoneSet(_zone(costruito=[CENTRO, borgo], luoghi=luoghi)).assign(45.442, 10.912) == "Paese campagna"
+
+
+def test_attaccato_alle_zone_disegnate_a_mano_e_centro():
+    mia = Microzona("1 SGL", box(10.92, 45.41, 10.925, 45.432), {})
+    zone = _zone(costruito=[CENTRO], luoghi=[], zone_mie=[mia])
+    assert all(z.props["contesto"] in ("centro", "campagna") for z in zone)
 
 
 def test_salva_e_ricarica(tmp_path):
