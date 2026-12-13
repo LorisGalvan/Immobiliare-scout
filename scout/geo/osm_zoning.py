@@ -63,7 +63,8 @@ def overpass(query: str, user_agent: str | None = None, tentativi: int = 2) -> d
                     try:
                         dati = r.json()
                     except ValueError:
-                        last = f"{url}: risposta non JSON"
+                        last = f"{url}: risposta non JSON ({r.text[:120]!r})"
+                        log.warning("Overpass %s", last)
                         continue
                     if dati.get("remark") and not dati.get("elements"):
                         last = f"{url}: {dati['remark'][:200]}"      # es. timeout lato server
@@ -279,7 +280,8 @@ def disegna_hinterland(cfg: dict, livello: str = "medio", area_min_m2: float = 1
             break
         path = resolve(cfg, file_zone(c))
         zs = MicrozoneSet.load(path)
-        auto = [z for z in zs.zone if z.props.get("fonte") == "osm_auto"]
+        # anche le zone già divise per centro/frazioni/campagna (abitati.py) sono automatiche
+        auto = [z for z in zs.zone if z.props.get("fonte") in ("osm_auto", "osm_abitati")]
         if auto and not rifai:
             righe.append(f"{c['nome']}: {len(zs)} microzone già presenti")
             continue

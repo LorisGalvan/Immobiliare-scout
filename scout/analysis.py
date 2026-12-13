@@ -9,7 +9,7 @@ import re
 import numpy as np
 import pandas as pd
 
-from . import controllo_zona, doppioni, indirizzo_agenzia
+from . import contesto as contesto_mod, controllo_zona, doppioni, indirizzo_agenzia
 from .cleaning import PRIORITA, _dist_m, _stessa_via, soglia_doppioni, unisci_doppioni, valida
 from .models import Listing
 from .normalize import piano_num
@@ -97,8 +97,12 @@ def prepara(storage: Storage, cfg: dict, aste: list | None = None, zone=None,
     sede = indirizzo_agenzia.controlla(reps, cfg)
     # doppio controllo della zona: luogo scritto nell'annuncio e punti generici (stesse regole)
     dubbia = controllo_zona.controlla(reps, zone, cfg)
+    # comuni vicini: centro / frazione / campagna (rustici e case isolate vanno nella campagna del comune)
+    ctx = contesto_mod.applica(reps, zone)
     rep_df = pd.DataFrame([{**l.to_dict(), "flags": l.flags, "doppioni": l.doppioni,
-                            "indirizzo_agenzia": l.uid in sede, "zona_dubbia": l.uid in dubbia} for l in reps])
+                            "indirizzo_agenzia": l.uid in sede, "zona_dubbia": l.uid in dubbia,
+                            "contesto": (ctx.get(l.uid) or {}).get("contesto"),
+                            "abitato": (ctx.get(l.uid) or {}).get("abitato")} for l in reps])
     meta = df.set_index("uid")[["first_seen", "last_seen", "attivo", "removed_at", "prezzo_iniziale",
                                 "n_prezzi", "pmin", "pmax"]]
     rep_df = rep_df.join(meta, on="uid")
@@ -157,6 +161,12 @@ def analizza(df: pd.DataFrame, cfg: dict, omi: "OMI | None" = None) -> tuple[pd.
     # la posizione degli annunci all'indirizzo dell'agenzia, o con la zona da verificare, non è
     # quella (sicura) dell'immobile: non entrano nelle mediane della microzona
     fuori = df["indirizzo_agenzia"] | df["zona_dubbia"]
+    for c in ("contesto", "abitato"):
+        if c not in df.columns:
+            df[c] = None
+    com = df["comune"] if "comune" in df.columns else pd.Series([None] * len(df), index=df.index)
+    df["gruppo_largo"] = np.where(df["contesto"] == "campagna", "campagna dei comuni vicini",
+                                  np.where(df["contesto"].notna(), com.fillna("") + " (centro e frazioni)", None))
     zonate = df[df["microzona"].notna() & ~fuori]
     _log_effetto_sede_agenzia(df)
     g = zonate.groupby(["microzona", "fascia"])
@@ -168,6 +178,12 @@ def analizza(df: pd.DataFrame, cfg: dict, omi: "OMI | None" = None) -> tuple[pd.
 
     df = df.merge(med, on=["microzona", "fascia"], how="left").merge(
         zona_tot.rename(columns=lambda c: c if c == "microzona" else c + "_z"), on="microzona", how="left")
+
+    # comuni vicini: se la zona ha pochi annunci si guarda tutto l'abitato (es. la frazione intera,
+    # o il capoluogo), e per la campagna tutta la campagna dei comuni vicini. Mai centro con campagna.
+    gruppi = {col: zonate[zonate[col].notna()].groupby(col).agg(
+        n=("uid", "count"), med=("prezzo_mq", "median"), med_norm=("prezzo_mq_norm", "median"))
+        for col in ("abitato", "gruppo_largo")}
 
     usa_norm = corr.get("attive", False)
     fallback = a.get("fallback_mediana_zona", True)
@@ -193,6 +209,15 @@ def analizza(df: pd.DataFrame, cfg: dict, omi: "OMI | None" = None) -> tuple[pd.
             f = 1.0 if pd.isna(f) else f
             base = r["mediana_zona_norm_z"] if usa_norm else r["mediana_zona_z"]
             return base * f, f"zona intera x fattore fascia {f:.2f} (fascia n={int(n)})"
+        if fallback:
+            for col in ("abitato", "gruppo_largo"):
+                k = r.get(col)
+                if isinstance(k, str) and k in gruppi[col].index and gruppi[col].at[k, "n"] >= min_n:
+                    f = fattore_fascia.get(r.get("fascia"), 1.0)
+                    f = 1.0 if pd.isna(f) else f
+                    g = gruppi[col].loc[k]
+                    return (g["med_norm"] if usa_norm else g["med"]) * f, \
+                        f"{k} intero x fattore fascia {f:.2f} (zona n={int(r.get('n_zona_z') or 0)}, gruppo n={int(g['n'])})"
         return np.nan, f"campione scarso (n={int(n)})"
 
     ref = df.apply(riferimento, axis=1, result_type="expand")
@@ -206,7 +231,7 @@ def analizza(df: pd.DataFrame, cfg: dict, omi: "OMI | None" = None) -> tuple[pd.
         df = omi.arricchisci(df)
     soglia = float(a.get("soglia_occasione_pct", -15))
     df["occasione"] = (df["scostamento_pct"] <= soglia) & (df["attivo"] == 1)
-    df = df.drop(columns=[c for c in df.columns if c.endswith("_z")])
+    df = df.drop(columns=[c for c in df.columns if c.endswith("_z")] + ["gruppo_largo"])
     return df, med
 
 
