@@ -1,20 +1,40 @@
-"""Fase 1 (gratis): legge lo schema di input degli actor, non avvia nulla."""
-import json, os, requests
+"""Giro una tantum (approvato da Loris, tetto 1 $ in totale): negozi e uffici di privati,
+provincia di Padova, su Idealista e Immobiliare.it. Ogni esecuzione ha il suo tetto di spesa su Apify."""
+import json, os, time, requests
 API = "https://api.apify.com/v2"
 s = requests.Session(); s.headers["Authorization"] = "Bearer " + os.environ["APIFY_TOKEN"]
+RES = {"useApifyProxy": True, "apifyProxyGroups": ["RESIDENTIAL"], "apifyProxyCountry": "IT"}
+GIRI = [
+    ("idealista-locali", "epicscrapers/idealista-scraper", 0.35,
+     {"startUrls": [{"url": "https://www.idealista.it/vendita-locali/padova-provincia/con-privati/"}],
+      "maxResults": 300, "includeDetails": True, "proxyConfiguration": RES}),
+    ("idealista-uffici", "epicscrapers/idealista-scraper", 0.30,
+     {"startUrls": [{"url": "https://www.idealista.it/vendita-uffici/padova-provincia/con-privati/"}],
+      "maxResults": 200, "includeDetails": True, "proxyConfiguration": RES}),
+    ("immobiliare-negozi", "crawloop/immobiliare-it-scraper", 0.20,
+     {"startUrls": [{"url": "https://www.immobiliare.it/vendita-negozi/padova-provincia/"}],
+      "maxItems": 150, "onlyPrivate": True, "includeDetails": True, "includePhones": False, "proxyConfiguration": RES}),
+    ("immobiliare-uffici", "crawloop/immobiliare-it-scraper", 0.15,
+     {"startUrls": [{"url": "https://www.immobiliare.it/vendita-uffici/padova-provincia/"}],
+      "maxItems": 100, "onlyPrivate": True, "includeDetails": True, "includePhones": False, "proxyConfiguration": RES}),
+]
+assert sum(g[2] for g in GIRI) <= 1.0
+avviati = []
+for nome, attore, tetto, inp in GIRI:
+    r = s.post(f"{API}/acts/{attore.replace('/', '~')}/runs", json=inp,
+               params={"maxTotalChargeUsd": tetto, "timeout": 1500}, timeout=60)
+    print(nome, r.status_code, r.text[:200] if not r.ok else "")
+    if r.ok:
+        avviati.append((nome, r.json()["data"]["id"]))
 out = {}
-for a in ["epicscrapers/idealista-scraper", "crawloop/immobiliare-it-scraper", "memo23/immobiliare-scraper"]:
-    r = s.get(f"{API}/acts/{a.replace('/', '~')}", timeout=60)
-    info = r.json().get("data", {}) if r.ok else {"err": r.status_code}
-    b = (info.get("taggedBuilds") or {}).get("latest", {}).get("buildId")
-    schema = None
-    if b:
-        rb = s.get(f"{API}/actor-builds/{b}", timeout=60)
-        if rb.ok:
-            d = rb.json()["data"]
-            schema = d.get("inputSchema") or (d.get("actorDefinition") or {}).get("input")
-    out[a] = {"pricing": info.get("pricingInfos", [])[-1:] if isinstance(info, dict) else None, "schema": schema}
-u = s.get(f"{API}/users/me/limits", timeout=60)
-out["limiti"] = u.json() if u.ok else u.status_code
+for nome, rid in avviati:
+    while True:
+        run = s.get(f"{API}/actor-runs/{rid}", timeout=60).json()["data"]
+        if run["status"] not in ("READY", "RUNNING"):
+            break
+        time.sleep(15)
+    righe = s.get(f"{API}/datasets/{run['defaultDatasetId']}/items", params={"clean": "true", "format": "json"}, timeout=120).json()
+    out[nome] = {"run": rid, "stato": run["status"], "costo": run.get("usageTotalUsd"), "righe": righe}
+    print(nome, run["status"], run.get("usageTotalUsd"), len(righe))
+print("totale $", sum((v["costo"] or 0) for v in out.values()))
 json.dump(out, open("risultati.json", "w"))
-print("ok", {k: bool(v.get("schema")) for k, v in out.items() if isinstance(v, dict) and "schema" in v})
