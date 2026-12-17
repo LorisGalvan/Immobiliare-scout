@@ -5,6 +5,7 @@ import { etichettaFase, FASE_DA_STATO, schedaDa } from "../lib/pipeline";
 import { pianoAltoSenzaAscensore } from "../lib/ascensore";
 import { data as fData, dataOra, eur, FONTE, num, pct, piano, STATO } from "../lib/format";
 import { copie } from "../lib/doppioni";
+import { linkMaps } from "../lib/maps";
 import { indirizzoAgenzia, zonaDaVerificare } from "../lib/agenzia";
 import { CATEGORIE, separaIndizi } from "../lib/conversione";
 import { useAuth, useData } from "../lib/store";
@@ -89,6 +90,10 @@ export default function Annuncio() {
         <div className="flex flex-wrap gap-2">
           <Link to={`/operazione/${encodeURIComponent(a.uid)}`} className="btn border border-brand-600 bg-white text-brand-700 hover:bg-brand-50">🧮 Calcolo operazione</Link>
           <a href={a.url} target="_blank" rel="noreferrer" className="btn-primary"><Icona d={ICONE.link} className="h-4 w-4" />Apri su {FONTE[a.source] ?? a.source}</a>
+          <a href={linkMaps(a, dataset?.territorio ?? "", sedeAgenzia != null)} target="_blank" rel="noreferrer"
+            className="btn border border-slate-300 bg-white text-slate-700 hover:bg-slate-50" title="Apri il punto su Google Maps">
+            <Icona d={ICONE.pin} className="h-4 w-4 text-rose-600" />Maps
+          </a>
         </div>
       </div>
       {sedeAgenzia != null && (
