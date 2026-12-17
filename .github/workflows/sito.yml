@@ -44,6 +44,8 @@ jobs:
           fi
       - run: npm ci
       - run: npm run build
+      - name: Pagine statiche extra (es. padova/, dati cifrati con password)
+        run: cp -r extra/. dist/
       - name: Verifica che i dati demo non siano pubblicati
         run: test ! -e dist/demo.json
       - uses: actions/upload-pages-artifact@v3
