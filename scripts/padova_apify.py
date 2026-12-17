@@ -5,15 +5,18 @@ API = "https://api.apify.com/v2"
 s = requests.Session(); s.headers["Authorization"] = "Bearer " + os.environ["APIFY_TOKEN"]
 RES = {"useApifyProxy": True, "apifyProxyGroups": ["RESIDENTIAL"], "apifyProxyCountry": "IT"}
 GIRI = [
-    # secondo giro: il filtro "con-privati" dell'URL Idealista non viene applicato dall'actor
-    ("idealista-locali", "epicscrapers/idealista-scraper", 0.30,
-     {"country": "it", "operation": "sale", "propertyType": "premises", "locationQuery": "Padova",
-      "maxResults": 600, "includeDetails": False, "sortBy": "newest", "proxyConfiguration": RES}),
-    ("immobiliare-commerciali", "memo23/immobiliare-scraper", 0.30,
-     {"province": "Padova", "operation": "buy", "propertyType": "commercial", "sortBy": "privateSellers",
-      "excludeAuctions": True, "maxItems": 200, "compact": True}),
+    # terzo giro: hinterland su Idealista (senza dettagli costa pochissimo) e uffici su Immobiliare
+    ("idealista-locali-prov", "epicscrapers/idealista-scraper", 0.08,
+     {"country": "it", "operation": "sale", "propertyType": "premises", "locationQuery": "Padova provincia",
+      "maxResults": 1500, "includeDetails": False, "sortBy": "newest", "proxyConfiguration": RES}),
+    ("idealista-uffici-prov", "epicscrapers/idealista-scraper", 0.07,
+     {"country": "it", "operation": "sale", "propertyType": "offices", "locationQuery": "Padova provincia",
+      "maxResults": 1200, "includeDetails": False, "sortBy": "newest", "proxyConfiguration": RES}),
+    ("immobiliare-uffici", "memo23/immobiliare-scraper", 0.12,
+     {"startUrls": [{"url": "https://www.immobiliare.it/vendita-uffici/padova-provincia/"}], "sortBy": "privateSellers",
+      "excludeAuctions": True, "maxItems": 100, "compact": True}),
 ]
-assert sum(g[2] for g in GIRI) <= 0.65
+assert sum(g[2] for g in GIRI) <= 0.30
 avviati = []
 for nome, attore, tetto, inp in GIRI:
     r = s.post(f"{API}/acts/{attore.replace('/', '~')}/runs", json=inp,
