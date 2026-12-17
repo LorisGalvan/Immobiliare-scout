@@ -5,20 +5,15 @@ API = "https://api.apify.com/v2"
 s = requests.Session(); s.headers["Authorization"] = "Bearer " + os.environ["APIFY_TOKEN"]
 RES = {"useApifyProxy": True, "apifyProxyGroups": ["RESIDENTIAL"], "apifyProxyCountry": "IT"}
 GIRI = [
-    ("idealista-locali", "epicscrapers/idealista-scraper", 0.35,
-     {"startUrls": [{"url": "https://www.idealista.it/vendita-locali/padova-provincia/con-privati/"}],
-      "maxResults": 300, "includeDetails": True, "proxyConfiguration": RES}),
-    ("idealista-uffici", "epicscrapers/idealista-scraper", 0.30,
-     {"startUrls": [{"url": "https://www.idealista.it/vendita-uffici/padova-provincia/con-privati/"}],
-      "maxResults": 200, "includeDetails": True, "proxyConfiguration": RES}),
-    ("immobiliare-negozi", "crawloop/immobiliare-it-scraper", 0.20,
-     {"startUrls": [{"url": "https://www.immobiliare.it/vendita-negozi/padova-provincia/"}],
-      "maxItems": 150, "onlyPrivate": True, "includeDetails": True, "includePhones": False, "proxyConfiguration": RES}),
-    ("immobiliare-uffici", "crawloop/immobiliare-it-scraper", 0.15,
-     {"startUrls": [{"url": "https://www.immobiliare.it/vendita-uffici/padova-provincia/"}],
-      "maxItems": 100, "onlyPrivate": True, "includeDetails": True, "includePhones": False, "proxyConfiguration": RES}),
+    # secondo giro: il filtro "con-privati" dell'URL Idealista non viene applicato dall'actor
+    ("idealista-locali", "epicscrapers/idealista-scraper", 0.30,
+     {"country": "it", "operation": "sale", "propertyType": "premises", "locationQuery": "Padova",
+      "maxResults": 600, "includeDetails": False, "sortBy": "newest", "proxyConfiguration": RES}),
+    ("immobiliare-commerciali", "memo23/immobiliare-scraper", 0.30,
+     {"province": "Padova", "operation": "buy", "propertyType": "commercial", "sortBy": "privateSellers",
+      "excludeAuctions": True, "maxItems": 200, "compact": True}),
 ]
-assert sum(g[2] for g in GIRI) <= 1.0
+assert sum(g[2] for g in GIRI) <= 0.65
 avviati = []
 for nome, attore, tetto, inp in GIRI:
     r = s.post(f"{API}/acts/{attore.replace('/', '~')}/runs", json=inp,
