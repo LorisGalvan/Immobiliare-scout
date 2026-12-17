@@ -1,4 +1,5 @@
-import { NavLink, Outlet } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { DEMO } from "../lib/supabase";
 import { useAuth, useData } from "../lib/store";
 import { ICONE, Icona } from "./ui";
@@ -23,22 +24,31 @@ export default function Layout() {
   const { utente, esci } = useAuth();
   const { territori, territorio, setTerritorio, comuni, comune, setComune } = useData();
   const totale = comuni.reduce((s, c) => s + c.attivi, 0);
+  const [menuAperto, setMenuAperto] = useState(false);
+  const { pathname } = useLocation();
+  useEffect(() => setMenuAperto(false), [pathname]);           // il menù si chiude quando si cambia pagina
+  const corrente = VOCI.find((v) => (v.end ? pathname === v.to : pathname.startsWith(v.to)));
   return (
-    <div className="min-h-screen pb-20 md:pb-0">
+    <div className="min-h-screen">
       {DEMO && (
         <div className="bg-amber-100 px-4 py-1.5 text-center text-xs text-amber-900">
           Modalità <b>DEMO</b>: annunci simulati nelle tue microzone reali. Collega Supabase per i dati veri.
         </div>
       )}
-      <header className="sticky top-0 z-[1000] border-b border-slate-200 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4">
+      <header className={`sticky top-0 ${menuAperto ? "z-[1200]" : "z-[1000]"} border-b border-slate-200 bg-white/90 backdrop-blur`}>
+        <div className="mx-auto flex h-14 max-w-7xl items-center gap-3 px-4 lg:gap-4">
+          <button type="button" className="-ml-2 grid h-11 w-11 place-items-center rounded-lg text-slate-700 hover:bg-slate-100 lg:hidden"
+            onClick={() => setMenuAperto((a) => !a)} aria-expanded={menuAperto} aria-label={menuAperto ? "Chiudi menù" : "Apri menù"}>
+            <Icona d={menuAperto ? ICONE.chiudi : "M4 6h16M4 12h16M4 18h16"} className="h-6 w-6" />
+          </button>
           <NavLink to="/" className="flex items-center gap-2 font-semibold text-brand-700">
             <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-700 text-white">
               <Icona d={ICONE.home} className="h-4 w-4" />
             </span>
             <span className="hidden sm:inline">Scout Immobili</span>
           </NavLink>
-          <nav className="hidden flex-1 items-center gap-1 md:flex">
+          {corrente && <span className="truncate text-sm font-semibold text-slate-700 lg:hidden">{corrente.label}</span>}
+          <nav className="hidden flex-1 items-center gap-1 lg:flex">
             {VOCI.map((v) => (
               <NavLink key={v.to} to={v.to} end={v.end}
                 className={({ isActive }) => `rounded-lg px-3 py-1.5 text-sm font-medium ${isActive ? "bg-brand-50 text-brand-700" : "text-slate-600 hover:bg-slate-100"}`}>
@@ -74,20 +84,28 @@ export default function Layout() {
             )}
           </div>
         </div>
+        {menuAperto && (
+          <nav className="max-h-[calc(100vh-3.5rem)] overflow-y-auto border-t border-slate-200 bg-white px-2 py-2 shadow-lg lg:hidden">
+            {VOCI.map((v) => (
+              <NavLink key={v.to} to={v.to} end={v.end}
+                className={({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-3 text-base font-medium ${isActive ? "bg-brand-50 text-brand-700" : "text-slate-700 hover:bg-slate-100"}`}>
+                <Icona d={v.icona} className="h-5 w-5 shrink-0" />
+                {v.label}
+              </NavLink>
+            ))}
+            {!DEMO && (
+              <NavLink to="/password" className="flex items-center gap-3 rounded-xl px-3 py-3 text-base font-medium text-slate-500 hover:bg-slate-100 sm:hidden">
+                <span className="h-5 w-5 shrink-0" />Cambia password
+              </NavLink>
+            )}
+          </nav>
+        )}
       </header>
+      {menuAperto && <div className="fixed inset-0 z-[999] bg-slate-900/20 lg:hidden" onClick={() => setMenuAperto(false)} />}
       <main className="mx-auto max-w-7xl px-4 py-5 sm:py-6">
         <Outlet />
       </main>
       {territorio && <Chat />}
-      <nav className="fixed inset-x-0 bottom-0 z-[1000] grid grid-cols-11 border-t border-slate-200 bg-white md:hidden">
-        {VOCI.map((v) => (
-          <NavLink key={v.to} to={v.to} end={v.end}
-            className={({ isActive }) => `flex flex-col items-center gap-0.5 py-2 text-[9px] font-medium ${isActive ? "text-brand-700" : "text-slate-500"}`}>
-            <Icona d={v.icona} className="h-5 w-5" />
-            {"corto" in v ? v.corto : v.label}
-          </NavLink>
-        ))}
-      </nav>
     </div>
   );
 }

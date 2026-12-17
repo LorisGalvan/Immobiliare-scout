@@ -121,11 +121,11 @@ export default function Chat() {
   return (
     <>
       <button onClick={() => setAperta(!aperta)} title="Chiedi ai dati"
-        className="fixed bottom-20 right-4 z-[1100] grid h-12 w-12 place-items-center rounded-full bg-brand-700 text-white shadow-lg hover:bg-brand-600 md:bottom-6">
+        className="fixed bottom-6 right-4 z-[1100] grid h-12 w-12 place-items-center rounded-full bg-brand-700 text-white shadow-lg hover:bg-brand-600">
         <Icona d={aperta ? ICONE.chiudi : ICONE.chat} className="h-6 w-6" />
       </button>
       {aperta && (
-        <div className="fixed inset-x-2 bottom-36 top-16 z-[1100] flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:inset-x-auto sm:right-4 sm:w-[26rem] md:bottom-24">
+        <div className="fixed inset-x-2 bottom-24 top-16 z-[1100] flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:inset-x-auto sm:right-4 sm:w-[26rem]">
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5">
             <div>
               <div className="font-semibold">Chiedi ai dati</div>
