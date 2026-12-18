@@ -104,3 +104,19 @@ def test_lettura_completa_con_schede_solo_nuove(cfg, tmp_path):
     ris = leggi_siti_agenzie(cfg, st, MicrozoneSet([]), c, ["Verona", "Sona"])   # Buttapietra non seguito oggi
     assert sum(1 for u in c.url if "/ricerca/33" in u) == 2       # schede di Verona e Sona, non di Buttapietra
     assert len(ris["okcasa"]["nuovi"]) == 2
+
+
+def test_doppione_rinaldi_con_portale():
+    """Stesso immobile su Immobiliare (via precisa) e sul sito Rinaldi (solo la località, geocodificata
+    al centro della frazione a 2 km): stesso testo, mq e prezzo -> un solo immobile."""
+    from scout.doppioni import stesso_immobile
+    testo = ("MONTORIO: Nella primissima collina sopra Montorio proponiamo Villino indipendente contornato "
+             "da oltre 4000 mq di terreno esclusivo. L'abitazione al piano terra è dotata di soggiorno, "
+             "cucina e pranzo in unico ambiente, tre camere e due bagni, con garage doppio e cantina.")
+    portale = Listing(source="immobiliare", source_id="1", prezzo=490000, mq=180, lat=45.4560, lon=11.0560,
+                      coord_precise=True, indirizzo="Via Olivè 10", descrizione=testo, agenzia="RINALDI CASE")
+    sito = Listing(source="rinaldi", source_id="villa-singola", prezzo=490000, mq=180, lat=45.4440, lon=11.0400,
+                   coord_precise=False, indirizzo="Montorio", descrizione=testo, agenzia="Rinaldi Case")
+    assert stesso_immobile(portale, sito)
+    sito.coord_precise = True                 # com'era prima: il centro della frazione contava come preciso
+    assert not stesso_immobile(portale, sito)

@@ -65,7 +65,8 @@ def somiglianza(a: frozenset, b: frozenset) -> float:
 
 
 _TIPO_VIA = re.compile(r"^(?:via|viale|v\.le|corso|c\.so|piazza|p\.za|piazzale|vicolo|vic\.|lungadige|stradone"
-                       r"|strada|largo|contr[aà]|localit[aà]|loc\.)\s+", re.I)
+                       r"|strada|stradella|largo|contr[aà]|localit[aà]|loc\.|interrato|regaste|circonvallazione|salita|piazzetta"
+                       r"|galleria|lungolago)\s+", re.I)
 
 
 def via_civico(indirizzo: str | None) -> tuple[str | None, str | None]:

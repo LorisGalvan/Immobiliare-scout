@@ -16,6 +16,7 @@ from .geo.geocode import Geocoder
 from .geo.microzones import MicrozoneSet
 from .mappa import mappa_analisi
 from .models import Listing
+from .doppioni import _TIPO_VIA
 from . import telefono
 from .scrapers import browser, apify_facebook, apify_immobiliare, apify_portali, apify_subito, apify_wikicasa, agenzie, casa, idealista, immobiliare, pvp, subito, tecnocasa
 from .scrapers.base import PoliteClient
@@ -52,7 +53,9 @@ def assegna_zone(listings: list[Listing], zone: MicrozoneSet, cfg: dict, geocode
             res = geocoder.geocode(l.indirizzo, l.comune or comune, prov)
             if res:
                 l.lat, l.lon = res
-                l.coord_precise = True
+                # solo una via è una posizione precisa: una località ("Montorio", sito Rinaldi Case) è
+                # il centro della frazione e non deve far escludere i doppioni "troppo lontani"
+                l.coord_precise = bool(_TIPO_VIA.match(l.indirizzo.strip()))
                 geocodificati += 1
         if l.microzona is None:
             l.microzona = zone.assign(l.lat, l.lon, tol)
