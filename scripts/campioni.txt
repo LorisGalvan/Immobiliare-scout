@@ -1,6 +1,0 @@
-tecnocasa_scheda https://www.tecnocasa.it/vendita/appartamenti/verona/verona/61300715.html
-tecnorete_lista https://www.tecnorete.it/annunci/immobili/veneto/verona/verona.html
-tecnocasavilla_lista https://www.tecnocasa.it/annunci/immobili/veneto/verona/villafranca-di-verona.html
-tecnocasasgl_lista https://www.tecnocasa.it/annunci/immobili/veneto/verona/san-giovanni-lupatoto.html
-tecnocasa_robots https://www.tecnocasa.it/robots.txt
-tecnorete_robots https://www.tecnorete.it/robots.txt
