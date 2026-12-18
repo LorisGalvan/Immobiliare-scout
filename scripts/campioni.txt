@@ -1,6 +1,0 @@
-okp2 https://www.okcasaweb.it/ricerca/?s_sellrent=sell&s_category=0&s_orderby=price_up&s_price_min=0&s_price_max=100000000&page=2
-okp9 https://www.okcasaweb.it/ricerca/?s_sellrent=sell&s_category=0&s_orderby=price_up&s_price_min=0&s_price_max=100000000&page=9
-oksitemap https://www.okcasaweb.it/sitemap.xml
-okscheda2 https://www.okcasaweb.it/ricerca/3385/
-rinp5 https://www.rinaldicase.it/property-status/case-e-appartamenti-in-vendita/page/5/
-rinp6 https://www.rinaldicase.it/property-status/case-e-appartamenti-in-vendita/page/6/
