@@ -17,7 +17,7 @@ from .geo.microzones import MicrozoneSet
 from .mappa import mappa_analisi
 from .models import Listing
 from . import telefono
-from .scrapers import browser, apify_facebook, apify_immobiliare, apify_portali, apify_subito, apify_wikicasa, casa, idealista, immobiliare, pvp, subito
+from .scrapers import browser, apify_facebook, apify_immobiliare, apify_portali, apify_subito, apify_wikicasa, casa, idealista, immobiliare, pvp, subito, tecnocasa
 from .scrapers.base import PoliteClient
 from .storage import Storage
 from .territori import comuni_hinterland, file_zone, nome_breve, norm, principale, tutti_i_comuni, variante
@@ -123,6 +123,9 @@ def _scrape_comune(sito: str, c: dict, client: PoliteClient, zone: MicrozoneSet,
         if not principale_:
             return None
         res = idealista.scrape(c, client, {z.nome: z.latlon for z in zone.zone})
+    elif sito == "tecnocasa":
+        res, completo = tecnocasa.scrape(c, client)
+        return res, completo and sum(client.blocchi.values()) == blocchi_prima
     elif sito == "casa":
         res, completo = casa.scrape(c, client)
         return res, completo and sum(client.blocchi.values()) == blocchi_prima
@@ -231,6 +234,8 @@ def scrape_tutto(cfg, storage: Storage, zone: MicrozoneSet, siti: list[str] | No
             tel_righe.append(f"{sito}: {len(res_tutti)} annunci da {tel_client.pagine.get(host, 0)} pagine ({stato})")
         if not per_comune:
             continue
+        if sito == "tecnocasa":
+            _schede_tecnocasa(cfg, storage, cli, res_tutti)
         risultati[sito] = ingest(cfg, storage, res_tutti, zone, SITI_APIFY.get(sito, sito), per_comune)
         if sito == "immobiliare" and get(cfg, "scraping.scarica_dettaglio", True):
             _dettagli_immobiliare(cfg, storage, cli, res_tutti)
@@ -278,6 +283,33 @@ def _dettagli_immobiliare(cfg, storage, client, res: list[Listing]):
         immobiliare.arricchisci(client, l)
     if cand:
         storage.upsert(cand[:maxn])
+
+
+def _schede_tecnocasa(cfg, storage, client, res: list[Listing]):
+    """L'elenco Tecnocasa non ha coordinate, agenzia e descrizione: per gli annunci già in archivio
+    si riprendono da lì, per quelli nuovi si scarica la scheda (al massimo N per giro, i più
+    interessanti prima; gli altri al giro dopo, intanto con l'indirizzo dell'elenco)."""
+    noti = {r["uid"]: r for r in storage.conn.execute(
+        "SELECT uid, lat, lon, coord_precise, agenzia, microzona, length(coalesce(descrizione,'')) AS nd "
+        "FROM annunci WHERE source='tecnocasa'").fetchall()}
+    da_scaricare = []
+    for l in res:
+        r = noti.get(l.uid)
+        if r is not None and r["lat"] is not None:
+            l.lat, l.lon, l.coord_precise = r["lat"], r["lon"], bool(r["coord_precise"])
+            l.microzona = r["microzona"]
+        if r is not None and r["agenzia"]:
+            l.agenzia = r["agenzia"]
+        if r is None or not r["agenzia"] or not r["nd"]:
+            da_scaricare.append(l)
+    maxn = int(get(cfg, "tecnocasa.max_schede_per_giro", 80))
+    mq_fr = float(get(cfg, "frazionamento.mq_min", 100))
+    da_scaricare.sort(key=lambda l: (0 if (l.mq or 0) >= mq_fr else 1,
+                                     (l.prezzo / l.mq) if l.prezzo and l.mq else 1e9))
+    for l in da_scaricare[:maxn]:
+        tecnocasa.arricchisci(client, l)
+    log.info("Tecnocasa: %d schede scaricate, %d rimandate al prossimo giro",
+             min(len(da_scaricare), maxn), max(0, len(da_scaricare) - maxn))
 
 
 def riassegna_zone(storage: Storage, zone: MicrozoneSet, cfg: dict) -> int:

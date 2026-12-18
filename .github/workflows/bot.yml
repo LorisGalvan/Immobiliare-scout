@@ -27,7 +27,7 @@ on:
         options:
           - "solo ricalcolo e pubblicazione"
           - "stima costo Apify (gratis, non raccoglie nulla)"
-          - "raccolta gratuita (Subito + aste PVP + avvisi email)"
+          - "raccolta gratuita (Subito + Tecnocasa + aste PVP + avvisi email)"
           - "solo avvisi email dei portali (gratis)"
           - "prova telefono del negozio (gratis, 1 pagina per portale)"
           - "Apify: tutti i portali (fai prima la stima)"
@@ -81,7 +81,7 @@ jobs:
       SCOUT_APIFY_TOKEN: ${{ secrets.SCOUT_APIFY_TOKEN }}
       SCOUT_TELEGRAM_TOKEN: ${{ secrets.SCOUT_TELEGRAM_TOKEN }}
       SCOUT_TELEGRAM_CHAT_ID: ${{ secrets.SCOUT_TELEGRAM_CHAT_ID }}
-      AZIONE: ${{ github.event.inputs.azione || 'raccolta gratuita (Subito + aste PVP + avvisi email)' }}
+      AZIONE: ${{ github.event.inputs.azione || 'raccolta gratuita (Subito + Tecnocasa + aste PVP + avvisi email)' }}
       SITI_MANUALI: ${{ github.event.inputs.siti }}
       COMUNI: ${{ github.event.inputs.comuni || 'Verona e hinterland' }}
       ELENCO_COMUNI: ${{ github.event.inputs.elenco_comuni }}
@@ -291,7 +291,7 @@ jobs:
             # Immobiliare, Idealista e Casa.it bloccano il browser anche dalla linea del negozio (prova del 12/12/2026:
             # DataDome e Cloudflare): fuori dal giro di ogni giorno, restano provabili con "prova telefono"
             # + avvisi email delle ricerche salvate su quei portali (docs/AVVISI_EMAIL.md)
-            "raccolta gratuita"*) SITI="subito,pvp,email" ;;
+            "raccolta gratuita"*) SITI="subito,tecnocasa,pvp,email" ;;
             "solo avvisi email"*) SITI="email" ;;
             "prova telefono"*)
               SITI="immobiliare,idealista,casa"; QUALI="verona"

@@ -99,7 +99,7 @@ def variante(cfg: dict, nome: str) -> dict:
     t["subito_provincia"] = c.get("subito_provincia") or t.get("subito_provincia") or t.get("subito_comune") or "verona"
     t.update(nome=c["nome"], comune=c["nome"],
              slug_immobiliare=c.get("slug_immobiliare", s), subito_comune=c.get("subito_comune", s),
-             idealista_slug=c.get("idealista_slug", f"{s}-verona"))
+             idealista_slug=c.get("idealista_slug", f"{s}-verona"), tecnocasa_slug=c.get("tecnocasa_slug", s))
     sc = v.setdefault("scraping", {})
     # comuni piccoli: di solito basta una ricerca unica (senza fasce di prezzo)
     sc["fasce_prezzo"] = c.get("fasce_prezzo", h.get("fasce_prezzo", []))

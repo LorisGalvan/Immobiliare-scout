@@ -31,6 +31,7 @@ export const FONTE: Record<string, string> = {
   pvp: "Portale Vendite Pubbliche",
   facebook: "Facebook",
   wikicasa: "Wikicasa",
+  tecnocasa: "Tecnocasa (sito della rete)",
   excel: "Storico Excel",
 };
 
