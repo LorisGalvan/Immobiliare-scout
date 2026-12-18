@@ -24,4 +24,4 @@ jobs:
           case "$SCOUT_SUPABASE_SERVICE_KEY" in eyJ*) AUTH=(-H "Authorization: Bearer $SCOUT_SUPABASE_SERVICE_KEY") ;; esac
           curl -sf -H "apikey: $SCOUT_SUPABASE_SERVICE_KEY" "${AUTH[@]}" "$SCOUT_SUPABASE_URL/storage/v1/object/archivio/scout.sqlite.gz" -o a.gz
           gunzip -c a.gz > archivio.sqlite && ls -la archivio.sqlite
-      - run: pip install -q -r requirements.txt && python scripts/prova_tecnocasa.py
+      - run: pip install -q -r requirements.txt && PYTHONPATH=. python scripts/prova_tecnocasa.py
