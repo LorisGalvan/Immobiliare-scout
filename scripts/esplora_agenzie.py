@@ -164,6 +164,83 @@ def prova_sito(dom: str, s: requests.Session) -> dict:
     return res
 
 
+STOP = {"immobiliare", "immobili", "agenzia", "srl", "sas", "snc", "spa", "s", "r", "l", "di", "de", "del", "della",
+        "e", "la", "il", "lo", "le", "l", "verona", "affiliato", "tecnocasa", "tecnorete", "studio", "case", "casa",
+        "real", "estate", "servizi", "immobiliari", "group", "gruppo", "rete", "d", "imprese", "c"}
+
+
+def candidati(nome: str) -> list[str]:
+    """Domini probabili dal nome dell'agenzia (grandis immobiliare -> grandisimmobiliare.it, grandis.it...)."""
+    n = re.sub(r"^affiliato \w+\s*:\s*", "", nome.lower())
+    n = re.sub(r"[®’'`\"&.,()\-_/]+", " ", n)
+    n = n.replace("à", "a").replace("è", "e").replace("é", "e").replace("ì", "i").replace("ò", "o").replace("ù", "u")
+    parole = [w for w in re.split(r"\s+", n) if w and w.isalnum()]
+    chiave = [w for w in parole if w not in STOP]
+    basi = []
+    if chiave:
+        k = "".join(chiave)
+        basi += [k, k + "immobiliare", "immobiliare" + k, k + "case", "".join(chiave[:1]) + "immobiliare",
+                 k + "verona", "-".join(chiave)]
+    if parole:
+        basi.append("".join(parole[:3]))
+    out = []
+    for i, b in enumerate(dict.fromkeys(basi)):
+        if 3 <= len(b) <= 40:
+            for tld in (("it", "com", "eu", "net") if i < 2 else ("it", "com")):
+                out.append(f"{b}.{tld}")
+    return list(dict.fromkeys(out))[:18]
+
+
+def trova_sito(a: dict, s: requests.Session) -> str | None:
+    import socket
+    nome_l = a["nome"].lower()
+    parole = [w for w in re.findall(r"[a-zà-ù]{4,}", nome_l) if w not in STOP]
+    for d in candidati(a["nome"]):
+        try:
+            socket.gethostbyname(d)
+        except OSError:
+            try:
+                socket.gethostbyname("www." + d)
+            except OSError:
+                continue
+        try:
+            r = s.get(f"https://{d}/", timeout=12)
+        except Exception:  # noqa: BLE001
+            try:
+                r = s.get(f"http://{d}/", timeout=12)
+            except Exception:  # noqa: BLE001
+                continue
+        t = r.text.lower()
+        if r.status_code < 400 and "verona" in t and any(w in t for w in parole) and \
+                any(k in t for k in ("immobil", "vendita", "appartament")):
+            return d
+    return None
+
+
+RETI = [  # pagine-lista delle reti in franchising (un solo lettore vale per tutte le loro agenzie)
+    "https://www.tecnocasa.it/annunci/immobili/veneto/verona/verona.html",
+    "https://www.tecnocasa.it/vendita/immobili/veneto/verona.html",
+    "https://www.tecnorete.it/vendita/appartamenti/verona/verona.html",
+    "https://www.tempocasa.it/vendita/verona",
+    "https://www.toscano.it/vendita/verona",
+    "https://www.primacasa.it/vendita/verona",
+    "https://www.grandiagenti.it/",
+    "https://www.vendocasa.it/",
+    "https://www.iconacasa.it/",
+    "https://www.lartediabitare.it/",
+    "https://www.dove.it/vendita-case/verona",
+    "https://www.remax.it/annunci/vendita/verona",
+    "https://www.gabetti.it/vendita/verona",
+    "https://www.engelvoelkers.com/it-it/verona/",
+    "https://www.fondocasa.it/",
+    "https://www.unycasa.it/",
+    "https://www.okcasaweb.it/",
+    "https://www.italhome.it/",
+    "https://www.mediocasa.it/",
+    "https://www.iad-italia.it/",
+]
+
+
 def main():
     db = sys.argv[1]
     extra = []
@@ -183,9 +260,37 @@ def main():
         d2 = dominio(d)
         if d2 and d2 not in domini:
             domini.append(d2)
-    print(f"SITI DA PROVARE: {len(domini)}")
     s = requests.Session()
     s.headers.update({"User-Agent": UA, "Accept-Language": "it-IT,it;q=0.9"})
+    # reti in franchising: risponde la pagina-lista?
+    print("===RETI_INIZIO===")
+    for u in RETI:
+        try:
+            r = s.get(u, timeout=20)
+            print(json.dumps({"url": u, "finale": r.url, "stato": r.status_code, "byte": len(r.content),
+                              "server": r.headers.get("server", ""),
+                              "piattaforma": [n for n, ff in FIRME.items() if any(f in r.text.lower() for f in ff)],
+                              "prezzi": len(re.findall(r"€\s?\d{1,3}(?:\.\d{3})+|\d{1,3}(?:\.\d{3})+\s?€", r.text)),
+                              "titolo": (BeautifulSoup(r.text, "lxml").title or type("x", (), {"string": ""})).string}, ensure_ascii=False, default=str))
+        except Exception as e:  # noqa: BLE001
+            print(json.dumps({"url": u, "errore": type(e).__name__}))
+        time.sleep(1)
+    print("===RETI_FINE===")
+    # siti indovinati dal nome, per le agenzie senza sito nelle descrizioni
+    trovati = {}
+    reti_re = re.compile(r"tecnocasa|tecnorete|tempocasa|toscano|primacasa|grandi agenti|vendocasa|iconacasa|"
+                         r"arte di abitare|dove\.it|re/?max|gabetti|engel|fondocasa|unycasa|ok casa|ital.?home|"
+                         r"mediocasa|tribunale|asta", re.I)
+    for a in ag[:160]:
+        if a["domini"] or reti_re.search(a["nome"]):
+            continue
+        d = trova_sito(a, s)
+        trovati[a["nome"]] = d
+        print(json.dumps({"agenzia": a["nome"], "annunci": a["annunci"], "sito": d}, ensure_ascii=False))
+        if d and d not in domini:
+            domini.append(d)
+    print(f"SITI INDOVINATI: {sum(1 for v in trovati.values() if v)} su {len(trovati)}")
+    print(f"SITI DA PROVARE: {len(domini)}")
     risultati = []
     for d in domini[:200]:
         r = prova_sito(d, s)
