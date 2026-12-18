@@ -1,0 +1,7 @@
+rinaldiapi https://www.rinaldicase.it/wp-json/wp/v2/properties?per_page=100
+rinaldiapi2 https://www.rinaldicase.it/wp-json/wp/v2/property?per_page=100
+rinaldivend_lista https://www.rinaldicase.it/property-status/case-e-appartamenti-in-vendita/
+rinaldischeda https://www.rinaldicase.it/property/villa-singola-montorio/
+piasente2 https://www.piasente.it/immobili?page=2
+okcasa2 https://www.okcasaweb.it/ricerca/?s_sellrent=sell&s_category=0&page=2
+okcasascheda https://www.okcasaweb.it/ricerca/3303/
