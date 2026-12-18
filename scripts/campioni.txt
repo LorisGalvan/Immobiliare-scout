@@ -1,0 +1,5 @@
+tecnocasa_lista https://www.tecnocasa.it/annunci/immobili/veneto/verona/verona.html
+tecnocasa2_lista https://www.tecnocasa.it/annunci/immobili/veneto/verona/verona.html/pag-2
+rinaldi_lista https://www.rinaldicase.it/
+piasente_lista https://www.piasente.it/immobili
+okcasa_lista https://www.okcasaweb.it/ricerca/?s_sellrent=sell&s_category=0

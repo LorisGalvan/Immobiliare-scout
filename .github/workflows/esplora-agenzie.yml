@@ -3,7 +3,7 @@ name: esplora-agenzie
 on:
   push:
     branches: [claude/project-thread-obz0iv]
-    paths: [".github/workflows/esplora-agenzie.yml", "scripts/esplora_agenzie.py", "scripts/siti_agenzie_extra.txt"]
+    paths: [".github/workflows/esplora-agenzie.yml", "scripts/esplora_agenzie.py", "scripts/siti_agenzie_extra.txt", "scripts/campioni.txt", "scripts/campioni_siti.py"]
 permissions:
   contents: read
 jobs:
@@ -24,4 +24,4 @@ jobs:
           case "$SCOUT_SUPABASE_SERVICE_KEY" in eyJ*) AUTH=(-H "Authorization: Bearer $SCOUT_SUPABASE_SERVICE_KEY") ;; esac
           curl -sf -H "apikey: $SCOUT_SUPABASE_SERVICE_KEY" "${AUTH[@]}" "$SCOUT_SUPABASE_URL/storage/v1/object/archivio/scout.sqlite.gz" -o a.gz
           gunzip -c a.gz > archivio.sqlite && ls -la archivio.sqlite
-      - run: touch scripts/siti_agenzie_extra.txt && python scripts/esplora_agenzie.py archivio.sqlite scripts/siti_agenzie_extra.txt
+      - run: python scripts/campioni_siti.py scripts/campioni.txt
