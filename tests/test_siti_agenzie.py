@@ -1,0 +1,106 @@
+"""Siti delle singole agenzie (pagine vere del 18/12/2026, senza script e immagini)."""
+from pathlib import Path
+
+import pytest
+
+from scout.config import load_config
+from scout.models import Listing
+from scout.scrapers import agenzie as A
+
+FIX = Path(__file__).parent / "fixtures"
+
+
+@pytest.fixture(scope="module")
+def cfg():
+    return load_config()
+
+
+def _html(nome):
+    return (FIX / nome).read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("luogo,comune", [
+    ("Montorio", "Verona"), ("Borgo Venezia", "Verona"), ("Quinto di Valpantena", "Verona"),
+    ("Lugagnano", "Sona"), ("Villafranca", "Villafranca di Verona"), ("Grezzana", "Grezzana"),
+    ("San Giovanni Lupatoto", "San Giovanni Lupatoto"), ("Bosco Chiesanuova", None), ("San Bonifacio", None),
+])
+def test_comune_del_luogo(cfg, luogo, comune):
+    assert A.comune_del_luogo(luogo, cfg) == comune
+
+
+def test_rinaldi(cfg):
+    annunci, n = A.rinaldi_elenco(_html("rinaldi_lista.html"), cfg)
+    assert n == 9 and len(annunci) == 9
+    a = annunci[0]
+    assert a.uid == "rinaldi:villa-singola" and a.prezzo == 490000 and a.comune == "Verona"
+    assert a.indirizzo == "Montorio" and a.agenzia == "Rinaldi Case" and a.privato is False
+    assert {x.indirizzo for x in annunci} == {"Montorio", "Borgo Venezia", "Mizzole"}
+    l = A.rinaldi_scheda(_html("rinaldi_scheda.html"), a)
+    assert l.mq == 280 and l.bagni == 3 and l.descrizione.startswith("Montorio:")
+
+
+def test_piasente_solo_vendite_dei_comuni_seguiti(cfg):
+    annunci, n = A.piasente_elenco(_html("piasente_lista.html"), cfg)
+    assert n == 4                                    # 2 affitti esclusi
+    assert [x.uid for x in annunci] == ["piasente:5097602", "piasente:4645749"]   # San Bonifacio fuori
+    a = annunci[0]
+    assert a.prezzo == 750000 and a.mq == 197 and a.locali == 4 and a.bagni == 2 and a.comune == "Verona"
+    assert a.url == "https://www.piasente.it/immobili/5097602"
+    l = A.piasente_scheda(_html("piasente_scheda.html"), a)
+    assert "San Bonifacio" in l.descrizione and l.stato == "nuovo"
+
+
+def test_okcasa(cfg):
+    annunci, ids = A.okcasa_elenco(_html("okcasa_lista.html"), cfg)
+    assert len(ids) == 10                            # anche Gorizia e Monfalcone, scartati
+    assert [(x.source_id, x.comune) for x in annunci] == [
+        ("3385", "Verona"), ("3382", "Buttapietra"), ("3379", "Sona")]
+    a = annunci[0]
+    assert a.prezzo == 205000 and a.mq == 85 and a.tipologia == "Appartamento"
+    l = A.okcasa_scheda(_html("okcasa_scheda.html"), Listing(source="okcasa", source_id="3385"))
+    assert (round(l.lat, 4), round(l.lon, 4)) == (45.4178, 10.9696) and l.coord_precise
+    assert l.indirizzo == "via carlo alberto"
+    assert l.descrizione.startswith("GOLOSINE") and "Le informazioni contenute" not in l.descrizione
+
+
+class _R:
+    def __init__(self, text, status_code=200):
+        self.text, self.status_code = text, status_code
+
+
+class _Client:
+    def __init__(self, pagine):
+        self.pagine, self.url, self.blocchi = list(pagine), [], {}
+
+    def get(self, url):
+        self.url.append(url)
+        return self.pagine.pop(0)
+
+
+def test_rinaldi_pagine_fino_al_404(cfg):
+    c = _Client([_R(_html("rinaldi_lista.html")), _R(_html("rinaldi_lista.html")), _R("", 404)])
+    annunci, completo = A.rinaldi(cfg, c)
+    assert completo and len(c.url) == 3 and c.url[1].endswith("/page/2/") and len(annunci) == 9
+
+
+def test_okcasa_si_ferma_se_la_pagina_si_ripete(cfg):
+    p = _R(_html("okcasa_lista.html"))
+    c = _Client([p, p])
+    annunci, completo = A.okcasa(cfg, c)
+    assert completo and len(c.url) == 2 and "page=2" in c.url[1]
+
+
+def test_lettura_completa_con_schede_solo_nuove(cfg, tmp_path):
+    from scout.pipeline import leggi_siti_agenzie
+    from scout.storage import Storage
+    from scout.geo.microzones import MicrozoneSet
+    cfg = {**cfg, "agenzie": {"siti": ["okcasa"], "max_schede_per_giro": 5},
+           "geocoding": {"attivo": False}}
+    st = Storage(tmp_path / "a.sqlite")
+    st.upsert([Listing(source="okcasa", source_id="3382", url="x", prezzo=350000, lat=45.3, lon=11.0,
+                       descrizione="già letta " * 30, comune="Buttapietra", agenzia="OK CASA web Italia")])
+    lista, scheda = _R(_html("okcasa_lista.html")), _R(_html("okcasa_scheda.html"))
+    c = _Client([lista, lista, scheda, scheda])
+    ris = leggi_siti_agenzie(cfg, st, MicrozoneSet([]), c, ["Verona", "Sona"])   # Buttapietra non seguito oggi
+    assert sum(1 for u in c.url if "/ricerca/33" in u) == 2       # schede di Verona e Sona, non di Buttapietra
+    assert len(ris["okcasa"]["nuovi"]) == 2

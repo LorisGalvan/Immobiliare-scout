@@ -32,6 +32,9 @@ export const FONTE: Record<string, string> = {
   facebook: "Facebook",
   wikicasa: "Wikicasa",
   tecnocasa: "Tecnocasa (sito della rete)",
+  rinaldi: "Rinaldi Case",
+  piasente: "Immobiliare Piasente",
+  okcasa: "OK Casa",
   excel: "Storico Excel",
 };
 

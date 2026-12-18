@@ -92,6 +92,7 @@ scraping:
     subito: true
     idealista: false       # attivare in fase 2 (blocchi anti-bot frequenti)
     email: true            # avvisi email delle ricerche salvate (Immobiliare, Idealista, Casa.it): vedi email_avvisi
+    agenzie: true          # siti delle singole agenzie (Rinaldi Case, Piasente, OK Casa): vedi sezione agenzie
     tecnocasa: true        # sito della rete Tecnocasa/Tecnorete (tutte le agenzie affiliate): vedi sezione tecnocasa
     pvp: true              # Portale Vendite Pubbliche (aste giudiziarie ufficiali): vedi aste_pvp
     immobiliare_apify: false   # Immobiliare tramite Apify (a pagamento, serve il token): vedi sezione apify
@@ -169,6 +170,13 @@ tecnocasa:
   provincia: verona
   max_pagine: 60
   max_schede_per_giro: 120
+
+# Siti delle singole agenzie (gratis, nel giro del mattino): ognuno ha il suo lettore in
+# scout/scrapers/agenzie.py. Si legge tutto il sito e si tengono gli annunci dei comuni seguiti.
+agenzie:
+  siti: [rinaldi, piasente, okcasa]
+  max_pagine: 40
+  max_schede_per_giro: 60
 
 # Wikicasa tramite Apify: molti annunci di privati. Circa 3 $ ogni 1.000 annunci.
 wikicasa:
