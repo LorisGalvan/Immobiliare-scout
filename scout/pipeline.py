@@ -17,7 +17,7 @@ from .geo.microzones import MicrozoneSet
 from .mappa import mappa_analisi
 from .models import Listing
 from . import telefono
-from .scrapers import browser, apify_facebook, apify_immobiliare, apify_portali, apify_subito, apify_wikicasa, casa, idealista, immobiliare, pvp, subito, tecnocasa
+from .scrapers import browser, apify_facebook, apify_immobiliare, apify_portali, apify_subito, apify_wikicasa, agenzie, casa, idealista, immobiliare, pvp, subito, tecnocasa
 from .scrapers.base import PoliteClient
 from .storage import Storage
 from .territori import comuni_hinterland, file_zone, nome_breve, norm, principale, tutti_i_comuni, variante
@@ -167,6 +167,9 @@ def scrape_tutto(cfg, storage: Storage, zone: MicrozoneSet, siti: list[str] | No
         if sito == "email":
             risultati.update(leggi_avvisi_email(cfg, storage, zone))
             continue
+        if sito == "agenzie":
+            risultati.update(leggi_siti_agenzie(cfg, storage, zone, client, comuni))
+            continue
         if sito == "pvp":
             # il PVP si interroga una volta sola per tribunale: i lotti si dividono poi per comune
             blocchi_prima = sum(client.blocchi.values())
@@ -285,31 +288,62 @@ def _dettagli_immobiliare(cfg, storage, client, res: list[Listing]):
         storage.upsert(cand[:maxn])
 
 
-def _schede_tecnocasa(cfg, storage, client, res: list[Listing]):
-    """L'elenco Tecnocasa non ha coordinate, agenzia e descrizione: per gli annunci già in archivio
-    si riprendono da lì, per quelli nuovi si scarica la scheda (al massimo N per giro, i più
-    interessanti prima; gli altri al giro dopo, intanto con l'indirizzo dell'elenco)."""
+def _schede_nuove(cfg, storage, client, res: list[Listing], fonte: str, arricchisci, maxn: int,
+                  serve_agenzia: bool = True):
+    """Siti con un elenco povero (senza coordinate, agenzia o descrizione): per gli annunci già in
+    archivio questi dati si riprendono da lì, per quelli nuovi si scarica la scheda (al massimo
+    ``maxn`` per giro, i più interessanti prima; gli altri al giro dopo, intanto con l'indirizzo
+    dell'elenco)."""
     noti = {r["uid"]: r for r in storage.conn.execute(
-        "SELECT uid, lat, lon, coord_precise, agenzia, microzona, length(coalesce(descrizione,'')) AS nd "
-        "FROM annunci WHERE source='tecnocasa'").fetchall()}
+        "SELECT uid, lat, lon, coord_precise, agenzia, microzona, mq, length(coalesce(descrizione,'')) AS nd "
+        "FROM annunci WHERE source=?", (fonte,)).fetchall()}
     da_scaricare = []
     for l in res:
         r = noti.get(l.uid)
         if r is not None and r["lat"] is not None:
             l.lat, l.lon, l.coord_precise = r["lat"], r["lon"], bool(r["coord_precise"])
             l.microzona = r["microzona"]
-        if r is not None and r["agenzia"]:
+        if r is not None and r["agenzia"] and not l.agenzia:
             l.agenzia = r["agenzia"]
-        if r is None or not r["agenzia"] or not r["nd"]:
+        if r is not None and r["nd"] > len(l.descrizione or ""):
+            l.descrizione = ""        # l'estratto dell'elenco non sostituisce la descrizione completa già letta
+        if r is None or (serve_agenzia and not r["agenzia"]) or not r["nd"] or r["mq"] is None:
             da_scaricare.append(l)
-    maxn = int(get(cfg, "tecnocasa.max_schede_per_giro", 80))
     mq_fr = float(get(cfg, "frazionamento.mq_min", 100))
     da_scaricare.sort(key=lambda l: (0 if (l.mq or 0) >= mq_fr else 1,
                                      (l.prezzo / l.mq) if l.prezzo and l.mq else 1e9))
     for l in da_scaricare[:maxn]:
-        tecnocasa.arricchisci(client, l)
-    log.info("Tecnocasa: %d schede scaricate, %d rimandate al prossimo giro",
+        arricchisci(client, l)
+    log.info("%s: %d schede scaricate, %d rimandate al prossimo giro", fonte,
              min(len(da_scaricare), maxn), max(0, len(da_scaricare) - maxn))
+
+
+def _schede_tecnocasa(cfg, storage, client, res: list[Listing]):
+    _schede_nuove(cfg, storage, client, res, "tecnocasa", tecnocasa.arricchisci,
+                  int(get(cfg, "tecnocasa.max_schede_per_giro", 80)))
+
+
+def leggi_siti_agenzie(cfg, storage: Storage, zone: MicrozoneSet, client: PoliteClient,
+                       comuni: list[str]) -> dict:
+    """Siti delle singole agenzie (``agenzie.siti``): ognuno si legge una volta per intero e gli
+    annunci si dividono poi per comune, come per il PVP."""
+    risultati = {}
+    seguiti = {norm(n): n for n in comuni}
+    for nome in get(cfg, "agenzie.siti", list(agenzie.LETTORI)) or []:
+        if nome not in agenzie.LETTORI:
+            log.warning("sito d'agenzia sconosciuto: %s", nome)
+            continue
+        leggi = agenzie.LETTORI[nome][0]
+        blocchi_prima = sum(client.blocchi.values())
+        res, completo = leggi(cfg, client)
+        res = [l for l in res if norm(l.comune) in seguiti]
+        for l in res:
+            l.comune = seguiti[norm(l.comune)]
+        ok = completo and sum(client.blocchi.values()) == blocchi_prima
+        _schede_nuove(cfg, storage, client, res, nome, agenzie.arricchisci,
+                      int(get(cfg, "agenzie.max_schede_per_giro", 60)), serve_agenzia=False)
+        risultati[nome] = ingest(cfg, storage, res, zone, nome, {n: ok for n in comuni})
+    return risultati
 
 
 def riassegna_zone(storage: Storage, zone: MicrozoneSet, cfg: dict) -> int:

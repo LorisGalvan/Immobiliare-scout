@@ -1,0 +1,377 @@
+
+<!DOCTYPE html><html><head><!-- Designed by ADL in 2025 --><!-- DEBUG location: ricerca --><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1'><title>Ricerca immobili in vendita e affitto in Italia | OkCasaWeb</title><meta name="description"
+        content="Cerca immobili in vendita, affitto e aste in tutta Italia con OkCasaWeb. Filtra per città, prezzo e tipologia e trova la casa ideale con il supporto di esp"><meta name="robots" content="noindex,follow"><link rel='icon' type='image/png' href='/favicon.png'><link rel="apple-touch-icon" sizes="310x310" href="/favicon.png"><link rel="preload" href="https://cdn.okcasaweb.it/dist/css/style.min.css" as="style" onload="this.onload=null;this.rel='stylesheet'"><noscript><link rel="stylesheet" href="https://cdn.okcasaweb.it/dist/css/style.min.css"></noscript><link rel="preload" href="https://cdn.okcasaweb.it/dist/css/header.css?v=2" as="style" onload="this.onload=null;this.rel='stylesheet'"><noscript><link rel="stylesheet" href="https://cdn.okcasaweb.it/dist/css/header.css?v=2"></noscript><link rel="preload" href="https://cdn.okcasaweb.it/dist/css/index.css?v=1" as="style" onload="this.onload=null;this.rel='stylesheet'"><noscript><link rel="stylesheet" href="https://cdn.okcasaweb.it/dist/css/index.css?v=1"></noscript><link rel="preload" href="https://cdn.okcasaweb.it/dist/css/ricerca.css" as="style" onload="this.onload=null;this.rel='stylesheet'"><noscript><link rel="stylesheet" href="https://cdn.okcasaweb.it/dist/css/ricerca.css?v=1"></noscript><link rel="preload" href="https://cdn.okcasaweb.it/dist/css/city.min.css" as="style" onload="this.onload=null;this.rel='stylesheet'"><noscript><link rel="stylesheet" href="https://cdn.okcasaweb.it/dist/css/city.min.css"></noscript><link rel="preload" href="https://cdn.okcasaweb.it/dist/css/city-index.min.css" as="style" onload="this.onload=null;this.rel='stylesheet'"><noscript><link rel="stylesheet" href="https://cdn.okcasaweb.it/dist/css/city-index.min.css"></noscript><link rel="preload" href="https://www.okcasaweb.it/blueimp_gallery/css/blueimp-gallery.min.css" as="style" onload="this.onload=null;this.rel='stylesheet'"><noscript><link rel="stylesheet" href="https://www.okcasaweb.it/blueimp_gallery/css/blueimp-gallery.min.css"></noscript><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="preload"
+      as="style"
+      href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&family=Montserrat:wght@400;500;600;700&display=swap"
+      onload="this.onload=null;this.rel='stylesheet'"><noscript><link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&family=Montserrat:wght@400;500;600;700&display=swap"></noscript><meta name="google-site-verification" content="t3ms5XukTbXf7DrKp-giHKmgvVz1uYMS1sv8YcYu52g" /><meta name="facebook-domain-verification" content="p7bqdcsxwmm0viv99y9ct99m1arc6n" /></head><body><div id='alert_modal' class="modal" tabindex="-1" role="dialog"><div class="modal-dialog" role="document"><div class="modal-content"><div class="modal-header"><h5 id='alert_modal_title' class="modal-title"></h5></div><div class="modal-body"><p id='alert_modal_body'></p></div><div class="modal-footer"><button id='alert_modal_button' type="button" class="btn btn-primary" data-dismiss="modal">OK</button></div></div></div></div><div id='adminribasso_modal' class="modal" tabindex="-1" role="dialog"><div class="modal-dialog" role="document"><div class="modal-content"><div class="modal-header"><h5 id='adminribasso_modal_title' class="modal-title">Ribasso</h5></div><div class="modal-body"><p id='adminribasso_modal_body'></p><input id='set_ribasso' name='set_ribasso' class='form-control' type='text' value='0' maxlength='2'><input id='set_ribasso_id' name='set_ribasso_id' type='hidden' value='0'></div><div class="modal-footer"><button id='adminribasso_modal_button' type="button" class="btn btn-primary" data-dismiss="modal">OK</button></div></div></div></div><div id='admindelete_modal' class="modal" tabindex="-1" role="dialog"><div class="modal-dialog" role="document"><div class="modal-content"><div class="modal-header"><h5 id='admindelete_modal_title' class="modal-title">Rimuovi l'immobile</h5></div><div class="modal-body"><p id='admindelete_modal_body'></p><input id='cancella_immobile_id' name='cancella_immobile_id' type='hidden' value='0'></div><div class="modal-footer"><button id='admindelete_modal_button' type="button" class="btn btn-primary" data-dismiss="modal">RIMUOVI</button><button type="button" class="btn btn-primary" data-dismiss="modal">NO</button></div></div></div></div><div id="blueimp-gallery" class="blueimp-gallery blueimp-gallery-controls"><div class="slides"></div><h1 class="title"></h1><a class="prev">‹</a><a class="next">›</a><a class="close">×</a><a class="play-pause"></a><ol class="indicator"></ol></div><header class="okc-header js-shrink" role="banner"><div class="okc-header__inner"><a class="okc-brand" href="/"><!-- Desktop logo --><img
+        class="okc-brand__logo okc-logo--desktop"
+        src="/img/logo.png"
+        alt="OkCasaWeb logo"
+        height="88"
+        loading="lazy"><!-- Mobile smaller logo --><img
+        class="okc-brand__logo okc-logo--mobile"
+        src="/img/logo-small.png"
+        alt="OkCasaWeb logo small"
+        height="54"
+        loading="lazy"></a><nav class="okc-nav" id="siteNav" aria-label="Main"><button class="okc-drawer-close" type="button" aria-label="Chiudi menu">×</button><ul class="okc-nav__list"><li class="okc-nav__item"><a href="/commerciale/"
+             class="okc-nav__link">
+            Commerciale
+          </a></li><li class="okc-nav__item has-dd"><button class="okc-nav__link okc-nav__btn"
+                  type="button"
+                  aria-haspopup="true"
+                  aria-expanded="false">
+            Agenzia
+          </button><div class="okc-dd" role="menu" aria-label="Sotto menu Agenzia"><a class="okc-dd__link"
+               role="menuitem"
+               href="/affitto/">
+              Affitto
+            </a><a class="okc-dd__link"
+               role="menuitem"
+               href="/propertyfinder/">
+              Property finder
+            </a><a class="okc-dd__link"
+               role="menuitem"
+               href="/mutuo/">
+              Calcolo spese
+            </a><a class="okc-dd__link"
+               role="menuitem"
+               href="/senzamutuo/">
+              Senza mutuo
+            </a><a class="okc-dd__link"
+               role="menuitem"
+               href="/internazionale/">
+              Pubblicità internazionale
+            </a><a class="okc-dd__link"
+               role="menuitem"
+               href="/aste/">
+              Aste chiave in mano
+            </a><a class="okc-dd__link"
+               role="menuitem"
+               href="/valore/">
+              Virtual Staging            </a><a class="okc-dd__link"
+               role="menuitem"
+               href="/replat/">
+              Replat
+            </a><a class="okc-dd__link"
+              role="menuitem"
+              href="/citta/">
+              Città
+            </a><a class="okc-dd__link"
+              role="menuitem"
+              href="/avatar/">
+              Avatar AI
+            </a></div></li><li class="okc-nav__item"><a href="/ricerca/?s_sellrent=sell&s_category=0&s_orderby=price_up&s_price_min=0&s_price_max=1000000&page=1#realestate_search_top"
+             class="okc-nav__link">
+            Ricerca
+          </a></li><li class="okc-nav__item"><a href="/blog/"
+             class="okc-nav__link">
+            Blog
+          </a></li><li class="okc-nav__item"><a href="/contatti/"
+             class="okc-nav__link">
+            Contatti
+          </a></li></ul></nav><div class="okc-actions"><div class="okc-actions-main" id="okcActionsMain"><a class="okc-cta btn-primary"
+           href="/valutazione/">
+          Valutazione gratis
+        </a><div class="okc-lang"><button class="okc-lang__btn lang-select"
+                  type="button"
+                  aria-haspopup="listbox"
+                  aria-expanded="false">
+            IT <span aria-hidden="true">▾</span></button><ul class="okc-lang__menu" role="listbox" tabindex="-1"><li><a role="option"
+                 aria-selected="true"
+                 href="/">
+                IT
+              </a></li><li><a role="option"
+                 aria-selected="false"
+                 href="/en/">
+                EN
+              </a></li></ul></div></div><a href="tel:+390481410716"
+         class="okc-header-phone"
+         aria-label="Chiama OkCasaWeb"><img
+          src="/img/contatti/icon_phone.png"
+          alt=""
+          class="okc-header-phone-img"
+          loading="lazy"></a><button class="okc-burger"
+              id="okcBurger"
+              type="button"
+              aria-label="Apri menu"
+              aria-controls="siteNav"
+              aria-expanded="false"><img class="okc-burger__icon"
+             src="/img/bars.svg"
+             alt=""
+             width="36"
+             height="14"
+             loading="lazy"></button></div></header><main class="main_content ric-page"><div class="ric-wrap"><div class="ric-head"><h1>RICERCA IMMOBILI</h1><p>Cerca immobili in vendita, affitto e aste in tutta Italia con OkCasaWeb. Filtra per città, prezzo e tipologia e trova la casa ideale con il supporto di esperti immobiliari.</p></div><section class="ric-active-filters" aria-label="Active search filters"><div class="ric-chip"><span class="k">Motivazione</span><span class="v">-</span></div><div class="ric-chip"><span class="k">Provincia o Comune</span><span class="v">-</span></div><div class="ric-chip"><span class="k">Tipologia</span><span class="v">-</span></div><div class="ric-chip"><span class="k">Prezzo</span><span class="v">-</span></div><div class="ric-chip"><span class="k">Ordine</span><span class="v">-</span></div></section><div class="ric-grid"><aside class="ric-filters"><h2>RICERCA IMMOBILI</h2><div class="ricerca_immobili"><input type="hidden" id="search_country" name="s_country" value="it"><label for="search_sellrent" class="ric-group-label">
+            Motivazione          </label><div class="input-group mb-3"><select id="search_sellrent" class="custom-select"><option value="sell" selected>Vendita</option><option value="rent">Affitto</option><option value="asta">Asta</option></select></div><label for="search_category" class="ric-group-label">
+            Tipologia          </label><div class="input-group mb-3"><select id="search_category" class="custom-select"><option value="0" selected>Tutte le tipologie</option><option value="1">Appartamento</option><option value="2">Casa singola</option><option value="8">Mansarda</option><option value="3">Rustico</option><option value="9">Villa</option><option value="10">Villette a schiera</option><option value="14">Attività commerciale</option><option value="15">Azienda Agricola</option><option value="13">Locale commerciale</option><option value="16">Studio/Ufficio</option><option value="19">Capannone</option><option value="18">Deposito</option><option value="17">Opificio</option><option value="20">Terreno Agricolo</option><option value="21">Terreno edificabile</option></select></div><label for="search_location_text" class="ric-group-label">
+            Provincia o Comune          </label><div class="input-group mb-3 position-relative"><input id="search_location_text"
+                   class="form-control"
+                   type="text"
+                   placeholder="Provincia o Comune"
+                   autocomplete="off"
+                   aria-autocomplete="list"
+                   aria-controls="search_location_suggestions"
+                   aria-expanded="false"><select id="search_location"
+                    name="search_location"
+                    class="custom-select"
+                    style="display:none;"><option value="all" selected>-</option></select><input type="hidden" id="search_location_type" name="s_location_type" value=""><div id="search_location_suggestions"
+                 class="okc-autocomplete w-100"
+                 role="listbox"
+                 style="display:none;"></div></div><label for="search_orderby" class="ric-group-label">
+            Ordinare          </label><div class="input-group mb-3"><select id="search_orderby" class="custom-select"><option value="price_up" selected>Prezzi crescenti</option><option value="price_down">Prezzi decrescenti</option><option value="new">Nuovi immobili</option></select></div><label class="ric-group-label">
+          Prezzo        </label><div class="row g-2 ric-price-row"><div class="col-12 col-md-6 mb-2"><div class="ric-price-select" data-price-kind="min"><div class="ric-price-sub-label">Prezzo min</div><button type="button" class="ric-price-toggle"><span class="ric-price-value">Qualsiasi</span><span class="ric-price-caret">▾</span></button><div class="ric-price-menu" hidden><ul class="ric-price-list"><li data-value="" class="is-any is-active">Qualsiasi</li><li data-value="30000">
+                      30.000 €
+                    </li><li data-value="35000">
+                      35.000 €
+                    </li><li data-value="40000">
+                      40.000 €
+                    </li><li data-value="45000">
+                      45.000 €
+                    </li><li data-value="50000">
+                      50.000 €
+                    </li><li data-value="60000">
+                      60.000 €
+                    </li><li data-value="70000">
+                      70.000 €
+                    </li><li data-value="80000">
+                      80.000 €
+                    </li><li data-value="90000">
+                      90.000 €
+                    </li><li data-value="100000">
+                      100.000 €
+                    </li><li data-value="120000">
+                      120.000 €
+                    </li><li data-value="140000">
+                      140.000 €
+                    </li><li data-value="160000">
+                      160.000 €
+                    </li><li data-value="180000">
+                      180.000 €
+                    </li><li data-value="200000">
+                      200.000 €
+                    </li><li data-value="220000">
+                      220.000 €
+                    </li><li data-value="240000">
+                      240.000 €
+                    </li><li data-value="260000">
+                      260.000 €
+                    </li><li data-value="280000">
+                      280.000 €
+                    </li><li data-value="300000">
+                      300.000 €
+                    </li><li data-value="320000">
+                      320.000 €
+                    </li><li data-value="340000">
+                      340.000 €
+                    </li><li data-value="360000">
+                      360.000 €
+                    </li><li data-value="380000">
+                      380.000 €
+                    </li><li data-value="400000">
+                      400.000 €
+                    </li><li data-value="450000">
+                      450.000 €
+                    </li><li data-value="500000">
+                      500.000 €
+                    </li><li data-value="550000">
+                      550.000 €
+                    </li><li data-value="600000">
+                      600.000 €
+                    </li><li data-value="650000">
+                      650.000 €
+                    </li><li data-value="700000">
+                      700.000 €
+                    </li><li data-value="750000">
+                      750.000 €
+                    </li><li data-value="800000">
+                      800.000 €
+                    </li><li data-value="850000">
+                      850.000 €
+                    </li><li data-value="900000">
+                      900.000 €
+                    </li><li data-value="950000">
+                      950.000 €
+                    </li><li data-value="1000000">
+                      1.000.000 €
+                    </li><li data-value="1500000">
+                      1.500.000 €
+                    </li><li data-value="2000000">
+                      2.000.000 €
+                    </li><li data-value="2500000">
+                      2.500.000 €
+                    </li><li data-value="3000000">
+                      3.000.000 €
+                    </li><li data-value="3500000">
+                      3.500.000 €
+                    </li><li data-value="4000000">
+                      4.000.000 €
+                    </li><li data-value="4500000">
+                      4.500.000 €
+                    </li></ul></div></div></div><div class="col-12 col-md-6 mb-2"><div class="ric-price-select" data-price-kind="max"><div class="ric-price-sub-label">Prezzo max</div><button type="button" class="ric-price-toggle"><span class="ric-price-value">Qualsiasi</span><span class="ric-price-caret">▾</span></button><div class="ric-price-menu" hidden><ul class="ric-price-list"><li data-value="" class="is-any is-active">Qualsiasi</li><li data-value="30000">
+                      30.000 €
+                    </li><li data-value="35000">
+                      35.000 €
+                    </li><li data-value="40000">
+                      40.000 €
+                    </li><li data-value="45000">
+                      45.000 €
+                    </li><li data-value="50000">
+                      50.000 €
+                    </li><li data-value="60000">
+                      60.000 €
+                    </li><li data-value="70000">
+                      70.000 €
+                    </li><li data-value="80000">
+                      80.000 €
+                    </li><li data-value="90000">
+                      90.000 €
+                    </li><li data-value="100000">
+                      100.000 €
+                    </li><li data-value="120000">
+                      120.000 €
+                    </li><li data-value="140000">
+                      140.000 €
+                    </li><li data-value="160000">
+                      160.000 €
+                    </li><li data-value="180000">
+                      180.000 €
+                    </li><li data-value="200000">
+                      200.000 €
+                    </li><li data-value="220000">
+                      220.000 €
+                    </li><li data-value="240000">
+                      240.000 €
+                    </li><li data-value="260000">
+                      260.000 €
+                    </li><li data-value="280000">
+                      280.000 €
+                    </li><li data-value="300000">
+                      300.000 €
+                    </li><li data-value="320000">
+                      320.000 €
+                    </li><li data-value="340000">
+                      340.000 €
+                    </li><li data-value="360000">
+                      360.000 €
+                    </li><li data-value="380000">
+                      380.000 €
+                    </li><li data-value="400000">
+                      400.000 €
+                    </li><li data-value="450000">
+                      450.000 €
+                    </li><li data-value="500000">
+                      500.000 €
+                    </li><li data-value="550000">
+                      550.000 €
+                    </li><li data-value="600000">
+                      600.000 €
+                    </li><li data-value="650000">
+                      650.000 €
+                    </li><li data-value="700000">
+                      700.000 €
+                    </li><li data-value="750000">
+                      750.000 €
+                    </li><li data-value="800000">
+                      800.000 €
+                    </li><li data-value="850000">
+                      850.000 €
+                    </li><li data-value="900000">
+                      900.000 €
+                    </li><li data-value="950000">
+                      950.000 €
+                    </li><li data-value="1000000">
+                      1.000.000 €
+                    </li><li data-value="1500000">
+                      1.500.000 €
+                    </li><li data-value="2000000">
+                      2.000.000 €
+                    </li><li data-value="2500000">
+                      2.500.000 €
+                    </li><li data-value="3000000">
+                      3.000.000 €
+                    </li><li data-value="3500000">
+                      3.500.000 €
+                    </li><li data-value="4000000">
+                      4.000.000 €
+                    </li><li data-value="4500000">
+                      4.500.000 €
+                    </li></ul></div></div></div></div><input type="hidden" id="s_price_min" name="s_price_min" value=""><input type="hidden" id="s_price_max" name="s_price_max" value=""><div class="ricerca_button"><button id="ricerca_button" type="button" class="btn btn-primary">
+              RICERCA            </button></div><button type="button"
+                  class="ric-reset-btn"
+                  onclick="window.location.href='/ricerca/';">
+            Reset filters
+          </button></div></aside><section class="ric-main"><section class="ric-map-card" aria-label="Map"><div class="ric-map-card-header"><div class="ric-map-card-title">Mappa risultati</div><div class="ric-map-card-legend"><span><span class="ric-dot"></span> Immobili trovati</span></div></div><div id="googlemaps" class="googlemaps"></div></section><section class="ric-results" aria-label="Search results"><section class="ric-results" aria-label="Search results"><div id="realestate_search_top"></div><div class="ric-pagination-wrap"><nav class='search_pagination' aria-label='Page navigation'><ul class='pagination justify-content-center'><li class='page-item disabled'><a class='page-link' href='/ricerca/#realestate_search_top' aria-label='Previous'><span aria-hidden='true'>&laquo;</span></a></li><li class='page-item disabled'><a class='page-link' href='/ricerca/#realestate_search_top'>1</a></li><li class='page-item'><a class='page-link' href='/ricerca/#realestate_search_top'>2</a></li><li class='page-item disabled'><a class='page-link' href=''>...</a></li><li class='page-item'><a class='page-link' href='/ricerca/#realestate_search_top'>28</a></li><li class='page-item'><a class='page-link' href='/ricerca/#realestate_search_top' aria-label='Next'><span aria-hidden='true'>&raquo;</span></a></li></ul></nav></div><div class="ric-cards"><article class="ric-card"><a href="/ricerca/3386/" class="ric-card-link"><div class="ric-thumb"><img src="https://cdn3.gestim.biz/custom/01562/foto/thumb/2026/12/20261209104640-18.jpg" alt="Gorizia Appartamento"><span class="ric-price-badge">250.000 €</span></div><div class="ric-body"><h3 class="ric-title">
+                      Gorizia Appartamento
+                    </h3><div class="ric-ref">Rif: 3305</div></div><div class="ric-features"><span>
+                        148 m²
+                      </span><span>
+                        3
+                      </span><span>
+                        2
+                      </span></div></a></article><article class="ric-card"><a href="/ricerca/3303/" class="ric-card-link"><div class="ric-thumb"><img src="https://cdn3.gestim.biz/custom/01562/foto/thumb/2026/06/2026061093134-2.jpg" alt="Ronchi dei Legionari Palazzo"><span class="ric-price-badge">180.000 €</span></div><div class="ric-body"><h3 class="ric-title">
+                      Ronchi dei Legionari Palazzo
+                    </h3><div class="ric-ref">Rif: 3222</div></div><div class="ric-features"><span>
+                        1 m²
+                      </span></div></a></article><article class="ric-card"><a href="/ricerca/3390/" class="ric-card-link"><div class="ric-thumb"><img src="https://cdn3.gestim.biz/custom/01562/foto/thumb/202612121130472.jpeg" alt="Monfalcone Studio/Ufficio"><span class="ric-price-badge">125.000 €</span></div><div class="ric-body"><h3 class="ric-title">
+                      Monfalcone Studio/Ufficio
+                    </h3><div class="ric-ref">Rif: 3309</div></div><div class="ric-features"><span>
+                        110 m²
+                      </span><span>
+                        1
+                      </span></div></a></article><article class="ric-card"><a href="/ricerca/3388/" class="ric-card-link"><div class="ric-thumb"><img src="https://cdn3.gestim.biz/custom/01562/foto/thumb/2026/12/20261210115352-1.jpg" alt="Gorizia Appartamento"><span class="ric-price-badge">108.000 €</span></div><div class="ric-body"><h3 class="ric-title">
+                      Gorizia Appartamento
+                    </h3><div class="ric-ref">Rif: 3307</div></div><div class="ric-features"><span>
+                        100 m²
+                      </span><span>
+                        2
+                      </span><span>
+                        1
+                      </span></div></a></article><article class="ric-card"><a href="/ricerca/3385/" class="ric-card-link"><div class="ric-thumb"><img src="https://cdn3.gestim.biz/custom/01562/foto/thumb/2026/12/20261207180926-11.jpg" alt="Verona Appartamento"><span class="ric-price-badge">205.000 €</span></div><div class="ric-body"><h3 class="ric-title">
+                      Verona Appartamento
+                    </h3><div class="ric-ref">Rif: 3304</div></div><div class="ric-features"><span>
+                        85 m²
+                      </span><span>
+                        2
+                      </span><span>
+                        1
+                      </span></div></a></article><article class="ric-card"><a href="/ricerca/3382/" class="ric-card-link"><div class="ric-thumb"><img src="https://cdn3.gestim.biz/custom/01562/foto/thumb/2026/12/20261207120847-13.jpeg" alt="Buttapietra Villa"><span class="ric-price-badge">350.000 €</span></div><div class="ric-body"><h3 class="ric-title">
+                      Buttapietra Villa
+                    </h3><div class="ric-ref">Rif: 3301</div></div><div class="ric-features"><span>
+                        330 m²
+                      </span><span>
+                        5
+                      </span><span>
+                        3
+                      </span></div></a></article><article class="ric-card"><a href="/ricerca/3379/" class="ric-card-link"><div class="ric-thumb"><img src="https://cdn3.gestim.biz/custom/01562/foto/thumb/2026/12/20261201172219-12.jpeg" alt="Sona Villette a schiera"><span class="ric-price-badge">420.000 €</span></div><div class="ric-body"><h3 class="ric-title">
+                      Sona Villette a schiera
+                    </h3><div class="ric-ref">Rif: 3298</div></div><div class="ric-features"><span>
+                        195 m²
+                      </span><span>
+                        3
+                      </span><span>
+                        2
+                      </span></div></a></article><article class="ric-card"><a href="/ricerca/3376/" class="ric-card-link"><div class="ric-thumb"><img src="https://cdn3.gestim.biz/custom/01562/foto/thumb/2026/11/2026112190752-1.jpg" alt="Monfalcone Immobile"><span class="ric-price-badge">195.000 €</span></div><div class="ric-body"><h3 class="ric-title">
+                      Monfalcone Immobile
+                    </h3><div class="ric-ref">Rif: 3295</div></div><div class="ric-features"><span>
+                        90 m²
+                      </span><span>
+                        2
+                      </span><span>
+                        1
+                      </span></div></a></article><article class="ric-card"><a href="/ricerca/3362/" class="ric-card-link"><div class="ric-thumb"><img src="https://cdn3.gestim.biz/custom/01562/foto/thumb/2026/10/20261020113656-4.jpg" alt="San Canzian d&#039;Isonzo Appartamento"><span class="ric-price-badge">140.000 €</span></div><div class="ric-body"><h3 class="ric-title">
+                      San Canzian d&#039;Isonzo Appartamento
+                    </h3><div class="ric-ref">Rif: 3281</div></div><div class="ric-features"><span>
+                        100 m²
+                      </span><span>
+                        2
+                      </span><span>
+                        1
+                      </span></div></a></article><article class="ric-card"><a href="/ricerca/3361/" class="ric-card-link"><div class="ric-thumb"><img src="https://cdn3.gestim.biz/custom/01562/foto/thumb/2026/10/20261019120513-1.jpg" alt="Monfalcone Appartamento"><span class="ric-price-badge">118.000 €</span></div><div class="ric-body"><h3 class="ric-title">
+                      Monfalcone Appartamento
+                    </h3><div class="ric-ref">Rif: 3280</div></div><div class="ric-features"><span>
+                        90 m²
+                      </span><span>
+                        2
+                      </span><span>
+                        1
+                      </span></div></a></article></div><div class="ric-pagination-wrap"><nav class='search_pagination' aria-label='Page navigation'><ul class='pagination justify-content-center'><li class='page-item disabled'><a class='page-link' href='/ricerca/#realestate_search_top' aria-label='Previous'><span aria-hidden='true'>&laquo;</span></a></li><li class='page-item disabled'><a class='page-link' href='/ricerca/#realestate_search_top'>1</a></li><li class='page-item'><a class='page-link' href='/ricerca/#realestate_search_top'>2</a></li><li class='page-item disabled'><a class='page-link' href=''>...</a></li><li class='page-item'><a class='page-link' href='/ricerca/#realestate_search_top'>28</a></li><li class='page-item'><a class='page-link' href='/ricerca/#realestate_search_top' aria-label='Next'><span aria-hidden='true'>&raquo;</span></a></li></ul></nav></div></section></section></div></div></main><footer class='footer_main'><div class='container'><div class='row text-center'><div class='col-md-3 col-sm-6 footercolumn'><p class='text-left'><span>OK CASA web<br>via Ugo Foscolo 6/c<br>34074 Monfalcone, Gorizia<br>tel. 0481/410716<br>Part. IVA 01162900326</span></p></div><div class='col-md-3 col-sm-6 footercolumn'><p class='text-left'><span class='font-weight-bold' style='margin-bottom:8px;'>AGENZIA</span><br><a class='white_link' href='/' title=''>Agenzia</a><br><a class='white_link' href='/blog/' title=''>Blog</a><br><a class='white_link' href='/ricerca/' title=''>Ricerca</a><br><a class='white_link' href='/vetrina/' title=''>Vetrina</a><br><a class='white_link' href='/contatti/' title=''>Contatti</a></p></div><div class='col-md-3 col-sm-6 footercolumn'><p class='text-left'><span class='font-weight-bold' style='margin-bottom:8px;'>OFFERTE</span><br><a class='white_link' href='/affitto/' title=''>Affitto</a><br><a class='white_link' href='/propertyfinder/' title=''>Property finder</a><br><a class='white_link' href='/senzamutuo/' title=''>Senza mutuo</a><br><a class='white_link' href='/internazionale/' title=''>Pubblicità internazionale</a><br><a class='white_link' href='/valutazione/' title=''>Valutazione gratis</a><br><a class='white_link' href='/aste/' title=''>Aste chiave in mano</a></p></div><div class='col-md-3 col-sm-6 footercolumn'><p class='text-left'><span class='font-weight-bold' style='margin-bottom:8px;'>POLICY</span><br><a class='white_link' href='/sistema_di _gestione_qualita.pdf' title='' target='_blank'>Politica per la qualità aziendale</a><br><a class='white_link' href='/policyutilizzo/' title=''>Policy utilizzo</a><br><a href="https://www.iubenda.com/privacy-policy/74407139" class="iubenda-white iubenda-noiframe iubenda-embed" title="Privacy Policy">Privacy Policy</a><br><a href="https://www.iubenda.com/privacy-policy/74407139/cookie-policy" class="iubenda-white iubenda-noiframe iubenda-embed" title="Cookie Policy">Cookie Policy</a></p></div></div><div class='row'><div class='col text-center'><a class='white_link' href='/admin/' title=''>Admin</a><p id='username' style='display:none'></p></div></div></div></footer><link rel='stylesheet' href='https://fonts.googleapis.com/css?family=Roboto:400,700'><!-- Global site tag (gtag.js) - Google Analytics --><!-- OKCasaWeb – Chat teaser bubble (polished, collision-proof) --><div id="okcBubble" class="--hidden" role="dialog" aria-live="polite" aria-label="Messaggio rapido"><button class="okc-close" aria-label="Chiudi">×</button><div class="okc-row"><span class="okc-logo"><img src="/img/agenti/alessandro_picerni.jpg" alt="OkCasaWeb" loading="lazy" decoding="async"></span><span class="okc-text"><span class="okc-title">OkCasaWeb</span><span class="okc-body">Assistente virtuale attivo</span></span></div><span class="okc-arrow" aria-hidden="true"></span></div></body></html>
