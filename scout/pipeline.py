@@ -305,6 +305,8 @@ def _schede_nuove(cfg, storage, client, res: list[Listing], fonte: str, arricchi
         r = noti.get(l.uid)
         if r is not None and r["lat"] is not None:
             l.lat, l.lon, l.coord_precise = r["lat"], r["lon"], bool(r["coord_precise"])
+            if l.indirizzo and not _TIPO_VIA.match(l.indirizzo.strip()):
+                l.coord_precise = False      # solo la località (Rinaldi): il punto è il centro della frazione
             l.microzona = r["microzona"]
         if r is not None and r["agenzia"] and not l.agenzia:
             l.agenzia = r["agenzia"]
