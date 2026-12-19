@@ -120,3 +120,14 @@ def test_doppione_rinaldi_con_portale():
     assert stesso_immobile(portale, sito)
     sito.coord_precise = True                 # com'era prima: il centro della frazione contava come preciso
     assert not stesso_immobile(portale, sito)
+
+
+def test_localita_gia_in_archivio_non_diventa_precisa(cfg, tmp_path):
+    from scout.pipeline import _schede_nuove
+    from scout.storage import Storage
+    st = Storage(tmp_path / "a.sqlite")
+    st.upsert([Listing(source="rinaldi", source_id="x", url="u", prezzo=1, mq=90, lat=45.4, lon=11.0,
+                       coord_precise=True, descrizione="d" * 200, indirizzo="Montorio")])
+    l = Listing(source="rinaldi", source_id="x", url="u", prezzo=1, indirizzo="Montorio", coord_precise=False)
+    _schede_nuove(cfg, st, None, [l], "rinaldi", None, 5, serve_agenzia=False)
+    assert l.lat == 45.4 and l.coord_precise is False
