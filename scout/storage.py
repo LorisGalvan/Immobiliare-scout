@@ -25,11 +25,15 @@ CREATE TABLE IF NOT EXISTS esecuzioni (id INTEGER PRIMARY KEY AUTOINCREMENT, ts 
 CREATE INDEX IF NOT EXISTS ix_annunci_zona ON annunci(microzona);
 """
 # colonne aggiunte dopo la prima versione: create al volo nei database esistenti
-COLONNE_NUOVE = {"tipo_vendita": "TEXT", "indizi_vendita": "TEXT", "comune": "TEXT"}
+COLONNE_NUOVE = {"tipo_vendita": "TEXT", "indizi_vendita": "TEXT", "comune": "TEXT",
+                 # foto principale e controllo della scritta "VENDUTO" (vedi foto_venduto.py): la colonna
+                 # foto_controllata dice quale foto è già stata letta, così ogni foto si legge una volta sola
+                 "foto": "TEXT", "foto_controllata": "TEXT", "venduto_foto": "TEXT", "testo_foto": "TEXT"}
 
 CAMPI = ["source", "source_id", "url", "titolo", "descrizione", "prezzo", "mq", "piano", "ascensore",
          "bagni", "locali", "stato", "stato_raw", "agenzia", "privato", "data_pubblicazione",
-         "indirizzo", "lat", "lon", "coord_precise", "tipologia", "prezzo_ribassato_da", "microzona", "comune"]
+         "indirizzo", "lat", "lon", "coord_precise", "tipologia", "prezzo_ribassato_da", "microzona", "comune",
+         "foto"]
 
 
 def oggi() -> str:
@@ -156,5 +160,6 @@ class Storage:
             l.coord_precise = bool(r["coord_precise"])
             l.flags = json.loads(r["flags"] or "[]")
             l.doppioni = json.loads(r["doppioni"] or "[]")
+            l.venduto_foto = r["venduto_foto"]
             out.append(l)
         return out

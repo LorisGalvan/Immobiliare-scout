@@ -100,6 +100,21 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
 
+      # lettore gratuito delle scritte sulle foto ("VENDUTO" messo dalle agenzie, vedi scout/foto_venduto.py):
+      # versione senza scheda video di PyTorch (più leggera); se l'installazione fallisce il giro va avanti senza
+      - name: Lettore delle scritte sulle foto (EasyOCR, gratis)
+        if: "!startsWith(env.AZIONE, 'diagnosi Apify') && !startsWith(env.AZIONE, 'stima costo') && !startsWith(env.AZIONE, 'solo microzone') && !startsWith(env.AZIONE, 'controllo zone')"
+        continue-on-error: true
+        run: |
+          pip install -q torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install -q easyocr
+      - name: Modelli del lettore (salvati tra un giro e l'altro)
+        if: "!startsWith(env.AZIONE, 'diagnosi Apify')"
+        uses: actions/cache@v4
+        with:
+          path: ~/.EasyOCR
+          key: easyocr-it-en-v1
+
       - name: Diagnosi Apify (gratis, non avvia nulla)
         if: startsWith(env.AZIONE, 'diagnosi Apify')
         run: |

@@ -30,8 +30,10 @@ class Listing:
     tipologia: Optional[str] = None
     comune: Optional[str] = None    # comune della ricerca (vuoto nei dati vecchi = comune principale)
     prezzo_ribassato_da: Optional[float] = None
+    foto: Optional[str] = None      # indirizzo della foto principale (per leggere scritte tipo "VENDUTO")
     # campi calcolati
     microzona: Optional[str] = None
+    venduto_foto: Optional[str] = None   # data in cui il bot ha letto "VENDUTO" sulla foto principale
     tipo_vendita: Optional[str] = None   # compravendita | asta | possibile_asta (da tipo_vendita.py)
     indizi_vendita: list = field(default_factory=list)
     flags: list = field(default_factory=list)

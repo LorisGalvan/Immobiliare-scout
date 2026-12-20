@@ -56,6 +56,18 @@ def _indirizzo(subtitle: str, comune: str | None) -> str | None:
     return via
 
 
+def prima_foto(e: dict) -> str | None:
+    """La foto principale (quella che si vede nell'elenco): nell'elenco ``images``, nella scheda
+    ``media.images``; di solito si prende il formato piccolo ``card`` (332x332, basta per leggere
+    una scritta grande come "VENDUTO")."""
+    imgs = e.get("images") or (e.get("media") or {}).get("images") or []
+    imgs = [i for i in imgs if isinstance(i, dict) and isinstance(i.get("url"), dict)]
+    if not imgs:
+        return None
+    u = min(imgs, key=lambda i: i.get("order") or 0)["url"]
+    return u.get("card") or u.get("detail_preview") or u.get("detail") or next(iter(u.values()), None)
+
+
 def parse_estate(e: dict, comune: str | None = None) -> Listing | None:
     """Un annuncio dell'elenco (o della scheda: stessi campi principali)."""
     sid = e.get("id")
@@ -82,6 +94,7 @@ def parse_estate(e: dict, comune: str | None = None) -> Listing | None:
         tipologia=re.sub(r"\s+in vendita$", "", titolo, flags=re.I) or tipo,
         comune=comune,
         prezzo_ribassato_da=prezzo_prima if prezzo_prima and prezzo and prezzo_prima > prezzo else None,
+        foto=prima_foto(e),
     )
 
 
@@ -116,6 +129,7 @@ def parse_detail_page(html: str, l: Listing) -> Listing:
     desc = BeautifulSoup(e.get("description") or "", "lxml").get_text(" ", strip=True)
     if desc:
         l.descrizione = desc
+    l.foto = prima_foto(e) or l.foto
     lat, lon = num(e.get("latitude")), num(e.get("longitude"))
     if lat and lon and e.get("show_map", 1) and e.get("publish_map", 1):
         l.lat, l.lon, l.coord_precise = lat, lon, True

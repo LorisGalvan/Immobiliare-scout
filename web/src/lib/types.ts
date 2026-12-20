@@ -213,6 +213,8 @@ export interface Venduto {
   removed_at: string;
   giorni_online: number | null;
   doppioni: string[];
+  /** ancora online, ma l'agenzia ha messo "VENDUTO" sulla foto principale (letto dal bot) */
+  venduto_foto?: boolean | null;
 }
 
 export interface ControlloFonte {

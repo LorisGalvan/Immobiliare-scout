@@ -315,6 +315,14 @@ controllo_zona:
 rimossi:
   max_pct: 40
 
+# annunci con la scritta "VENDUTO" (o SOLD, COMPROMESSO) sulla foto principale: fuori dalle mediane,
+# dentro i Trend vendite. Lettura gratuita con EasyOCR sul computer di GitHub (vedi scout/foto_venduto.py)
+foto_venduto:
+  attivo: true
+  max_per_giro: 1500         # foto nuove lette per giro (ognuna una volta sola), le altre al giro dopo
+  minuti_max: 25             # tempo massimo per giro
+  sicurezza_min: 0.5         # sicurezza minima della lettura (0-1)
+
 analisi:
   fasce_mq:                # [min, max) - etichetta come nei tuoi Excel
     - [30, 50, "30/50"]

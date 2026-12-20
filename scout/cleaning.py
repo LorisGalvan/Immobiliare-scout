@@ -29,6 +29,9 @@ _SOLO_USUFRUTTO = re.compile(
     r"|\b(?:vendita|cessione)\s+(?:del(?:l['’])?\s?|di\s+)usufrutto\b", re.I)
 
 
+MOTIVO_VENDUTO_FOTO = "venduto (scritta sulla foto)"
+
+
 def nuda_proprieta(testo: str | None) -> bool:
     return bool(_NUDA.search(testo or ""))
 
@@ -48,6 +51,9 @@ def valida(l: Listing, cfg: dict) -> tuple[bool, str | None]:
     esito = classifica_listing(l)
     l.tipo_vendita, l.indizi_vendita = esito.tipo, esito.indizi
     testo = f"{l.titolo} {l.descrizione}".lower()
+    if l.venduto_foto:
+        # l'agenzia ha messo "VENDUTO" sulla foto ma l'annuncio è ancora online: va nei Trend vendite
+        return False, MOTIVO_VENDUTO_FOTO
     if nuda_proprieta(f"{l.titolo or ''} {l.descrizione or ''} {l.tipologia or ''}"):
         return False, "nuda proprietà"
     if solo_usufrutto(f"{l.titolo or ''} {l.descrizione or ''}"):

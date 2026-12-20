@@ -15,6 +15,10 @@ Regole per non contare come "venduti" annunci che non lo sono:
 - aste, nuda proprietà e gli altri annunci che il bot scarta restano fuori;
 - gli annunci storici importati dagli Excel non sono rimozioni vere e restano fuori.
 
+Eccezione: gli annunci ancora online ma con la scritta "VENDUTO" sulla foto principale (vedi
+``foto_venduto.py``) contano come venduti dal giorno in cui il bot l'ha letta, e con loro tutto
+l'immobile (anche le copie dello stesso immobile ancora online su altri portali).
+
 Gli annunci che il team ha segnato "Scartato" sul sito non c'entrano: sono ancora online,
 quindi qui non compaiono finché non spariscono davvero dai portali.
 """
@@ -37,7 +41,7 @@ log = logging.getLogger(__name__)
 COLONNE = ["uid", "comune", "microzona", "tipologia", "fascia", "mq", "locali", "piano", "stato", "privato",
            "agenzia", "titolo", "indirizzo", "url", "source", "fonti", "lat", "lon", "prezzo_iniziale",
            "prezzo_finale", "prezzo_mq_finale", "ribasso_pct", "n_ribassi", "first_seen", "last_seen",
-           "removed_at", "giorni_online", "doppioni"]
+           "removed_at", "giorni_online", "doppioni", "venduto_foto"]
 
 
 def _listing(r) -> Listing:
@@ -48,6 +52,13 @@ def _listing(r) -> Listing:
     l.flags = json.loads(r["flags"] or "[]")
     l.doppioni = []
     return l
+
+
+def _venduto_foto(r) -> str | None:
+    try:
+        return r["venduto_foto"] or None
+    except (IndexError, KeyError):
+        return None
 
 
 def _giorni(da: str | None, a: str | None) -> int | None:
@@ -68,6 +79,7 @@ def calcola(storage: Storage, cfg: dict) -> pd.DataFrame:
     validi = []
     for r in rows:
         l = _listing(r)
+        # la scritta "VENDUTO" non deve scartarlo qui: è proprio una vendita (valida guarda le altre regole)
         ok, _ = valida(l, cfg)
         if ok:
             validi.append(l)
@@ -88,7 +100,8 @@ def calcola(storage: Storage, cfg: dict) -> pd.DataFrame:
                                                     [70, 100, "70/100"], [100, 10000, "100+"]])
     out, ancora_online = [], 0
     for g in gruppi:
-        if any(meta[l.uid]["attivo"] == 1 for l in g):
+        venduto = sorted(v for l in g if (v := _venduto_foto(meta[l.uid])))
+        if not venduto and any(meta[l.uid]["attivo"] == 1 for l in g):
             if len(g) > 1 and any(meta[l.uid]["attivo"] != 1 for l in g):
                 ancora_online += 1
             continue
@@ -99,7 +112,10 @@ def calcola(storage: Storage, cfg: dict) -> pd.DataFrame:
         m = [meta[l.uid] for l in g]
         first = min((x["first_seen"] for x in m if x["first_seen"]), default=None)
         last = max((x["last_seen"] for x in m if x["last_seen"]), default=None)
-        tolto = max(x["removed_at"] for x in m)
+        # venduto in foto: conta dal giorno in cui il bot ha letto la scritta
+        tolto = venduto[0] if venduto else max(x["removed_at"] for x in m)
+        if venduto:
+            last = min(last, venduto[0]) if last else venduto[0]
         # prezzo iniziale: quello dell'annuncio visto per primo; finale: l'ultimo prezzo più basso
         primo = min(m, key=lambda x: x["first_seen"] or "9999")
         iniziale = primo["prezzo_iniziale"] or primo["prezzo"]
@@ -116,6 +132,7 @@ def calcola(storage: Storage, cfg: dict) -> pd.DataFrame:
             "ribasso_pct": rib, "n_ribassi": sum(ribassi.get(l.uid, 0) for l in g),
             "first_seen": first, "last_seen": last, "removed_at": tolto,
             "giorni_online": _giorni(first, last), "doppioni": rep.doppioni,
+            "venduto_foto": bool(venduto),
         })
     log.info("trend vendite: %d immobili spariti da tutti i portali (%d tolti da un sito ma ancora online altrove)",
              len(out), ancora_online)
