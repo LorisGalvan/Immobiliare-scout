@@ -177,3 +177,17 @@ def test_iad(cfg):
     assert a.uid == "iad:176325" and a.prezzo == 820000 and a.mq == 200 and a.comune == "Verona"
     assert a.url == "https://www.iad-italia.it/annuncio/appartamento-vendita-5-locali-verona-200m2/r176325"
     assert a.tipologia == "Appartamento"
+
+
+def test_dove_solo_del_comune():
+    # la stessa pagina chiesta per un altro comune: Dove.it mostrerebbe case di Verona, vanno scartate
+    annunci, _ = A.dove_elenco(_html("dove_lista.html"), "Castel d'Azzano", "castel-d-azzano")
+    assert annunci == []
+    annunci, _ = A.dove_elenco(_html("dove_lista.html"), "Verona", "verona")
+    assert len(annunci) == 9
+
+
+def test_iad_comune_esatto(cfg):
+    assert A.comune_del_luogo("San Zeno di Montagna", cfg, esatto=True) is None
+    assert A.comune_del_luogo("San Giovanni Lupatoto", cfg, esatto=True) == "San Giovanni Lupatoto"
+    assert A.comune_del_luogo("Verona", cfg, esatto=True) == "Verona"
