@@ -169,14 +169,14 @@ tecnocasa:
   regione: veneto
   provincia: verona
   max_pagine: 60
-  max_schede_per_giro: 120
+  max_schede_per_giro: 1000   # tutte: il sito non blocca, il giro resta gratis (circa 10 s a scheda)
 
 # Siti delle singole agenzie (gratis, nel giro del mattino): ognuno ha il suo lettore in
 # scout/scrapers/agenzie.py. Si legge tutto il sito e si tengono gli annunci dei comuni seguiti.
 agenzie:
   siti: [rinaldi, piasente, okcasa]
   max_pagine: 40
-  max_schede_per_giro: 60
+  max_schede_per_giro: 1000
 
 # Wikicasa tramite Apify: molti annunci di privati. Circa 3 $ ogni 1.000 annunci.
 wikicasa:
