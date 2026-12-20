@@ -171,10 +171,11 @@ tecnocasa:
   max_pagine: 60
   max_schede_per_giro: 1000   # tutte: il sito non blocca, il giro resta gratis (circa 10 s a scheda)
 
-# Siti delle singole agenzie (gratis, nel giro del mattino): ognuno ha il suo lettore in
+# Siti delle singole agenzie e delle reti Gabetti, Dove.it, iad (gratis, nel giro del mattino): ognuno ha il suo lettore in
 # scout/scrapers/agenzie.py. Si legge tutto il sito e si tengono gli annunci dei comuni seguiti.
 agenzie:
-  siti: [rinaldi, piasente, okcasa]
+  siti: [rinaldi, piasente, okcasa, gabetti, dove, iad]
+  iad_provincia: verona-023      # https://www.iad-italia.it/annunci/verona-023/vendita
   max_pagine: 40
   max_schede_per_giro: 1000
 

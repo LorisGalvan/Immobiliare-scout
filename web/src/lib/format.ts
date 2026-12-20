@@ -35,6 +35,9 @@ export const FONTE: Record<string, string> = {
   rinaldi: "Rinaldi Case",
   piasente: "Immobiliare Piasente",
   okcasa: "OK Casa",
+  gabetti: "Gabetti",
+  dove: "Dove.it",
+  iad: "iad",
   excel: "Storico Excel",
 };
 
