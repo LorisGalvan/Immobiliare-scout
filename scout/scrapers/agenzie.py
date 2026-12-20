@@ -448,6 +448,8 @@ def gabetti(cfg: dict, client) -> tuple[list[Listing], bool]:
             if tp is None:
                 ok = False
                 break
+            if not annunci:          # comune senza annunci: Dove.it mostrerebbe case di altre città
+                break
             tot = tp
             for a in annunci:
                 tutti[a.source_id] = a
@@ -528,6 +530,8 @@ def dove(cfg: dict, client) -> tuple[list[Listing], bool]:
             annunci, tp = dove_elenco(r.text, nome, sl)
             if tp is None:
                 ok = False
+                break
+            if not annunci:          # comune senza annunci: Dove.it mostrerebbe case di altre città
                 break
             tot = tp
             for a in annunci:
