@@ -43,9 +43,9 @@ COL_FRAZ = ["uid", "n_unita", "mq_unita", "mediana_piccole_mq", "n_campione_picc
 COL_VENDITE = ["uid", "comune", "microzona", "tipologia", "fascia", "mq", "locali", "piano", "stato", "privato",
                "agenzia", "titolo", "indirizzo", "url", "source", "fonti", "lat", "lon", "prezzo_iniziale",
                "prezzo_finale", "prezzo_mq_finale", "ribasso_pct", "n_ribassi", "first_seen", "last_seen",
-               "removed_at", "giorni_online", "doppioni"]
+               "removed_at", "giorni_online", "doppioni", "venduto_foto"]
 INTERI = {"n_ribassi", "bagni", "locali", "giorni_online", "n", "n_zona", "n_unita", "n_campione_piccole", "punteggio_indizi"}
-BOOL = {"ascensore", "privato", "occasione", "attivo"}
+BOOL = {"ascensore", "privato", "occasione", "attivo", "venduto_foto"}
 DATE = {"data_pubblicazione", "first_seen", "last_seen", "removed_at", "data_asta", "ultimo_giro", "ultimo_completo"}
 
 
@@ -265,7 +265,14 @@ def pubblica(cfg, storage, risultato: dict, zone) -> bool:
     sb.upsert("frazionabili", p["frazionabili"], "uid")
     sb.delete("frazionabili", {"territorio": f"eq.{terr}", "run_id": f"neq.{run_id}"})
     try:
-        sb.upsert("vendite", p["vendite"], "uid")
+        try:
+            sb.upsert("vendite", p["vendite"], "uid")
+        except RuntimeError as e:
+            if "venduto_foto" not in str(e):
+                raise
+            log.warning("La tabella vendite non ha ancora la colonna venduto_foto "
+                        "(supabase/migrazione_010_venduto_foto.sql): pubblico senza.")
+            sb.upsert("vendite", [{k: v for k, v in r.items() if k != "venduto_foto"} for r in p["vendite"]], "uid")
         sb.delete("vendite", {"territorio": f"eq.{terr}", "run_id": f"neq.{run_id}"})
         sb.upsert("controlli_fonti", p["controlli_fonti"], "territorio,fonte")
     except RuntimeError as e:   # tabelle non ancora create: il resto del sito si aggiorna comunque

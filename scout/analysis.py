@@ -50,6 +50,8 @@ def _row_to_listing(r) -> Listing:
     l.ascensore = r["ascensore"] if isinstance(r["ascensore"], bool) else None
     l.privato = r["privato"] if isinstance(r["privato"], bool) else None
     l.coord_precise = bool(r["coord_precise"]) if r["coord_precise"] is not None else False
+    v = r.get("venduto_foto") if hasattr(r, "get") else None
+    l.venduto_foto = v if isinstance(v, str) and v else None
     return l
 
 

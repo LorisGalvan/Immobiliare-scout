@@ -55,7 +55,7 @@ export default function Vendite() {
   const base = useMemo(() => (righe ?? []).filter((r) =>
     (!da || r.removed_at >= da) && (!comune || (r.comune || dataset?.territorio) === comune) &&
     (!f.stato || (f.stato === "ristrutturato" ? r.stato === "ottimo" || r.stato === "nuovo" : r.stato === f.stato)) &&
-    (!f.fascia || r.fascia === f.fascia) && (!f.confermate || !!r.confermata)), [righe, da, comune, dataset?.territorio, f.stato, f.fascia, f.confermate]);
+    (!f.fascia || r.fascia === f.fascia) && (!f.confermate || !!r.confermata || !!r.venduto_foto)), [righe, da, comune, dataset?.territorio, f.stato, f.fascia, f.confermate]);
   const lista = useMemo(() => base.filter((r) => !f.zona || (r.microzona ?? "") === f.zona), [base, f.zona]);
 
   // mesi coperti dal periodo (per i "mesi di offerta"): dal primo sparito visto a oggi
@@ -125,7 +125,7 @@ export default function Vendite() {
 
   return (
     <>
-      <Titolo sotto="Immobili spariti da tutti i portali: probabilmente venduti (o ritirati dal venditore). In più le case che il team ha segnato Venduta a mano: sono vendite confermate.">
+      <Titolo sotto="Immobili spariti da tutti i portali: probabilmente venduti (o ritirati dal venditore). In più le case che il team ha segnato Venduta a mano e quelle ancora online con la scritta VENDUTO sulla foto: sono vendite confermate.">
         Trend vendite {righe && <span className="text-slate-400">({base.length})</span>}
       </Titolo>
 
@@ -164,7 +164,8 @@ export default function Vendite() {
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Kpi label="Spariti dai portali" valore={num(base.length)}
               sotto={<>{f.periodo ? `negli ultimi ${PERIODI.find((p) => p.v === f.periodo)?.label}` : "da quando il bot li segue"}
-                {base.some((r) => r.confermata) && <> · <b className="text-slate-700">{base.filter((r) => r.confermata).length} confermate</b> da voi</>}</>} />
+                {base.some((r) => r.confermata) && <> · <b className="text-slate-700">{base.filter((r) => r.confermata).length} confermate</b> da voi</>}
+                {base.some((r) => r.venduto_foto) && <> · <b className="text-slate-700">{base.filter((r) => r.venduto_foto).length} con VENDUTO</b> sulla foto</>}</>} />
             <Kpi label="Giorni online" valore={num(mediana(base.map((r) => r.giorni_online ?? NaN)))}
               sotto="mediana, dalla pubblicazione all'ultima volta visto" />
             <Kpi label="Sconto sulla richiesta" valore={pct(mediana(base.map((r) => r.ribasso_pct ?? NaN)))}
@@ -269,6 +270,14 @@ export default function Vendite() {
                             r.locali ? `${r.locali} locali` : null, r.stato ? STATO[r.stato] ?? r.stato : null,
                             r.privato ? "privato" : r.agenzia].filter(Boolean).join(" · ")}
                         </div>
+                        {r.venduto_foto && !r.confermata && (
+                          <div className="mt-1">
+                            <span className="chip bg-slate-700 text-white"
+                              title="L'annuncio è ancora online ma l'agenzia ha messo la scritta VENDUTO sulla foto principale: data = giorno in cui il bot l'ha letta">
+                              📷 VENDUTO sulla foto
+                            </span>
+                          </div>
+                        )}
                         {r.confermata && (
                           <div className="mt-1 flex flex-wrap items-center gap-1">
                             <span className="chip bg-slate-700 text-white" title={dettaglioVenduta(r.confermata)}>

@@ -376,6 +376,12 @@ def riassegna_zone(storage: Storage, zone: MicrozoneSet, cfg: dict) -> int:
 def analizza_e_esporta(cfg, storage: Storage, zone: MicrozoneSet, alert: bool = True,
                        dry_run_alert: bool = False) -> dict:
     riassegna_zone(storage, zone, cfg)
+    # foto principali con la scritta "VENDUTO": fuori dalle mediane, dentro i Trend vendite
+    from .foto_venduto import controlla as controlla_foto
+    try:
+        controlla_foto(cfg, storage)
+    except Exception as e:  # noqa: BLE001 - il controllo delle foto non deve fermare il giro
+        log.warning("controllo foto 'VENDUTO' saltato: %s", e)
     aste_grezze: list = []
     comm_grezzi: list = []
     df = prepara(storage, cfg, aste_grezze, zone, comm_grezzi)
