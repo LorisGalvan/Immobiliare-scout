@@ -12,7 +12,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12", cache: pip}
       - run: sudo apt-get install -y -q tesseract-ocr tesseract-ocr-ita >/dev/null
-      - run: pip install -r requirements.txt pillow pytesseract
+      - run: pip install -r requirements.txt pillow pytesseract easyocr
       - run: python scripts/prova_foto.py
       - uses: actions/upload-artifact@v4
         with: {name: foto, path: prova_foto/}

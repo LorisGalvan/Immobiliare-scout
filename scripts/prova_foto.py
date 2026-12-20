@@ -1,4 +1,6 @@
-import base64, json, os, re, requests, pytesseract
+import base64, json, os, re, time, requests, pytesseract, easyocr
+import numpy as np
+READER = easyocr.Reader(["it", "en"], gpu=False, verbose=False)
 from io import BytesIO
 from PIL import Image, ImageOps
 from bs4 import BeautifulSoup
@@ -26,11 +28,11 @@ for i, im in enumerate(imgs[:2]):
         print("FOTO", i, size, pic.size)
         for line in ocr(pic):
             print("  OCR", line)
-        if i == 0 and size == "card":
-            buf = BytesIO(); pic.save(buf, "JPEG", quality=70)
-            print("B64START" + base64.b64encode(buf.getvalue()).decode() + "B64END")
+        t0 = time.time()
+        res = READER.readtext(np.array(pic), detail=1)
+        print("  EASY", round(time.time() - t0, 1), "s", [(t, round(c, 2)) for _, t, c in res][:30])
 # pagine elenco: trova il target
-for p in range(1, 15):
+for p in range(1, 9):
     url = "https://www.tecnocasa.it/annunci/immobili/veneto/verona/villafranca-di-verona.html" + ("" if p == 1 else f"/pag-{p}")
     el = BeautifulSoup(requests.get(url, headers=H, timeout=30).text, "lxml").find("estates-index")
     if el is None: break
