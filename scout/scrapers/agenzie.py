@@ -127,7 +127,15 @@ def rinaldi_elenco(html: str, cfg: dict) -> tuple[list[Listing], int]:
     return out, n
 
 
+_RINALDI_MAPPA = re.compile(r"google\.maps\.LatLng\(\s*(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)\s*\)")
+
+
 def rinaldi_scheda(html: str, l: Listing) -> Listing:
+    """Scheda: mq, bagni, descrizione e il punto della mappa (nello script della pagina, ``google.maps.LatLng``)."""
+    m = _RINALDI_MAPPA.search(html)
+    if m:
+        l.lat, l.lon = float(m.group(1)), float(m.group(2))
+        l.coord_precise = True
     s = BeautifulSoup(html, "lxml")
     meta = s.select_one(".property-meta")
     if meta is not None:
