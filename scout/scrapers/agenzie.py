@@ -370,6 +370,260 @@ def okcasa(cfg: dict, client) -> tuple[list[Listing], bool]:
     return list(tutti.values()), False
 
 
+# ------------------------------------------------------------------ reti nazionali (comune per comune)
+def _slug_comuni(cfg: dict) -> list[tuple[str, str]]:
+    from ..territori import slug, tutti_i_comuni
+    return [(n, slug(n)) for n in tutti_i_comuni(cfg)]
+
+
+def _tipo_no(tipo: str | None) -> bool:
+    t = (tipo or "").lower()
+    return any(x in t for x in OKCASA_NO + ("attivit", "ufficio", "terreno", "box"))
+
+
+GABETTI = "https://www.gabetti.it"
+
+
+def next_flight(html: str) -> str:
+    """Dati delle pagine Next.js recenti: i pezzi ``self.__next_f.push([1,"..."])`` uniti."""
+    out = []
+    for m in re.finditer(r'self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)', html):
+        try:
+            out.append(json.loads(m.group(1)))
+        except ValueError:
+            pass
+    return "".join(out)
+
+
+def _json_dopo(testo: str, chiave: str):
+    i = testo.find(f'"{chiave}":')
+    if i < 0:
+        return None
+    try:
+        return json.JSONDecoder().raw_decode(testo[i + len(chiave) + 3:])[0]
+    except ValueError:
+        return None
+
+
+def gabetti_elenco(html: str, comune: str) -> tuple[list[Listing], int | None]:
+    """(annunci residenziali, pagine totali). Elenco ricco: descrizione, coordinate, via."""
+    f = next_flight(html)
+    righe = _json_dopo(f, "initialData") or []
+    pagine = _json_dopo(f, "totalPages")
+    out = []
+    for r in righe:
+        if not isinstance(r, dict) or str(r.get("category", "")).lower() != "vendita" or _tipo_no(r.get("type")):
+            continue
+        lat, lon = num(r.get("lat")), num(r.get("lon"))
+        via = (r.get("address") or "").replace(" SNC", "").strip() or None
+        out.append(Listing(
+            source="gabetti", source_id=str(r.get("id")),
+            url=f"{GABETTI}/vendita/{r.get('citySlug')}/{r.get('typeSlug')}/{r.get('id')}",
+            titolo=f"{r.get('type') or ''} in {via or ''}, {r.get('city') or comune}".strip(),
+            descrizione=r.get("description") or "", prezzo=num(r.get("price")), mq=num(r.get("squareMeters")),
+            locali=int(r["rooms"]) if isinstance(r.get("rooms"), (int, float)) else None,
+            bagni=int(r["bathrooms"]) if isinstance(r.get("bathrooms"), (int, float)) else None,
+            agenzia="Gabetti", privato=False, indirizzo=via, lat=lat, lon=lon,
+            coord_precise=bool(lat and lon and via and re.search(r"\d", via or "")),
+            tipologia=r.get("type"), comune=comune,
+        ))
+    return out, pagine if isinstance(pagine, int) else None
+
+
+def gabetti(cfg: dict, client) -> tuple[list[Listing], bool]:
+    from .base import BloccatoError
+    tutti, ok = {}, True
+    for nome, sl in _slug_comuni(cfg):
+        page, tot = 1, 1
+        while page <= tot and page <= 30:
+            url = f"{GABETTI}/vendita/{sl}" + (f"?page={page}" if page > 1 else "")
+            try:
+                r = client.get(url)
+            except (BloccatoError, PermissionError, RuntimeError) as e:
+                log.error("Gabetti: %s", e)
+                return list(tutti.values()), False
+            if r.status_code == 404:
+                break
+            annunci, tp = gabetti_elenco(r.text, nome)
+            if tp is None:
+                ok = False
+                break
+            tot = tp
+            for a in annunci:
+                tutti[a.source_id] = a
+            page += 1
+    log.info("Gabetti: %d annunci", len(tutti))
+    return list(tutti.values()), ok
+
+
+DOVE = "https://www.dove.it"
+
+
+def dove_elenco(html: str, comune: str) -> tuple[list[Listing], int | None]:
+    el = BeautifulSoup(html, "lxml").find("script", id="__NEXT_DATA__")
+    try:
+        pp = json.loads(el.string)["props"]["pageProps"]
+    except (AttributeError, TypeError, ValueError, KeyError):
+        return [], None
+    p = pp.get("properties") or {}
+    out = []
+    for r in p.get("content") or []:
+        if str(r.get("status", "LIVE")) != "LIVE" or _tipo_no(r.get("title")):
+            continue
+        hl = {h.get("label"): h.get("value") for h in r.get("highlights") or [] if isinstance(h, dict)}
+        via = r.get("route")
+        out.append(Listing(
+            source="dove", source_id=str(r.get("id")), url=DOVE + str(r.get("relativePath") or ""),
+            titolo=r.get("title") or "", descrizione=r.get("abstract") or "",
+            prezzo=num(r.get("price")), mq=num(hl.get("superficie")),
+            locali=int(num(hl.get("locali"))) if num(hl.get("locali")) else None,
+            piano=piano(hl.get("piano")), agenzia="Dove.it", privato=False,
+            indirizzo=via, coord_precise=False, comune=comune,
+            tipologia=(r.get("title") or "").split(" ")[0] or None,
+            data_pubblicazione=str(r.get("publishedAt") or "")[:10] or None,
+        ))
+    return out, p.get("totalPages") if isinstance(p.get("totalPages"), int) else None
+
+
+def dove_scheda(html: str, l: Listing) -> Listing:
+    el = BeautifulSoup(html, "lxml").find("script", id="__NEXT_DATA__")
+    try:
+        pr = json.loads(el.string)["props"]["pageProps"]["property"]
+    except (AttributeError, TypeError, ValueError, KeyError):
+        return l
+    t = json.dumps(pr)
+    lat, lon = re.search(r'"latitude": (-?[\d.]+)', t), re.search(r'"longitude": (-?[\d.]+)', t)
+    if lat and lon:
+        l.lat, l.lon, l.coord_precise = float(lat.group(1)), float(lon.group(1)), True
+    d = re.search(r'"description": ("(?:[^"\\]|\\.)*")', t)
+    if d:
+        l.descrizione = BeautifulSoup(json.loads(d.group(1)), "lxml").get_text(" ", strip=True)
+    return l
+
+
+def dove(cfg: dict, client) -> tuple[list[Listing], bool]:
+    from .base import BloccatoError
+    tutti, ok = {}, True
+    for nome, sl in _slug_comuni(cfg):
+        page, tot = 1, 1
+        while page <= tot and page <= 30:
+            url = f"{DOVE}/vendita-case/{sl}" + (f"?page={page}" if page > 1 else "")
+            try:
+                r = client.get(url)
+            except (BloccatoError, PermissionError, RuntimeError) as e:
+                log.error("Dove.it: %s", e)
+                return list(tutti.values()), False
+            if r.status_code == 404:
+                break
+            annunci, tp = dove_elenco(r.text, nome)
+            if tp is None:
+                ok = False
+                break
+            tot = tp
+            for a in annunci:
+                tutti[a.source_id] = a
+            page += 1
+    log.info("Dove.it: %d annunci", len(tutti))
+    return list(tutti.values()), ok
+
+
+IAD = "https://www.iad-italia.it"
+
+
+def nuxt_dati(html: str) -> list:
+    el = BeautifulSoup(html, "lxml").find("script", id="__NUXT_DATA__")
+    try:
+        return json.loads(el.string)
+    except (AttributeError, TypeError, ValueError):
+        return []
+
+
+def nuxt_risolvi(data: list, i: int, prof: int = 0):
+    """Formato "devalue" di Nuxt: oggetti e liste contengono gli indici degli altri valori."""
+    if prof > 12 or not (0 <= i < len(data)):
+        return None
+    v = data[i]
+    if isinstance(v, dict):
+        return {k: nuxt_risolvi(data, j, prof + 1) if isinstance(j, int) else j for k, j in v.items()}
+    if isinstance(v, list):
+        if len(v) == 2 and v[0] in ("Reactive", "ShallowReactive", "Ref", "ShallowRef") and isinstance(v[1], int):
+            return nuxt_risolvi(data, v[1], prof + 1)
+        return [nuxt_risolvi(data, j, prof + 1) if isinstance(j, int) else j for j in v]
+    return v
+
+
+def iad_elenco(html: str, cfg: dict) -> tuple[list[Listing], int]:
+    data = nuxt_dati(html)
+    out, n = [], 0
+    for i, v in enumerate(data):
+        if not (isinstance(v, dict) and "propertyListingRef" in v):
+            continue
+        r = nuxt_risolvi(data, i) or {}
+        n += 1
+        if r.get("transactionType") != "sale" or _tipo_no(r.get("propertyType")) or \
+                str(r.get("propertyType")) in ("land", "parking", "commercial", "office", "business"):
+            continue
+        comune = comune_del_luogo((r.get("location") or {}).get("place"), cfg)
+        if comune is None:
+            continue
+        ref = str(r.get("propertyListingRef"))
+        slug_it = (r.get("slugs") or {}).get("it") or "annuncio"
+        stanze = {x.get("type"): x.get("value") for x in r.get("rooms") or [] if isinstance(x, dict)}
+        sup = next((x.get("value") for x in r.get("surfaceList") or []
+                    if isinstance(x, dict) and x.get("type") == "living-area"), None)
+        out.append(Listing(
+            source="iad", source_id=ref, url=f"{IAD}/annuncio/{slug_it}/r{ref}",
+            titolo=r.get("title") or "", descrizione=r.get("description") or "",
+            prezzo=num((r.get("price") or {}).get("main")), mq=num(sup),
+            locali=int(stanze["rooms"]) if isinstance(stanze.get("rooms"), (int, float)) else None,
+            bagni=int(stanze["bathrooms"]) if isinstance(stanze.get("bathrooms"), (int, float)) else None,
+            agenzia="iad Italia", privato=False, coord_precise=False, comune=comune,
+            tipologia={"apartment": "Appartamento", "house": "Casa indipendente", "villa": "Villa"}.get(
+                str(r.get("propertyType")), str(r.get("propertyType") or "") or None),
+        ))
+    return out, n
+
+
+def iad_scheda(html: str, l: Listing) -> Listing:
+    """Scheda: coordinate e descrizione completa, se ci sono nei dati della pagina."""
+    data = nuxt_dati(html)
+    for i, v in enumerate(data):
+        if isinstance(v, dict) and ("latitude" in v and "longitude" in v or "lat" in v and ("lng" in v or "lon" in v)):
+            r = nuxt_risolvi(data, i) or {}
+            lat = num(r.get("latitude", r.get("lat")))
+            lon = num(r.get("longitude", r.get("lng", r.get("lon"))))
+            if lat and lon and 36 < lat < 48:
+                l.lat, l.lon = lat, lon
+                l.coord_precise = False       # iad di solito mostra una zona, non il civico
+                break
+    for i, v in enumerate(data):
+        if isinstance(v, dict) and "propertyListingRef" in v and "description" in v:
+            d = nuxt_risolvi(data, i).get("description")
+            if isinstance(d, str) and len(d) > len(l.descrizione or ""):
+                l.descrizione = d
+            break
+    return l
+
+
+def iad(cfg: dict, client) -> tuple[list[Listing], bool]:
+    from .base import BloccatoError
+    base = get_agenzie(cfg, "iad_provincia", "verona-023")
+    tutti: dict[str, Listing] = {}
+    for page in range(1, int(get_agenzie(cfg, "max_pagine", 40)) + 1):
+        try:
+            r = client.get(f"{IAD}/annunci/{base}/vendita" + (f"?page={page}" if page > 1 else ""))
+        except (BloccatoError, PermissionError, RuntimeError) as e:
+            log.error("iad: %s", e)
+            return list(tutti.values()), False
+        annunci, n = iad_elenco(r.text, cfg)
+        log.info("iad pag %d: %d annunci, %d nei comuni seguiti", page, n, len(annunci))
+        if n == 0:
+            return list(tutti.values()), page > 1
+        for a in annunci:
+            tutti[a.source_id] = a
+    return list(tutti.values()), False
+
+
 # ------------------------------------------------------------------ elenco dei lettori
 def get_agenzie(cfg: dict, chiave: str, default=None):
     return (cfg.get("agenzie") or {}).get(chiave, default)
@@ -379,11 +633,14 @@ LETTORI = {
     "rinaldi": (rinaldi, rinaldi_scheda, "Rinaldi Case"),
     "piasente": (piasente, piasente_scheda, "Piasente"),
     "okcasa": (okcasa, okcasa_scheda, "OK Casa"),
+    "gabetti": (gabetti, lambda html, l: l, "Gabetti"),
+    "dove": (dove, dove_scheda, "Dove.it"),
+    "iad": (iad, iad_scheda, "iad"),
 }
 
 
 # siti con il punto della mappa nella scheda: si rilegge la scheda finché la posizione non è precisa
-CON_MAPPA = {"rinaldi", "okcasa"}
+CON_MAPPA = {"rinaldi", "okcasa", "dove"}
 
 
 def arricchisci(client, l: Listing) -> Listing:

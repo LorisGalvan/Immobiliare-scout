@@ -149,3 +149,31 @@ def test_rinaldi_punto_mappa_e_via_dal_testo():
 def test_via_nel_testo():
     assert A.via_nel_testo("in Piazza della Pieve a Montorio") == "Piazza della Pieve"
     assert A.via_nel_testo("comodo a via roma") is None
+
+
+def test_gabetti():
+    annunci, pagine = A.gabetti_elenco(_html("gabetti_lista.html"), "Verona")
+    assert pagine == 2 and len(annunci) == 4                   # uffici e negozi esclusi
+    a = annunci[1]
+    assert a.uid == "gabetti:3287310" and a.prezzo == 540000 and a.mq == 130 and a.coord_precise
+    assert a.url == "https://www.gabetti.it/vendita/verona/appartamento/3287310"
+    assert annunci[0].descrizione and not annunci[0].coord_precise      # "SNC": senza civico
+
+
+def test_dove():
+    annunci, pagine = A.dove_elenco(_html("dove_lista.html"), "Verona")
+    assert pagine == 1 and len(annunci) == 9
+    a = annunci[0]
+    assert a.uid == "dove:15029" and a.prezzo == 182000 and a.mq == 110 and a.piano == "5"
+    assert a.indirizzo == "Piazza dei Caduti, 38"
+    l = A.dove_scheda(_html("dove_scheda.html"), a)
+    assert round(l.lat, 3) == 45.42 and l.coord_precise and l.descrizione.startswith("In palazzina")
+
+
+def test_iad(cfg):
+    annunci, n = A.iad_elenco(_html("iad_lista.html"), cfg)
+    assert n == 30 and len(annunci) == 10                     # gli altri sono fuori dai comuni seguiti
+    a = annunci[0]
+    assert a.uid == "iad:176325" and a.prezzo == 820000 and a.mq == 200 and a.comune == "Verona"
+    assert a.url == "https://www.iad-italia.it/annuncio/appartamento-vendita-5-locali-verona-200m2/r176325"
+    assert a.tipologia == "Appartamento"

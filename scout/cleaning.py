@@ -179,7 +179,7 @@ def sono_doppioni(a: Listing, b: Listing, cfg: dict, asta: bool = False) -> bool
     return doppioni.stesso_immobile(a, b, asta, soglia_doppioni(cfg))
 
 
-PRIORITA = {"pvp": -1, "immobiliare": 0, "idealista": 1, "tecnocasa": 1, "rinaldi": 1, "piasente": 1, "okcasa": 1, "casa": 2, "wikicasa": 2, "subito": 3, "facebook": 4, "excel": 9}
+PRIORITA = {"pvp": -1, "immobiliare": 0, "idealista": 1, "tecnocasa": 1, "rinaldi": 1, "piasente": 1, "okcasa": 1, "gabetti": 1, "dove": 1, "iad": 1, "casa": 2, "wikicasa": 2, "subito": 3, "facebook": 4, "excel": 9}
 
 
 def unisci_doppioni(listings: list[Listing], cfg: dict) -> list[Listing]:
