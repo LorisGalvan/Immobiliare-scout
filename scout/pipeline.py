@@ -292,7 +292,7 @@ def _dettagli_immobiliare(cfg, storage, client, res: list[Listing]):
 
 
 def _schede_nuove(cfg, storage, client, res: list[Listing], fonte: str, arricchisci, maxn: int,
-                  serve_agenzia: bool = True):
+                  serve_agenzia: bool = True, rileggi_senza_posizione: bool = False):
     """Siti con un elenco povero (senza coordinate, agenzia o descrizione): per gli annunci già in
     archivio questi dati si riprendono da lì, per quelli nuovi si scarica la scheda (al massimo
     ``maxn`` per giro, i più interessanti prima; gli altri al giro dopo, intanto con l'indirizzo
@@ -312,7 +312,8 @@ def _schede_nuove(cfg, storage, client, res: list[Listing], fonte: str, arricchi
             l.agenzia = r["agenzia"]
         if r is not None and r["nd"] > len(l.descrizione or ""):
             l.descrizione = ""        # l'estratto dell'elenco non sostituisce la descrizione completa già letta
-        if r is None or (serve_agenzia and not r["agenzia"]) or not r["nd"] or r["mq"] is None:
+        if r is None or (serve_agenzia and not r["agenzia"]) or not r["nd"] or r["mq"] is None \
+                or (rileggi_senza_posizione and not l.coord_precise):
             da_scaricare.append(l)
     mq_fr = float(get(cfg, "frazionamento.mq_min", 100))
     da_scaricare.sort(key=lambda l: (0 if (l.mq or 0) >= mq_fr else 1,
@@ -325,7 +326,7 @@ def _schede_nuove(cfg, storage, client, res: list[Listing], fonte: str, arricchi
 
 def _schede_tecnocasa(cfg, storage, client, res: list[Listing]):
     _schede_nuove(cfg, storage, client, res, "tecnocasa", tecnocasa.arricchisci,
-                  int(get(cfg, "tecnocasa.max_schede_per_giro", 80)))
+                  int(get(cfg, "tecnocasa.max_schede_per_giro", 1000)))
 
 
 def leggi_siti_agenzie(cfg, storage: Storage, zone: MicrozoneSet, client: PoliteClient,
@@ -346,7 +347,8 @@ def leggi_siti_agenzie(cfg, storage: Storage, zone: MicrozoneSet, client: Polite
             l.comune = seguiti[norm(l.comune)]
         ok = completo and sum(client.blocchi.values()) == blocchi_prima
         _schede_nuove(cfg, storage, client, res, nome, agenzie.arricchisci,
-                      int(get(cfg, "agenzie.max_schede_per_giro", 60)), serve_agenzia=False)
+                      int(get(cfg, "agenzie.max_schede_per_giro", 1000)), serve_agenzia=False,
+                      rileggi_senza_posizione=nome in agenzie.CON_MAPPA)
         risultati[nome] = ingest(cfg, storage, res, zone, nome, {n: ok for n in comuni})
     return risultati
 

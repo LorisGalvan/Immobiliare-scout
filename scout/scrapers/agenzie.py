@@ -133,7 +133,8 @@ _RINALDI_MAPPA = re.compile(r"google\.maps\.LatLng\(\s*(-?\d+\.\d+)\s*,\s*(-?\d+
 def rinaldi_scheda(html: str, l: Listing) -> Listing:
     """Scheda: mq, bagni, descrizione e il punto della mappa (nello script della pagina, ``google.maps.LatLng``)."""
     m = _RINALDI_MAPPA.search(html)
-    if m:
+    if m and 36 < float(m.group(1)) < 48 and 6 < float(m.group(2)) < 19:
+        # senza punto il sito mette una posizione fissa fuori dall'Italia (Florida): ignorata
         l.lat, l.lon = float(m.group(1)), float(m.group(2))
         l.coord_precise = True
     s = BeautifulSoup(html, "lxml")
@@ -149,7 +150,23 @@ def rinaldi_scheda(html: str, l: Listing) -> Listing:
     desc = s.select_one(".content")
     if desc is not None:
         l.descrizione = desc.get_text(" ", strip=True)
+    if l.lat is None and (via := via_nel_testo(l.descrizione)):
+        l.indirizzo = via            # da geocodificare (posizione precisa se la via esiste)
     return l
+
+
+_VIA_TESTO = re.compile(r"\b((?:[Vv]ia|[Vv]iale|[Pp]iazza|[Vv]icolo|[Cc]orso|[Ss]trada|[Ll]ungadige|[Ss]tradone)"
+                        r"\s+(?:[A-ZÀ-Ù][\w'’.]*|(?:della|dello|delle|degli|del|dei|di)\b)"
+                        r"(?:\s+(?:[A-ZÀ-Ù][\w'’.]*|(?:della|dello|delle|degli|del|dei|di)\b|\d{1,4}\b))*)")
+
+
+def via_nel_testo(testo: str | None) -> str | None:
+    """La prima via con nome proprio scritta nella descrizione ("in Via Mattarana proponiamo...")."""
+    for m in _VIA_TESTO.finditer(testo or ""):
+        via = re.sub(r"(?:\s+(?:della|dello|delle|degli|del|dei|di))+$", "", m.group(1).strip(" .,"))
+        if len(via.split()) >= 2:
+            return via
+    return None
 
 
 def rinaldi(cfg: dict, client) -> tuple[list[Listing], bool]:
@@ -363,6 +380,10 @@ LETTORI = {
     "piasente": (piasente, piasente_scheda, "Piasente"),
     "okcasa": (okcasa, okcasa_scheda, "OK Casa"),
 }
+
+
+# siti con il punto della mappa nella scheda: si rilegge la scheda finché la posizione non è precisa
+CON_MAPPA = {"rinaldi", "okcasa"}
 
 
 def arricchisci(client, l: Listing) -> Listing:

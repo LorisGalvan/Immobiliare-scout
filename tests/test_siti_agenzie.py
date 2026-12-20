@@ -131,3 +131,21 @@ def test_localita_gia_in_archivio_non_diventa_precisa(cfg, tmp_path):
     l = Listing(source="rinaldi", source_id="x", url="u", prezzo=1, indirizzo="Montorio", coord_precise=False)
     _schede_nuove(cfg, st, None, [l], "rinaldi", None, 5, serve_agenzia=False)
     assert l.lat == 45.4 and l.coord_precise is False
+
+
+def test_rinaldi_punto_mappa_e_via_dal_testo():
+    html = _html("rinaldi_scheda.html")
+    l = A.rinaldi_scheda(html, Listing(source="rinaldi", source_id="a", indirizzo="Montorio"))
+    assert l.lat is None                          # fixture senza script: niente mappa
+    vero = html + '<script>var p = new google.maps.LatLng(45.46213030983584,11.06082842622917);</script>'
+    l = A.rinaldi_scheda(vero, Listing(source="rinaldi", source_id="a", indirizzo="Montorio"))
+    assert round(l.lat, 4) == 45.4621 and l.coord_precise
+    finto = html.replace("Montorio: In zona", "Montorio: In Via Mattarana in zona") + \
+        '<script>var p = new google.maps.LatLng(26.011812,-80.14524499999999);</script>'
+    l = A.rinaldi_scheda(finto, Listing(source="rinaldi", source_id="a", indirizzo="Montorio"))
+    assert l.lat is None and l.indirizzo == "Via Mattarana"
+
+
+def test_via_nel_testo():
+    assert A.via_nel_testo("in Piazza della Pieve a Montorio") == "Piazza della Pieve"
+    assert A.via_nel_testo("comodo a via roma") is None
