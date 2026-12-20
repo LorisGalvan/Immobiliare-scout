@@ -1,0 +1,18 @@
+# TEMPORANEO: prova lettura scritta "venduto" sulle foto (da togliere prima dell'unione)
+name: Prova foto venduto
+on:
+  push:
+    branches: [claude/project-thread-dce98u]
+    paths: [.github/workflows/prova-foto.yml, scripts/prova_foto.py]
+jobs:
+  prova:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: sudo apt-get install -y -q tesseract-ocr tesseract-ocr-ita >/dev/null
+      - run: pip install -r requirements.txt pillow pytesseract
+      - run: python scripts/prova_foto.py
+      - uses: actions/upload-artifact@v4
+        with: {name: foto, path: prova_foto/}
