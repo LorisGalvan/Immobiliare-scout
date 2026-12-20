@@ -48,7 +48,7 @@ def _piano(s: str | None) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]", " ", s)).strip()
 
 
-def comune_del_luogo(luogo: str | None, cfg: dict) -> str | None:
+def comune_del_luogo(luogo: str | None, cfg: dict, esatto: bool = False) -> str | None:
     """Comune seguito a cui appartiene una località ("Montorio" -> Verona, "Lugagnano" -> Sona,
     "Villafranca" -> Villafranca di Verona). None se non è uno dei comuni seguiti."""
     from ..territori import comuni_hinterland, principale
@@ -73,7 +73,7 @@ def comune_del_luogo(luogo: str | None, cfg: dict) -> str | None:
     nomi += [(_piano(n), princ) for n in LUOGHI_VERONA]
     # prima i nomi lunghi: "San Giovanni Lupatoto" prima di "San Giovanni"
     for n, comune in sorted(nomi, key=lambda x: -len(x[0])):
-        if p == n or p.startswith(n + " ") or p.endswith(" " + n):
+        if p == n or not esatto and (p.startswith(n + " ") or p.endswith(" " + n)):
             return comune
     return None
 
@@ -459,7 +459,7 @@ def gabetti(cfg: dict, client) -> tuple[list[Listing], bool]:
 DOVE = "https://www.dove.it"
 
 
-def dove_elenco(html: str, comune: str) -> tuple[list[Listing], int | None]:
+def dove_elenco(html: str, comune: str, slug_comune: str | None = None) -> tuple[list[Listing], int | None]:
     el = BeautifulSoup(html, "lxml").find("script", id="__NEXT_DATA__")
     try:
         pp = json.loads(el.string)["props"]["pageProps"]
@@ -469,6 +469,9 @@ def dove_elenco(html: str, comune: str) -> tuple[list[Listing], int | None]:
     out = []
     for r in p.get("content") or []:
         if str(r.get("status", "LIVE")) != "LIVE" or _tipo_no(r.get("title")):
+            continue
+        # se il comune non ha annunci Dove.it mostra case di tutta Italia: tengo solo quelle del comune
+        if slug_comune and not _dove_del_comune(r, comune, slug_comune):
             continue
         hl = {h.get("label"): h.get("value") for h in r.get("highlights") or [] if isinstance(h, dict)}
         via = r.get("route")
@@ -483,6 +486,13 @@ def dove_elenco(html: str, comune: str) -> tuple[list[Listing], int | None]:
             data_pubblicazione=str(r.get("publishedAt") or "")[:10] or None,
         ))
     return out, p.get("totalPages") if isinstance(p.get("totalPages"), int) else None
+
+
+def _dove_del_comune(r: dict, comune: str, slug_comune: str) -> bool:
+    m = re.match(r"/vendita-case/([^/]+)/", str(r.get("relativePath") or ""))
+    if m and m.group(1) == slug_comune:
+        return True
+    return _piano(str(r.get("locality") or "")) == _piano(comune)
 
 
 def dove_scheda(html: str, l: Listing) -> Listing:
@@ -515,7 +525,7 @@ def dove(cfg: dict, client) -> tuple[list[Listing], bool]:
                 return list(tutti.values()), False
             if r.status_code == 404:
                 break
-            annunci, tp = dove_elenco(r.text, nome)
+            annunci, tp = dove_elenco(r.text, nome, sl)
             if tp is None:
                 ok = False
                 break
@@ -563,7 +573,8 @@ def iad_elenco(html: str, cfg: dict) -> tuple[list[Listing], int]:
         if r.get("transactionType") != "sale" or _tipo_no(r.get("propertyType")) or \
                 str(r.get("propertyType")) in ("land", "parking", "commercial", "office", "business"):
             continue
-        comune = comune_del_luogo((r.get("location") or {}).get("place"), cfg)
+        # iad dà il nome del comune: confronto esatto ("San Zeno di Montagna" non è il quartiere San Zeno)
+        comune = comune_del_luogo((r.get("location") or {}).get("place"), cfg, esatto=True)
         if comune is None:
             continue
         ref = str(r.get("propertyListingRef"))
@@ -584,24 +595,44 @@ def iad_elenco(html: str, cfg: dict) -> tuple[list[Listing], int]:
     return out, n
 
 
+def _cerca_coordinate(x, prof: int = 0):
+    if prof > 6:
+        return None
+    if isinstance(x, dict):
+        lat = num(x.get("latitude", x.get("lat")))
+        lon = num(x.get("longitude", x.get("lng", x.get("lon"))))
+        if lat and lon and 36 < lat < 48 and 6 < lon < 19:
+            return lat, lon
+        vals = x.values()
+    elif isinstance(x, list):
+        vals = x
+    else:
+        return None
+    for v in vals:
+        c = _cerca_coordinate(v, prof + 1)
+        if c:
+            return c
+    return None
+
+
 def iad_scheda(html: str, l: Listing) -> Listing:
-    """Scheda: coordinate e descrizione completa, se ci sono nei dati della pagina."""
+    """Scheda: coordinate e descrizione completa, prese solo dai dati di QUESTO annuncio
+    (la pagina contiene anche altri immobili e punti che non c'entrano)."""
     data = nuxt_dati(html)
     for i, v in enumerate(data):
-        if isinstance(v, dict) and ("latitude" in v and "longitude" in v or "lat" in v and ("lng" in v or "lon" in v)):
-            r = nuxt_risolvi(data, i) or {}
-            lat = num(r.get("latitude", r.get("lat")))
-            lon = num(r.get("longitude", r.get("lng", r.get("lon"))))
-            if lat and lon and 36 < lat < 48:
-                l.lat, l.lon = lat, lon
-                l.coord_precise = False       # iad di solito mostra una zona, non il civico
-                break
-    for i, v in enumerate(data):
-        if isinstance(v, dict) and "propertyListingRef" in v and "description" in v:
-            d = nuxt_risolvi(data, i).get("description")
-            if isinstance(d, str) and len(d) > len(l.descrizione or ""):
-                l.descrizione = d
-            break
+        if not (isinstance(v, dict) and "propertyListingRef" in v):
+            continue
+        r = nuxt_risolvi(data, i) or {}
+        if str(r.get("propertyListingRef")) != str(l.source_id):
+            continue
+        c = _cerca_coordinate(r)
+        if c:
+            l.lat, l.lon = c
+            l.coord_precise = False       # iad di solito mostra una zona, non il civico
+        d = r.get("description")
+        if isinstance(d, str) and len(d) > len(l.descrizione or ""):
+            l.descrizione = d
+        break
     return l
 
 
