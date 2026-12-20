@@ -1,36 +1,41 @@
-import json, os, sys, requests, pytesseract
+import base64, json, os, re, requests, pytesseract
 from io import BytesIO
-from PIL import Image
+from PIL import Image, ImageOps
 from bs4 import BeautifulSoup
-os.makedirs("prova_foto", exist_ok=True)
 H = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36"}
+def ocr(im):
+    g = ImageOps.grayscale(im)
+    out = []
+    for var, img in (("g", g), ("inv", ImageOps.invert(g)), ("x2", g.resize((g.width*2, g.height*2)))):
+        for psm in (6, 11):
+            t = pytesseract.image_to_string(img, lang="ita+eng", config=f"--psm {psm}")
+            out.append(f"{var}/{psm}: " + " ".join(t.split())[:200])
+    return out
+os.makedirs("prova_foto", exist_ok=True)
 r = requests.get("https://www.tecnocasa.it/vendita/rustici-cascine-case/verona/villafranca-di-verona/61243735.html", headers=H, timeout=30)
-print("scheda", r.status_code)
 e = json.loads(BeautifulSoup(r.text, "lxml").find("estate-show-v1").attrs[":estate"])
-for k, v in e.items():
-    s = json.dumps(v, ensure_ascii=False)
-    if any(w in k for w in ("im", "pho", "pic", "stat", "tag", "media", "gall")) or "jpg" in s or "vend" in s.lower():
-        print("KEY", k, s[:1500])
-print("ALL KEYS", list(e.keys()))
-r2 = requests.get("https://www.tecnocasa.it/annunci/immobili/veneto/verona/villafranca-di-verona.html", headers=H, timeout=30)
-el = BeautifulSoup(r2.text, "lxml").find("estates-index")
-ests = json.loads(el.attrs[":estates"])
-for x in ests[:3]:
-    print("LISTA", x["id"], json.dumps(x.get("images"), ensure_ascii=False)[:800])
-for x in ests:
-    if str(x["id"]) == "61243735":
-        print("LISTA TARGET", json.dumps(x, ensure_ascii=False)[:2000])
-# html grezzo: url immagini
-import re
-urls = sorted(set(re.findall(r'https?:[^"\s\']+?\.(?:jpe?g|webp|png)', r.text.replace("\\/", "/"))))
-print("URL IMG SCHEDA", len(urls)); [print(" ", u) for u in urls[:40]]
-for i, u in enumerate(urls[:6]):
-    try:
+print("TITOLO", e.get("title"), e.get("subtitle"), e.get("price"), e.get("surface"))
+imgs = sorted(e["media"].get("images") or [], key=lambda x: x.get("order") or 0)
+print("MEDIA KEYS", list(e["media"].keys()), "n img", len(imgs))
+print("IMG0", json.dumps(imgs[0], ensure_ascii=False)[:1200])
+for i, im in enumerate(imgs[:2]):
+    for size in ("card", "detail"):
+        u = im["url"][size]
         b = requests.get(u, headers=H, timeout=30).content
-        im = Image.open(BytesIO(b)); im.save(f"prova_foto/{i}.png")
-        g = im.convert("L")
-        for psm in (3, 11):
-            t = pytesseract.image_to_string(g, lang="ita+eng", config=f"--psm {psm}")
-            print("OCR", i, psm, im.size, repr(" ".join(t.split())[:300]))
-    except Exception as ex:
-        print("ERR", u, ex)
+        pic = Image.open(BytesIO(b)).convert("RGB")
+        print("FOTO", i, size, pic.size)
+        for line in ocr(pic):
+            print("  OCR", line)
+        if i == 0 and size == "card":
+            buf = BytesIO(); pic.save(buf, "JPEG", quality=70)
+            print("B64START" + base64.b64encode(buf.getvalue()).decode() + "B64END")
+# pagine elenco: trova il target
+for p in range(1, 15):
+    url = "https://www.tecnocasa.it/annunci/immobili/veneto/verona/villafranca-di-verona.html" + ("" if p == 1 else f"/pag-{p}")
+    el = BeautifulSoup(requests.get(url, headers=H, timeout=30).text, "lxml").find("estates-index")
+    if el is None: break
+    ests = json.loads(el.attrs[":estates"])
+    if not ests: break
+    for x in ests:
+        if str(x["id"]) == "61243735" or "corte" in (x.get("title") or "").lower():
+            print("LISTA", p, x["id"], x.get("title"), x.get("price"), json.dumps((x.get("images") or [None])[0])[:300])
