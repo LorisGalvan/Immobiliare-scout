@@ -19,6 +19,18 @@ for r in righe:
     per_host[urlparse(r["foto"]).netloc].append(r)
 UA = {"bot": cfg["scraping"]["user_agent"],
       "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"}
+UA = {"bot": cfg["scraping"]["user_agent"], "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"}
+sb = [r for r in righe if "sbito" in r["foto"]][:2]
+for r in sb:
+    for rule in ("gallery-desktop-1x-auto", "card-mobile-new-small-1x-auto", "fullscreen-1x-auto", "gallery-mobile-1x-auto", "detail-desktop-1x-auto"):
+        u = r["foto"] + "?rule=" + rule
+        resp = requests.get(u, headers={"User-Agent": UA["browser"]}, timeout=20)
+        ok = ""
+        try:
+            im = Image.open(io.BytesIO(resp.content)); ok = f"PIL ok {im.format} {im.size}"
+        except Exception as e:
+            ok = f"PIL ERR {type(e).__name__}"
+        print("SBITO", rule, resp.status_code, resp.headers.get("content-type"), len(resp.content), ok)
 for host, rr in sorted(per_host.items(), key=lambda x: -len(x[1])):
     print(f"\n== {host}: {len(rr)}  es. {rr[0]['uid']} {rr[0]['foto'][:200]!r}")
     for r in rr[:2]:
