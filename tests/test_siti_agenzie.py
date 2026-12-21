@@ -251,3 +251,19 @@ def test_borgotrento(cfg):
 def test_tipo_con_garage():
     assert not A._tipo_no("Come nuovo: trilocale ristrutturato con garage")
     assert A._tipo_no("Garage doppio") and A._tipo_no("Locale commerciale con corte")
+
+
+def test_infinity(cfg):
+    annunci, n = A.infinity_elenco(_html("infinity_lista.html"), cfg)
+    assert n == 12 and len(annunci) == 4
+    a = annunci[0]
+    assert a.comune == "Sona" and a.prezzo == 248000 and a.mq == 112 and a.locali == 3 and a.bagni == 2
+    assert a.foto.endswith(".webp") and a.url.startswith("https://www.infinitycasa.net/it/")
+    assert A.infinity_scheda(_html("infinity_scheda.html"), a).descrizione.startswith("E se il fascino")
+
+
+def test_toscano(cfg):
+    annunci = A.toscano_elenco(_html("toscano_lista.html"), cfg)
+    assert len(annunci) == 8 and all(a.comune == "Verona" and a.foto for a in annunci)
+    a = next(x for x in annunci if x.source_id == "1205247")
+    assert a.prezzo == 535000 and a.mq == 105 and a.indirizzo == "Via del Fante" and a.descrizione.startswith("CITTADELLA")

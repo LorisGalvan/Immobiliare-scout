@@ -3,7 +3,7 @@ name: prova-siti
 on:
   push:
     branches: [claude/project-thread-obz0iv]
-    paths: [".github/workflows/prova-siti.yml", "scripts/prova_siti.py", "scripts/campioni.txt"]
+    paths: [".github/workflows/prova-siti.yml", "scripts/prova_siti.py"]
 permissions:
   contents: read
 jobs:
@@ -14,5 +14,4 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install -q -r requirements.txt
-      - run: python scripts/campioni_siti.py scripts/campioni.txt
-      - run: python scripts/prova_siti.py infinity borgotrento
+      - run: python scripts/prova_siti.py toscano

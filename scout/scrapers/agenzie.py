@@ -1053,6 +1053,59 @@ def infinity(cfg: dict, client) -> tuple[list[Listing], bool]:
     return list(tutti.values()), False
 
 
+# ------------------------------------------------------------------ Toscano
+TOSCANO = "https://www.toscano.it"
+
+
+def toscano_elenco(html: str, cfg: dict) -> list[Listing]:
+    """Pagina di un'agenzia Toscano: schede "Casa in vendita, Via X, Comune"."""
+    out, visti = [], set()
+    for c in BeautifulSoup(html, "lxml").select("div.plp_card"):
+        a = c.select_one("a.plp_card-content-info[href]") or c.select_one("a[href]")
+        m = re.search(r"/comune-[a-z0-9-]+/(\d+)-([a-z0-9-]+)", a["href"] if a else "")
+        h2 = c.select_one("h2")
+        if not m or h2 is None or m.group(1) in visti:
+            continue
+        visti.add(m.group(1))
+        titolo = h2.get_text(" ", strip=True)
+        parti = [x.strip() for x in titolo.split(",")]
+        if "vendita" not in parti[0].lower() or _tipo_no(m.group(2)) or _tipo_no(parti[0]):
+            continue
+        comune = comune_del_luogo(parti[-1], cfg, esatto=True) if len(parti) > 1 else None
+        if comune is None:
+            continue
+        testo = c.get_text(" | ", strip=True)
+        mq = re.search(r"([\d.]+)\s*m²", testo)
+        prezzo = re.search(r"€\s*([\d.]+)", testo)
+        img = c.select_one("img[src]")
+        d = c.select_one(".description")
+        desc = d.get_text(" ", strip=True) if d else ""
+        via = _via_se_strada(parti[1]) if len(parti) > 2 else None
+        out.append(Listing(
+            source="toscano", source_id=m.group(1), url=TOSCANO + a["href"] if a["href"].startswith("/") else a["href"],
+            titolo=titolo, descrizione=desc,
+            prezzo=num(prezzo.group(1)) if prezzo else None, mq=num(mq.group(1)) if mq else None,
+            agenzia="Toscano", privato=False, indirizzo=via, coord_precise=False, comune=comune,
+            tipologia=m.group(2).split("-")[0].capitalize(), foto=img["src"] if img else None,
+        ))
+    return out
+
+
+def toscano(cfg: dict, client) -> tuple[list[Listing], bool]:
+    from .base import BloccatoError
+    tutti: dict[str, Listing] = {}
+    for pagina in get_agenzie(cfg, "toscano_agenzie", ["comune-verona/agenzia-immobiliare-centro-verona"]) or []:
+        try:
+            r = client.get(f"{TOSCANO}/{pagina}")
+        except (BloccatoError, PermissionError, RuntimeError) as e:
+            log.error("Toscano: %s", e)
+            return list(tutti.values()), False
+        for a in toscano_elenco(r.text, cfg):
+            tutti[a.source_id] = a
+    log.info("Toscano: %d annunci", len(tutti))
+    return list(tutti.values()), bool(tutti)
+
+
 # ------------------------------------------------------------------ elenco dei lettori
 def get_agenzie(cfg: dict, chiave: str, default=None):
     return (cfg.get("agenzie") or {}).get(chiave, default)
@@ -1070,6 +1123,7 @@ LETTORI = {
     "remax": (remax, lambda html, l: l, "RE/MAX"),
     "borgotrento": (borgotrento, borgotrento_scheda, "Borgo Trento Case"),
     "infinity": (infinity, infinity_scheda, "InfinityCasa"),
+    "toscano": (toscano, lambda html, l: l, "Toscano"),
 }
 
 
