@@ -17,6 +17,7 @@ import re
 import requests
 
 from ..models import Listing
+from .foto import prima_foto
 from ..normalize import num, piano, si_no
 from .apify_immobiliare import ApifyErrore, _g, esegui_actor, token
 from .base import fasce_prezzo
@@ -73,6 +74,7 @@ def a_listing(r: dict, portale: str) -> Listing | None:
     agenzia = _g(r, "agencyName", "contactInfo.commercialName", "contactInfo.agencyName")
     privato = True if _PRIVATO.search(tipo_ins) else (False if agenzia or "agen" in tipo_ins.lower() else None)
     return Listing(
+        foto=prima_foto(r),
         source=portale, source_id=str(rid),
         url=url or (f"{base}/immobile/{rid}/" if portale == "idealista" else f"{base}/immobili/{rid}/"),
         titolo=str(_g(r, "title", "suggestedTexts.title") or ""),

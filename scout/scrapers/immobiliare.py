@@ -12,6 +12,7 @@ import urllib.parse
 
 from ..geo.polygons import immobiliare_search_url
 from ..models import Listing
+from .foto import prima_foto
 from ..normalize import num, piano, si_no, stato
 from .base import BloccatoError, PoliteClient, fasce_prezzo, next_data, walk
 
@@ -112,6 +113,7 @@ def parse_real_estate(re_: dict, seo: dict | None = None) -> Listing | None:
             "auction" in k.lower() and v not in (None, False, "", [], {}) for k, v in re_.items()):
         flags.append("portale: asta")
     return Listing(
+        foto=prima_foto(re_),
         flags=flags,
         source=SOURCE, source_id=str(rid), url=url,
         titolo=re_.get("title") or (seo or {}).get("title") or "",
