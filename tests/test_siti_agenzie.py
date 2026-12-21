@@ -191,3 +191,13 @@ def test_iad_comune_esatto(cfg):
     assert A.comune_del_luogo("San Zeno di Montagna", cfg, esatto=True) is None
     assert A.comune_del_luogo("San Giovanni Lupatoto", cfg, esatto=True) == "San Giovanni Lupatoto"
     assert A.comune_del_luogo("Verona", cfg, esatto=True) == "Verona"
+
+
+def test_foto_principale(cfg):
+    """La prima foto di ogni annuncio serve al controllo della scritta VENDUTO."""
+    casi = [A.rinaldi_elenco(_html("rinaldi_lista.html"), cfg)[0], A.piasente_elenco(_html("piasente_lista.html"), cfg)[0],
+            A.okcasa_elenco(_html("okcasa_lista.html"), cfg)[0], A.gabetti_elenco(_html("gabetti_lista.html"), "Verona")[0],
+            A.dove_elenco(_html("dove_lista.html"), "Verona")[0], A.iad_elenco(_html("iad_lista.html"), cfg)[0]]
+    for annunci in casi:
+        assert annunci and all(a.foto and a.foto.startswith("https://") for a in annunci)
+    assert casi[1][0].foto.endswith("/5097602/000__2-11.jpg")
