@@ -1,0 +1,20 @@
+# TEMPORANEO: perché alcune foto delle agenzie non si scaricano (da togliere prima dell'unione)
+name: Prova foto venduto
+on:
+  push:
+    branches: [claude/project-thread-dce98u]
+    paths: [.github/workflows/prova-foto.yml, scripts/prova_foto.py]
+jobs:
+  prova:
+    runs-on: ubuntu-latest
+    env:
+      SCOUT_SUPABASE_URL: https://unpzkdkgnorvakiqllrb.supabase.co
+      SCOUT_SUPABASE_SERVICE_KEY: ${{ secrets.SCOUT_SUPABASE_SERVICE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -r requirements.txt
+      - run: |
+          printf 'supabase:\n  attivo: true\narchivio_cloud:\n  attivo: true\n' > config.local.yaml
+          python scripts/prova_foto.py
