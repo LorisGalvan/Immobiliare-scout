@@ -20,6 +20,7 @@ import requests
 
 from ..geo.geocode import estrai_indirizzo
 from ..models import Listing
+from .foto import prima_foto
 from ..normalize import num, piano, si_no, stato
 from . import subito
 from .apify_immobiliare import ApifyErrore, _g, esegui_actor, token
@@ -108,6 +109,7 @@ def a_listing(r: dict) -> Listing | None:
     asc = _g(r, "elevator", "features.elevator")
     data = str(_g(r, "date", "publishedAt", "publicationDate", "createdAt") or "")
     return Listing(
+        foto=prima_foto(r),
         source=SOURCE, source_id=str(sid), url=url, titolo=titolo, descrizione=body,
         prezzo=prezzo, mq=num(_g(r, "size", "surface", "sqm", "mq", "features.size", "area")),
         piano=piano(_g(r, "floor", "features.floor")),

@@ -12,6 +12,7 @@ import logging
 import re
 
 from ..models import Listing
+from .foto import prima_foto
 from ..normalize import num, piano
 
 log = logging.getLogger(__name__)
@@ -55,6 +56,7 @@ def parse_item(it: dict) -> Listing | None:
         tipologia = "Progetto"
     indirizzo = geo.get("street") if geo.get("has_street") else None
     return Listing(
+        foto=prima_foto(it),
         source=SOURCE, source_id=str(sid),
         url=BASE + it["uri"] if str(it.get("uri", "")).startswith("/") else it.get("uri", ""),
         titolo=titolo, descrizione=it.get("description") or "",

@@ -132,3 +132,21 @@ def test_gemello_su_altro_portale_conta_venduto(tmp_path):
     df = calcola(st, cfg)
     riga = df[df["venduto_foto"]]
     assert len(riga) == 1 and set(riga.iloc[0]["fonti"]) == {aff.source, "subito"}
+
+
+def test_foto_dai_json_dei_portali():
+    from scout.scrapers.foto import prima_foto as pf
+    # Immobiliare (multimedia/photos con più formati: si prende il più piccolo utile)
+    imm = {"realEstate": {"id": 1, "properties": [{"multimedia": {"floorplans": [{"urls": {"small": "https://pwm.im-cdn.it/image/9/plan.jpg"}}],
+           "photos": [{"id": 5, "urls": {"large": "https://pwm.im-cdn.it/image/5/xxl.jpg", "small": "https://pwm.im-cdn.it/image/5/m-c.jpg"}}]}}]}}
+    assert pf(imm) == "https://pwm.im-cdn.it/image/5/m-c.jpg"
+    # Idealista / Casa.it: elenco di indirizzi
+    assert pf({"propertyCode": "9", "thumbnail": "https://img3.idealista.it/blur/WEB_LISTING/0/id.pro.it.image.master/aa/bb.jpg"}) \
+        == "https://img3.idealista.it/blur/WEB_LISTING/0/id.pro.it.image.master/aa/bb.jpg"
+    assert pf({"id": 3, "images": ["//images-1.casa.it/360x265/listing/abc.jpg"]}) == "https://images-1.casa.it/360x265/listing/abc.jpg"
+    # Subito: cdn_base_url senza estensione
+    assert pf({"urn": "x:1", "images": [{"cdn_base_url": "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/a1"}]}) \
+        .startswith("https://images.sbito.it/api/v1/sbt-ads-images-pro/images/a1")
+    # loghi dell'agenzia e testi non sono foto
+    assert pf({"agency": {"logo": "https://x/logo.png"}, "title": "Casa", "url": "https://www.immobiliare.it/annunci/1/"}) is None
+    assert pf({"images": []}) is None

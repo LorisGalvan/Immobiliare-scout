@@ -24,6 +24,7 @@ from pathlib import Path
 import requests
 
 from ..models import Listing
+from .foto import prima_foto
 from ..normalize import num, piano, si_no, stato
 from . import immobiliare
 
@@ -268,6 +269,7 @@ def a_listing(r: dict) -> Listing | None:
     prezzo = _g(r, "price.raw", "priceValue", "price")
     flags = ["portale: asta"] if contratto in ("auction", "asta") or "asta" in contratto else []
     return Listing(
+        foto=prima_foto(r),
         source=immobiliare.SOURCE, source_id=str(rid), url=str(url),
         titolo=str(_g(r, "title") or ""), descrizione=str(_g(r, "description") or ""),
         prezzo=prezzo if isinstance(prezzo, (int, float)) else num(prezzo),
