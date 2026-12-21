@@ -399,7 +399,8 @@ def _slug_comuni(cfg: dict) -> list[tuple[str, str]]:
 
 
 def _tipo_no(tipo: str | None) -> bool:
-    t = (tipo or "").lower()
+    # "trilocale con garage", "villa con posto auto": conta il tipo, non quello che c'è insieme
+    t = re.split(r"\b(?:con|e|più|piu|\+)\b", (tipo or "").lower())[0]
     return any(x in t for x in OKCASA_NO + ("attivit", "ufficio", "terreno", "box"))
 
 
@@ -924,6 +925,65 @@ def remax(cfg: dict, client) -> tuple[list[Listing], bool]:
     return list(tutti.values()), ok
 
 
+# ------------------------------------------------------------------ Borgo Trento Case
+BORGOTRENTO = "https://www.borgotrentoimmobiliare.it"
+
+
+def borgotrento_elenco(html: str, cfg: dict) -> tuple[list[Listing], int]:
+    """Elenco unico "residenziali in vendita": il comune è nell'indirizzo della scheda."""
+    per_slug = _comuni_per_slug(cfg)
+    out, n = [], 0
+    for art in BeautifulSoup(html, "lxml").select("article.property-item"):
+        a = art.select_one("h5 a[href]")
+        m = re.search(r"/residenziali-in-vendita/[a-z-]+/([a-z0-9-]+)/([a-z0-9-]+)/", a["href"] if a else "")
+        if not m:
+            continue
+        n += 1
+        titolo = a.get_text(" ", strip=True)
+        comune = per_slug.get(m.group(1))
+        if comune is None or _tipo_no(titolo) or _tipo_no(m.group(2)):
+            continue
+        meta = art.select_one(".content-meta")
+        mt = meta.get_text(" ", strip=True) if meta else ""
+        loc, bag = re.search(r"(\d+)\s*Local", mt), re.search(r"(\d+)\s*Bagn", mt)
+        img = re.search(r"url\(([^)]+)\)", (art.select_one(".content-image") or {}).get("style", "") if art.select_one(".content-image") else "")
+        via = re.sub(r"^(Appartamento|Villa|Casa|Attico|Bilocale|Trilocale|Quadrilocale|Monolocale|Rustico)\w*\s+", "", titolo, flags=re.I)
+        out.append(Listing(
+            source="borgotrento", source_id=m.group(2), url=a["href"], titolo=titolo,
+            prezzo=num((art.select_one(".content-price") or a).get_text(" ", strip=True).replace(",00", "")),
+            mq=num(re.search(r"([\d.]+)\s*m", mt).group(1)) if re.search(r"([\d.]+)\s*m", mt) else None,
+            locali=int(loc.group(1)) if loc else None, bagni=int(bag.group(1)) if bag else None,
+            agenzia="Borgo Trento Case", privato=False, indirizzo=_via_se_strada(via.split(",")[0].strip()),
+            coord_precise=False, comune=comune, tipologia=titolo.split(" ")[0].capitalize(),
+            foto=img.group(1) if img else None,
+        ))
+    return out, n
+
+
+def _via_se_strada(testo: str | None) -> str | None:
+    from ..doppioni import _TIPO_VIA
+    return testo if testo and _TIPO_VIA.match(testo) else None
+
+
+def borgotrento_scheda(html: str, l: Listing) -> Listing:
+    el = BeautifulSoup(html, "lxml").select_one("[class*=in-readAll]")
+    if el is not None and len(el.get_text(" ", strip=True)) > len(l.descrizione or ""):
+        l.descrizione = el.get_text(" ", strip=True)
+    return l
+
+
+def borgotrento(cfg: dict, client) -> tuple[list[Listing], bool]:
+    from .base import BloccatoError
+    try:
+        r = client.get(f"{BORGOTRENTO}/immobili/residenziali-in-vendita/")
+    except (BloccatoError, PermissionError, RuntimeError) as e:
+        log.error("Borgo Trento Case: %s", e)
+        return [], False
+    annunci, n = borgotrento_elenco(r.text, cfg)
+    log.info("Borgo Trento Case: %d in vendita, %d nei comuni seguiti", n, len(annunci))
+    return annunci, n > 0
+
+
 # ------------------------------------------------------------------ elenco dei lettori
 def get_agenzie(cfg: dict, chiave: str, default=None):
     return (cfg.get("agenzie") or {}).get(chiave, default)
@@ -939,6 +999,7 @@ LETTORI = {
     "tempocasa": (tempocasa, tempocasa_scheda, "Tempocasa"),
     "engel": (engel, engel_scheda, "Engel & Völkers"),
     "remax": (remax, lambda html, l: l, "RE/MAX"),
+    "borgotrento": (borgotrento, borgotrento_scheda, "Borgo Trento Case"),
 }
 
 

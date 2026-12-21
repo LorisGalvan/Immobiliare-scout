@@ -236,3 +236,18 @@ def test_remax():
     assert a.url == "https://class.remax.it/vendita-attico-mansarda/villafranca-di-verona/villafranca-di-verona-39181049-65"
     assert a.foto and a.agenzia.startswith("REMAX")
     assert A.remax_elenco(_html("remax_lista.html"), "Verona")[0] == []    # altro comune: niente
+
+
+def test_borgotrento(cfg):
+    annunci, n = A.borgotrento_elenco(_html("borgotrento_lista.html"), cfg)
+    assert n == 6 and len(annunci) == 3          # garage e Gazzo Veronese esclusi; "trilocale con garage" resta
+    a = next(x for x in annunci if x.source_id == "3-camere-av-06")
+    assert a.prezzo == 388000 and a.mq == 145 and a.locali == 3 and a.indirizzo == "via Generale Gaetano Giardino 6"
+    assert a.comune == "Verona" and a.foto
+    assert next(x for x in annunci if x.source_id == "1-camera-av1b").indirizzo is None   # "Come nuovo: ..." non è una via
+    assert A.borgotrento_scheda(_html("borgotrento_scheda.html"), a).descrizione.startswith("In un elegante palazzo")
+
+
+def test_tipo_con_garage():
+    assert not A._tipo_no("Come nuovo: trilocale ristrutturato con garage")
+    assert A._tipo_no("Garage doppio") and A._tipo_no("Locale commerciale con corte")

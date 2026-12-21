@@ -41,6 +41,7 @@ export const FONTE: Record<string, string> = {
   tempocasa: "Tempocasa",
   engel: "Engel & Völkers",
   remax: "RE/MAX",
+  borgotrento: "Borgo Trento Case",
   excel: "Storico Excel",
 };
 
