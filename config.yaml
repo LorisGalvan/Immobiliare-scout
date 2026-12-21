@@ -174,7 +174,9 @@ tecnocasa:
 # Siti delle singole agenzie e delle reti Gabetti, Dove.it, iad (gratis, nel giro del mattino): ognuno ha il suo lettore in
 # scout/scrapers/agenzie.py. Si legge tutto il sito e si tengono gli annunci dei comuni seguiti.
 agenzie:
-  siti: [rinaldi, piasente, okcasa, gabetti, dove, iad]
+  siti: [rinaldi, piasente, okcasa, gabetti, dove, iad, tempocasa, engel, remax]
+  tempocasa_provincia: verona    # https://tempocasa.it/it/vendita/verona (?page=N)
+  engel_negozi: [eb5d9af4]       # Engel & Völkers Verona City (ricerca per negozio)
   iad_provincia: verona-023      # https://www.iad-italia.it/annunci/verona-023/vendita
   max_pagine: 40
   max_schede_per_giro: 1000

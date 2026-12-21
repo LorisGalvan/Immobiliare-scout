@@ -16,6 +16,9 @@ def cfg():
 
 
 def _html(nome):
+    if (FIX / (nome + ".gz")).exists():        # pagine grandi salvate compresse
+        import gzip
+        return gzip.decompress((FIX / (nome + ".gz")).read_bytes()).decode("utf-8")
     return (FIX / nome).read_text(encoding="utf-8")
 
 
@@ -201,3 +204,35 @@ def test_foto_principale(cfg):
     for annunci in casi:
         assert annunci and all(a.foto and a.foto.startswith("https://") for a in annunci)
     assert casi[1][0].foto.endswith("/5097602/000__2-11.jpg")
+
+
+def test_tempocasa(cfg):
+    annunci, n = A.tempocasa_elenco(_html("tempocasa_lista.html"), cfg)
+    assert n == 12 and len(annunci) == 9                       # gli altri fuori dai comuni seguiti
+    a = annunci[0]
+    assert a.uid == "tempocasa:14636524" and a.comune == "Verona" and a.prezzo == 185000 and a.mq == 115
+    assert a.locali == 3 and a.bagni == 1 and a.indirizzo == "Via san marco, 90" and a.foto.startswith("https://cdn.tempocasa.com/")
+    assert a.url == "https://tempocasa.it/it/vendita/verona/verona/trilocale/14636524"
+    l = A.tempocasa_scheda(_html("tempocasa_scheda.html"), a)
+    assert round(l.lat, 3) == 45.441 and l.coord_precise and l.descrizione.startswith("Nella zona di Borgo Milano")
+
+
+def test_engel(cfg):
+    annunci, tot, n = A.engel_elenco(_html("engel_lista.html"), cfg)
+    assert tot == 48 and n == 23 and len(annunci) == 14        # commerciali e fuori zona esclusi
+    a = annunci[0]
+    assert a.uid == "engel:W-04CGHS" and a.comune == "Verona" and a.prezzo == 580000 and a.mq == 259
+    assert a.indirizzo == "Borgo Milano" and not a.coord_precise and a.foto.startswith("https://uploadcare.engelvoelkers.com/")
+    assert not any("commerciale" in x.titolo.lower() for x in annunci)
+    l = A.engel_scheda(_html("engel_scheda.html"), a)
+    assert l.descrizione.startswith("Villa Baietta")
+
+
+def test_remax():
+    annunci, pagine = A.remax_elenco(_html("remax_lista.html"), "Villafranca di Verona")
+    assert pagine == 1 and len(annunci) == 5
+    a = annunci[0]
+    assert a.uid == "remax:39181049-65" and a.prezzo == 830000 and a.mq == 277 and a.lat
+    assert a.url == "https://class.remax.it/vendita-attico-mansarda/villafranca-di-verona/villafranca-di-verona-39181049-65"
+    assert a.foto and a.agenzia.startswith("REMAX")
+    assert A.remax_elenco(_html("remax_lista.html"), "Verona")[0] == []    # altro comune: niente

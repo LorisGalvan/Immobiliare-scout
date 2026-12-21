@@ -683,6 +683,247 @@ def iad(cfg: dict, client) -> tuple[list[Listing], bool]:
     return list(tutti.values()), False
 
 
+# ------------------------------------------------------------------ Tempocasa
+TEMPOCASA = "https://tempocasa.it"
+
+
+def _comuni_per_slug(cfg: dict) -> dict[str, str]:
+    return {sl: n for n, sl in _slug_comuni(cfg)}
+
+
+def tempocasa_elenco(html: str, cfg: dict) -> tuple[list[Listing], int]:
+    """(annunci dei comuni seguiti, schede nella pagina). Elenco della provincia, 12 per pagina."""
+    s = BeautifulSoup(html, "lxml")
+    per_slug = _comuni_per_slug(cfg)
+    out, n = [], 0
+    for c in s.select("div.card.immobile-card"):
+        a = c.select_one("h5 a[href]") or c.select_one("a[href]")
+        m = re.search(r"/vendita/[a-z-]+/([a-z0-9-]+)/([a-z0-9-]+)/(\d+)", a["href"] if a else "")
+        if not m:
+            continue
+        n += 1
+        titolo = a.get_text(" ", strip=True)
+        comune = per_slug.get(m.group(1))
+        if comune is None or _tipo_no(titolo) or _tipo_no(m.group(2)):
+            continue
+        sk = {}
+        for x in c.select(".skill"):
+            alt = (x.find("img") or {}).get("alt", "") if x.find("img") else ""
+            sk[alt] = x.get_text(" ", strip=True)
+        via = c.select_one(".address-span")
+        via = via.get_text(" ", strip=True) if via else None
+        loc = c.select_one(".localita")
+        img = c.select_one("img.foto-card")
+        out.append(Listing(
+            source="tempocasa", source_id=m.group(3), url=TEMPOCASA + a["href"] if a["href"].startswith("/") else a["href"],
+            titolo=titolo + (f" - {loc.get_text(' ', strip=True)}" if loc else ""),
+            prezzo=num((c.select_one(".immobile-price") or a).get_text(" ", strip=True)),
+            mq=num(sk.get("superficie")), locali=int(num(sk["locali"])) if num(sk.get("locali")) else None,
+            bagni=int(num(sk["bagni"])) if num(sk.get("bagni")) else None, piano=piano(sk.get("piani")),
+            agenzia="Tempocasa", privato=False, indirizzo=via, coord_precise=False, comune=comune,
+            tipologia=m.group(2).replace("-", " ").capitalize(), foto=img.get("src") if img else None,
+        ))
+    return out, n
+
+
+def tempocasa_scheda(html: str, l: Listing) -> Listing:
+    """Scheda: punto della mappa (marker) e descrizione completa (dati strutturati)."""
+    m = re.search(r"Marker\(\{\s*position:\s*\{\s*lat:\s*(-?[\d.]+),\s*lng:\s*(-?[\d.]+)", html)
+    if m and 36 < float(m.group(1)) < 48:
+        l.lat, l.lon = float(m.group(1)), float(m.group(2))
+        l.coord_precise = bool(l.indirizzo and re.search(r"\d", l.indirizzo))
+    for sc in BeautifulSoup(html, "lxml").find_all("script", type="application/ld+json"):
+        try:
+            d = json.loads(sc.string or "")
+        except ValueError:
+            continue
+        if isinstance(d, dict) and d.get("@type") == "RealEstateListing" and d.get("description"):
+            l.descrizione = d["description"]
+    return l
+
+
+def tempocasa(cfg: dict, client) -> tuple[list[Listing], bool]:
+    from .base import BloccatoError
+    prov = get_agenzie(cfg, "tempocasa_provincia", "verona")
+    tutti: dict[str, Listing] = {}
+    for page in range(1, int(get_agenzie(cfg, "max_pagine", 40)) + 1):
+        try:
+            r = client.get(f"{TEMPOCASA}/it/vendita/{prov}" + (f"?page={page}" if page > 1 else ""))
+        except (BloccatoError, PermissionError, RuntimeError) as e:
+            log.error("Tempocasa: %s", e)
+            return list(tutti.values()), False
+        annunci, n = tempocasa_elenco(r.text, cfg)
+        log.info("Tempocasa pag %d: %d annunci, %d nei comuni seguiti", page, n, len(annunci))
+        if n == 0:
+            return list(tutti.values()), page > 1
+        for a in annunci:
+            tutti[a.source_id] = a
+    return list(tutti.values()), False
+
+
+# ------------------------------------------------------------------ Engel & Völkers
+ENGEL = "https://www.engelvoelkers.com"
+ENGEL_RICERCA = (ENGEL + "/it/it/propertysearch?businessArea[]=residential&currency=EUR&marketCountryCode=it"
+                 "&masterDataShopIds[]={shop}&measurementSystem=metric&normalizedStatuses[]=ACTIVE"
+                 "&propertyMarketingType[]=sale&sortingOptions[]=PUBLISHED_AT_DESC")
+
+
+def _next_data(html: str) -> dict:
+    el = BeautifulSoup(html, "lxml").find("script", id="__NEXT_DATA__")
+    try:
+        return json.loads(el.string)
+    except (AttributeError, TypeError, ValueError):
+        return {}
+
+
+def engel_elenco(html: str, cfg: dict) -> tuple[list[Listing], int | None, int]:
+    """(annunci dei comuni seguiti, annunci totali della ricerca, schede nella pagina)."""
+    qs = (((_next_data(html).get("props") or {}).get("pageProps") or {}).get("dehydratedState") or {}).get("queries") or []
+    dati = next((q["state"]["data"] for q in qs if isinstance((q.get("state") or {}).get("data"), dict)
+                 and "listings" in q["state"]["data"]), None)
+    if dati is None:
+        return [], None, 0
+    out = []
+    righe = dati.get("listings") or []
+    for x in righe:
+        r = (x or {}).get("listing") or {}
+        titolo = ((r.get("profile") or {}).get("title") or "").strip()
+        if r.get("businessArea") != "residential" or r.get("propertyMarketingType") != "sale" or _tipo_no(titolo) \
+                or "commercial" in titolo.lower():
+            continue
+        comp = {c.get("placeType"): c.get("text") for c in r.get("addressComponents") or [] if isinstance(c, dict)}
+        comune = comune_del_luogo(comp.get("locality"), cfg, esatto=True)
+        if comune is None:
+            continue
+        rng = lambda d: (d or {}).get("min") if isinstance(d, dict) else None
+        img = (r.get("uploadCareImageIds") or [None])[0]
+        out.append(Listing(
+            source="engel", source_id=str(r.get("displayId") or r.get("id")), url=f"{ENGEL}/it/it/exposes/{r.get('id')}",
+            titolo=titolo + (f" - {comp['neighborhood']}" if comp.get("neighborhood") else ""),
+            prezzo=num(rng((r.get("price") or {}).get("salesPrice"))), mq=num(rng((r.get("area") or {}).get("totalSurface"))),
+            locali=int(rng(r.get("rooms"))) if rng(r.get("rooms")) else None,
+            bagni=int(rng(r.get("bathrooms"))) if rng(r.get("bathrooms")) else None,
+            agenzia=f"Engel & Völkers ({r.get('shopName')})" if r.get("shopName") else "Engel & Völkers",
+            privato=False, indirizzo=comp.get("neighborhood"), coord_precise=False, comune=comune,
+            tipologia={"apartment": "Appartamento", "house": "Casa indipendente"}.get(str(r.get("propertyType")),
+                                                                                    r.get("propertyType")),
+            foto=f"https://uploadcare.engelvoelkers.com/{img}/" if img else None,
+        ))
+    tot = dati.get("listingsTotal")
+    return out, tot if isinstance(tot, int) else None, len(righe)
+
+
+def engel_scheda(html: str, l: Listing) -> Listing:
+    t = json.dumps(_next_data(html))
+    d = re.search(r'"description": ("(?:[^"\\]|\\.)*")', t)
+    if d:
+        testo = BeautifulSoup(json.loads(d.group(1)), "lxml").get_text(" ", strip=True)
+        if len(testo) > len(l.descrizione or ""):
+            l.descrizione = testo
+    return l
+
+
+def engel(cfg: dict, client) -> tuple[list[Listing], bool]:
+    from .base import BloccatoError
+    tutti: dict[str, Listing] = {}
+    ok = True
+    for shop in get_agenzie(cfg, "engel_negozi", ["eb5d9af4"]) or []:
+        visti = 0
+        for page in range(1, 30):
+            url = ENGEL_RICERCA.format(shop=shop) + (f"&page={page}" if page > 1 else "")
+            try:
+                r = client.get(url)
+            except (BloccatoError, PermissionError, RuntimeError) as e:
+                log.error("Engel & Völkers: %s", e)
+                return list(tutti.values()), False
+            annunci, tot, n = engel_elenco(r.text, cfg)
+            if tot is None:
+                ok = False
+                break
+            visti += n
+            for a in annunci:
+                tutti[a.source_id] = a
+            if n == 0 or visti >= tot:
+                break
+    log.info("Engel & Völkers: %d annunci nei comuni seguiti", len(tutti))
+    return list(tutti.values()), ok
+
+
+# ------------------------------------------------------------------ RE/MAX
+REMAX = "https://www.remax.it"
+
+
+def remax_elenco(html: str, comune: str) -> tuple[list[Listing], int | None]:
+    """(annunci residenziali in vendita del comune, pagine totali)."""
+    f = next_flight(html)
+    if not f:
+        return [], None
+    url_per_codice = {}
+    for u in re.findall(r'https://[a-z0-9-]+\.remax\.it/vendita-[^"\\\s]+', html + f):
+        m = re.search(r"-(\d+-\d+)$", u)
+        if m:
+            url_per_codice.setdefault(m.group(1), u)
+    dec = json.JSONDecoder()
+    out, visti = [], set()
+    for m in re.finditer(r'\{"property":\{"id"', f):
+        try:
+            p = dec.raw_decode(f[m.start():])[0]["property"]
+        except (ValueError, KeyError):
+            continue
+        if p.get("id") in visti:
+            continue
+        visti.add(p.get("id"))
+        if p.get("contractType") != "vendita" or p.get("macroCategory") != "residenziale" or p.get("isSold") \
+                or _tipo_no(p.get("propertyType")) or _piano(p.get("city")) != _piano(comune):
+            continue
+        via = (p.get("address") or "").strip() or None
+        lat, lon = num(p.get("latitude")), num(p.get("longitude"))
+        code = str(p.get("code"))
+        out.append(Listing(
+            source="remax", source_id=code, url=url_per_codice.get(code) or f"{REMAX}/vendita-case/{slug_semplice(comune)}",
+            titolo=f"{str(p.get('propertyType') or '').replace('_', ' ').capitalize()} - {p.get('neighborhood') or comune}",
+            prezzo=num(p.get("price")), mq=num(p.get("totalArea")),
+            locali=int(p["rooms"]) if isinstance(p.get("rooms"), (int, float)) else None,
+            bagni=int(p["bathrooms"]) if isinstance(p.get("bathrooms"), (int, float)) else None,
+            piano=piano(p.get("floor")), agenzia=p.get("agencyName") or "RE/MAX", privato=False,
+            indirizzo=via, lat=lat, lon=lon, coord_precise=bool(lat and lon and via and re.search(r"\d", via)),
+            comune=comune, tipologia=str(p.get("propertyType") or "").replace("_", " ").capitalize() or None,
+            foto=p.get("mainPhotoUrl"), data_pubblicazione=str(p.get("publishedAt") or "")[:10] or None,
+        ))
+    pag = re.search(r'"totalPages":(\d+)', f)
+    return out, int(pag.group(1)) if pag else 1
+
+
+def slug_semplice(nome: str) -> str:
+    from ..territori import slug
+    return slug(nome)
+
+
+def remax(cfg: dict, client) -> tuple[list[Listing], bool]:
+    from .base import BloccatoError
+    tutti, ok = {}, True
+    for nome, sl in _slug_comuni(cfg):
+        page, tot = 1, 1
+        while page <= tot and page <= 20:
+            try:
+                r = client.get(f"{REMAX}/vendita-case/{sl}" + (f"?page={page}" if page > 1 else ""))
+            except (BloccatoError, PermissionError, RuntimeError) as e:
+                log.error("RE/MAX: %s", e)
+                return list(tutti.values()), False
+            if r.status_code == 404:
+                break
+            annunci, tp = remax_elenco(r.text, nome)
+            if tp is None:
+                ok = False
+                break
+            tot = tp
+            for a in annunci:
+                tutti[a.source_id] = a
+            page += 1
+    log.info("RE/MAX: %d annunci", len(tutti))
+    return list(tutti.values()), ok
+
+
 # ------------------------------------------------------------------ elenco dei lettori
 def get_agenzie(cfg: dict, chiave: str, default=None):
     return (cfg.get("agenzie") or {}).get(chiave, default)
@@ -695,11 +936,14 @@ LETTORI = {
     "gabetti": (gabetti, lambda html, l: l, "Gabetti"),
     "dove": (dove, dove_scheda, "Dove.it"),
     "iad": (iad, iad_scheda, "iad"),
+    "tempocasa": (tempocasa, tempocasa_scheda, "Tempocasa"),
+    "engel": (engel, engel_scheda, "Engel & Völkers"),
+    "remax": (remax, lambda html, l: l, "RE/MAX"),
 }
 
 
 # siti con il punto della mappa nella scheda: si rilegge la scheda finché la posizione non è precisa
-CON_MAPPA = {"rinaldi", "okcasa", "dove"}
+CON_MAPPA = {"rinaldi", "okcasa", "dove", "tempocasa"}
 
 
 def arricchisci(client, l: Listing) -> Listing:
