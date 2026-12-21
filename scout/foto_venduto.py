@@ -91,6 +91,12 @@ def controlla(cfg: dict, storage: Storage, lettore=None, scarica=None) -> dict:
             r = sess.get(url, timeout=20)
             r.raise_for_status()
             return r.content
+    from collections import Counter
+    from urllib.parse import urlparse
+
+    from .scrapers.foto import url_scaricabile
+    errori_host: Counter = Counter()
+    esempio: dict[str, str] = {}
     conf = float(get(cfg, "foto_venduto.sicurezza_min", 0.5))
     minuti = float(get(cfg, "foto_venduto.minuti_max", 25))
     inizio = time.time()
@@ -99,10 +105,12 @@ def controlla(cfg: dict, storage: Storage, lettore=None, scarica=None) -> dict:
             log.info("foto 'VENDUTO': tempo finito, le altre foto al prossimo giro")
             break
         try:
-            testi = lettore.leggi(scarica(r["foto"]))
+            testi = lettore.leggi(scarica(url_scaricabile(r["foto"])))
         except Exception as e:  # noqa: BLE001 - una foto che non si scarica non ferma il giro
             esito["errori"] += 1
-            log.debug("foto non letta %s: %s", r["foto"], e)
+            host = urlparse(r["foto"]).netloc
+            errori_host[host] += 1
+            esempio.setdefault(host, f"{type(e).__name__}: {str(e)[:120]}")
             continue
         parola = scritta_venduto(testi, conf)
         prima = storage.conn.execute("SELECT venduto_foto FROM annunci WHERE uid=?", (r["uid"],)).fetchone()
@@ -114,6 +122,8 @@ def controlla(cfg: dict, storage: Storage, lettore=None, scarica=None) -> dict:
         if parola:
             esito["vendute"].append((r["uid"], parola))
     storage.commit()
+    for host, n in errori_host.most_common(8):
+        log.warning("foto 'VENDUTO': %d foto non scaricate da %s (es. %s)", n, host, esempio[host])
     log.info("foto 'VENDUTO': controllate %d foto (%d non scaricate), trovate %d con la scritta: %s",
              esito["controllate"], esito["errori"], len(esito["vendute"]),
              ", ".join(f"{u} ({p})" for u, p in esito["vendute"][:20]))

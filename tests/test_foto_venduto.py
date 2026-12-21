@@ -150,3 +150,18 @@ def test_foto_dai_json_dei_portali():
     # loghi dell'agenzia e testi non sono foto
     assert pf({"agency": {"logo": "https://x/logo.png"}, "title": "Casa", "url": "https://www.immobiliare.it/annunci/1/"}) is None
     assert pf({"images": []}) is None
+
+
+def test_subito_senza_formato(tmp_path):
+    from scout.scrapers.foto import url_scaricabile
+    base = "https://images.sbito.it/api/v1/sbt-ads-images-pro/images/ef/ef3164d2"
+    assert url_scaricabile(base) == base + "?rule=gallery-mobile-1x-auto"
+    assert url_scaricabile(base + "?rule=fullscreen-1x-auto") == base + "?rule=fullscreen-1x-auto"
+    assert url_scaricabile("https://cdn/x.jpg") == "https://cdn/x.jpg"
+    # le foto già in archivio senza formato si scaricano col formato giusto
+    cfg, zone, st, ann = _base(tmp_path)
+    ann[0].foto = base
+    st.upsert(ann)
+    chiesti = []
+    controlla(cfg, st, LettoreFinto(), lambda u: chiesti.append(u) or b"CUCINA")
+    assert chiesti == [base + "?rule=gallery-mobile-1x-auto"]
