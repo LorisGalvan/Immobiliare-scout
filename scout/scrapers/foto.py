@@ -18,12 +18,20 @@ _FORMATI = ("card", "medium", "small", "thumbnail", "thumb", "m", "md", "large",
             "uri", "href", "original")
 
 
+def url_scaricabile(url: str) -> str:
+    """Le foto di Subito senza formato rispondono "400": serve ``?rule=`` (prova del 21/12/2026:
+    gallery-mobile-1x-auto = 388 px, abbastanza per leggere la scritta)."""
+    if "images.sbito.it" in url and "rule=" not in url:
+        return url.split("?")[0] + "?rule=gallery-mobile-1x-auto"
+    return url
+
+
 def _url(v) -> str | None:
     if isinstance(v, str):
         s = v.strip()
         if s.startswith("//"):
             s = "https:" + s
-        return s if _URL_IMG.search(s) and not _SALTA.search(s.rsplit("/", 1)[-1]) else None
+        return url_scaricabile(s) if _URL_IMG.search(s) and not _SALTA.search(s.rsplit("/", 1)[-1]) else None
     return None
 
 
@@ -42,7 +50,7 @@ def _cerca(v, prof: int, dentro: bool) -> str | None:
                 if (u := _url(v.get(k))):
                     return u
             if isinstance(v.get("cdn_base_url"), str):        # Subito
-                return v["cdn_base_url"] + "?rule=gallery-desktop-1x-auto"
+                return url_scaricabile(v["cdn_base_url"])
         for k, x in v.items():
             if _SALTA.search(str(k)):
                 continue
