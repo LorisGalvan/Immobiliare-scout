@@ -12,6 +12,7 @@ import re
 
 from ..geo.geocode import estrai_indirizzo
 from ..models import Listing
+from .foto import prima_foto
 from ..normalize import num, piano, si_no, stato
 from .base import BloccatoError, PoliteClient, fasce_prezzo, next_data, walk
 
@@ -84,6 +85,7 @@ def parse_item(item: dict) -> Listing | None:
     data = data[:10] if isinstance(data, str) and re.match(r"\d{4}-\d{2}-\d{2}", data) else None
     asc_raw = _val(feats, "/elevator", "value")
     return Listing(
+        foto=prima_foto(item),
         source=SOURCE, source_id=sid, url=url, titolo=titolo, descrizione=body,
         prezzo=prezzo, mq=mq,
         piano=piano(_val(feats, "/floor", "value")),

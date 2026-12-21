@@ -17,6 +17,7 @@ import re
 import requests
 
 from ..models import Listing
+from .foto import prima_foto
 from ..normalize import num
 from .apify_immobiliare import ApifyErrore, _g, esegui_actor, token
 
@@ -71,6 +72,7 @@ def a_listing(r: dict) -> Listing | None:
     if mq and _g(r, "squareFeet") and not _g(r, "squareMeters"):
         mq = round(mq * 0.0929, 1)                               # l'actor può restituire piedi quadrati
     return Listing(
+        foto=prima_foto(r),
         source=SOURCE, source_id=str(rid),
         url=str(_g(r, "url", "listingUrl") or f"https://www.facebook.com/marketplace/item/{rid}/"),
         titolo=titolo, descrizione=descr, prezzo=prezzo, mq=mq,

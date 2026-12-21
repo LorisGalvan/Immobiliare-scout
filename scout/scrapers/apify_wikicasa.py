@@ -14,6 +14,7 @@ import re
 import requests
 
 from ..models import Listing
+from .foto import prima_foto
 from ..normalize import num
 from .apify_immobiliare import ApifyErrore, _g, esegui_actor, token
 
@@ -73,6 +74,7 @@ def a_listing(r: dict) -> Listing | None:
     if privato:
         nome_ag = None
     return Listing(
+        foto=prima_foto(r),
         source=SOURCE, source_id=str(rid), url=url or f"{BASE}/annuncio/{rid}",
         titolo=str(_g(r, "title") or " ".join(str(x) for x in (_g(r, "typology_name", "typology"), _g(r, "zone_name")) if x)),
         descrizione=str(_g(r, "description") or ""), prezzo=prezzo,
