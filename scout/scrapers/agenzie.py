@@ -122,7 +122,7 @@ def rinaldi_elenco(html: str, cfg: dict) -> tuple[list[Listing], int]:
             descrizione=(art.select_one(".detail p").get_text(" ", strip=True) if art.select_one(".detail p") else ""),
             prezzo=prezzo, bagni=int(bagni.group(1)) if bagni else None,
             agenzia="Rinaldi Case", privato=False, indirizzo=luogo, coord_precise=False,
-            tipologia=tipo or None, comune=comune,
+            tipologia=tipo or None, comune=comune, foto=_img(art.select_one("figure") or art),
         ))
     return out, n
 
@@ -205,6 +205,27 @@ def _campo_js(blocco: str, nome: str):
     return None if v == "null" else True if v == "!0" else False if v == "!1" else float(v)
 
 
+def _img(el) -> str | None:
+    """Indirizzo della prima foto dentro una scheda dell'elenco (per il controllo "VENDUTO")."""
+    i = el.find("img") if el is not None else None
+    if i is None:
+        return None
+    u = i.get("data-src") or i.get("data-lazy-src") or i.get("src") or ""
+    return u if u.startswith("http") else None
+
+
+def _prima(lista) -> str | None:
+    if isinstance(lista, list):
+        for x in lista:
+            if isinstance(x, str) and x.startswith("http"):
+                return x
+            if isinstance(x, dict):
+                u = x.get("url") or x.get("src") or x.get("medium") or x.get("large")
+                if isinstance(u, str) and u.startswith("http"):
+                    return u
+    return None
+
+
 def piasente_elenco(html: str, cfg: dict) -> tuple[list[Listing], int]:
     out, n, visti = [], 0, set()
     for m in _PIASENTE_RE.finditer(html):
@@ -223,6 +244,7 @@ def piasente_elenco(html: str, cfg: dict) -> tuple[list[Listing], int]:
         rif = _campo_js(b, "codice_agenzia")
         lat, lon = _campo_js(b, "lat"), _campo_js(b, "lng")
         ind = _campo_js(b, "indirizzo")
+        fm = re.match(r',immagini:(?:\$R\[\d+\]=)?\["([^"]+)"', html[m.end():m.end() + 400])
         out.append(Listing(
             source="piasente", source_id=sid, url=f"{PIASENTE}/immobili/{sid}",
             titolo=f"{_campo_js(b, 'titolo') or tipo}" + (f" (rif. {rif})" if rif else ""),
@@ -231,7 +253,7 @@ def piasente_elenco(html: str, cfg: dict) -> tuple[list[Listing], int]:
             bagni=int(_campo_js(b, "bagni")) if _campo_js(b, "bagni") else None,
             agenzia="Immobiliare Piasente", privato=False, indirizzo=ind,
             lat=lat, lon=lon, coord_precise=bool(lat and lon and ind),
-            tipologia=tipo.capitalize() or None, comune=comune,
+            tipologia=tipo.capitalize() or None, comune=comune, foto=fm.group(1) if fm else None,
         ))
     return out, n
 
@@ -317,7 +339,7 @@ def okcasa_elenco(html: str, cfg: dict) -> tuple[list[Listing], list[str]]:
             mq=mq if mq and mq > 5 else None,
             bagni=int(num(resto[1])) if len(resto) > 1 and num(resto[1]) else None,
             agenzia="OK CASA web Italia", privato=False, coord_precise=False,
-            tipologia=tipo or None, comune=comune,
+            tipologia=tipo or None, comune=comune, foto=_img(art),
         ))
     return out, ids
 
@@ -425,7 +447,7 @@ def gabetti_elenco(html: str, comune: str) -> tuple[list[Listing], int | None]:
             bagni=int(r["bathrooms"]) if isinstance(r.get("bathrooms"), (int, float)) else None,
             agenzia="Gabetti", privato=False, indirizzo=via, lat=lat, lon=lon,
             coord_precise=bool(lat and lon and via and re.search(r"\d", via or "")),
-            tipologia=r.get("type"), comune=comune,
+            tipologia=r.get("type"), comune=comune, foto=_prima(r.get("images")),
         ))
     return out, pagine if isinstance(pagine, int) else None
 
@@ -485,6 +507,7 @@ def dove_elenco(html: str, comune: str, slug_comune: str | None = None) -> tuple
             piano=piano(hl.get("piano")), agenzia="Dove.it", privato=False,
             indirizzo=via, coord_precise=False, comune=comune,
             tipologia=(r.get("title") or "").split(" ")[0] or None,
+            foto=(r.get("coverImageSet") or {}).get("medium") or (r.get("coverImageSet") or {}).get("large"),
             data_pubblicazione=str(r.get("publishedAt") or "")[:10] or None,
         ))
     return out, p.get("totalPages") if isinstance(p.get("totalPages"), int) else None
@@ -595,6 +618,7 @@ def iad_elenco(html: str, cfg: dict) -> tuple[list[Listing], int]:
             agenzia="iad Italia", privato=False, coord_precise=False, comune=comune,
             tipologia={"apartment": "Appartamento", "house": "Casa indipendente", "villa": "Villa"}.get(
                 str(r.get("propertyType")), str(r.get("propertyType") or "") or None),
+            foto=_prima(r.get("photos")),
         ))
     return out, n
 
