@@ -38,6 +38,10 @@ export const FONTE: Record<string, string> = {
   gabetti: "Gabetti",
   dove: "Dove.it",
   iad: "iad",
+  tempocasa: "Tempocasa",
+  engel: "Engel & Völkers",
+  remax: "RE/MAX",
+  borgotrento: "Borgo Trento Case",
   excel: "Storico Excel",
 };
 
