@@ -1,0 +1,13 @@
+ltc_p3 https://www.latuacasaverona.it/it/immobili-in-vendita?=&page=3
+ltc_s2 https://www.latuacasaverona.it/it/spazioso-quadrilocale-su-due-livelli-4039
+mav_robots https://www.mavins.it/robots.txt
+mav_c https://www.mavins.it/cerca
+mav_d https://www.mavins.it/annunci
+mav_e https://www.mavins.it/vendita/verona
+ip_robots https://immobilplace.com/robots.txt
+ip_sm https://immobilplace.com/sitemap.xml
+ip_ag https://immobilplace.com/agenzia-di-verona
+pc_robots https://www.primacasa.it/robots.txt
+pc_ag1 https://www.primacasa.it/it/agenzia/18/verona/castel-d-azzano/castello-case-di-b-c.html
+pc_ag2 https://www.primacasa.it/it/agenzia/9/verona/verona/venezia-case-s-n-c.html
+pc_sch https://www.primacasa.it/it/immobili/486741/residenziale-vendita/verona/sona/lugagnano/appartamento.html
