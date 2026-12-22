@@ -1,1 +1,2 @@
-pc_dummy https://www.primacasa.it/it/i/agenzie.html
+ip_s1 https://immobilplace.com/immobili/ampio-appartamento-a-verona
+ip_s2 https://immobilplace.com/immobili/splendida-villetta-a-schiera-in-vendita-a-lugagnano-di-sona
