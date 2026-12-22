@@ -18,6 +18,7 @@ from .mappa import mappa_analisi
 from .models import Listing
 from .doppioni import _TIPO_VIA
 from . import telefono
+from . import verifica_rimossi
 from .scrapers import browser, apify_facebook, apify_immobiliare, apify_portali, apify_subito, apify_wikicasa, agenzie, casa, idealista, immobiliare, pvp, subito, tecnocasa
 from .scrapers.base import PoliteClient
 from .storage import Storage
@@ -64,7 +65,7 @@ def assegna_zone(listings: list[Listing], zone: MicrozoneSet, cfg: dict, geocode
 
 
 def ingest(cfg, storage: Storage, listings: list[Listing], zone: MicrozoneSet,
-           fonte: str, completa: bool | dict[str, bool]) -> dict:
+           fonte: str, completa: bool | dict[str, bool], verifica=None) -> dict:
     """``completa``: vero/falso per il comune principale, oppure {comune: completa} quando la ricerca
     ha toccato più comuni. Gli annunci non più visti si segnano come rimossi solo nei comuni
     letti per intero, così un giro su un solo comune non tocca gli altri."""
@@ -83,7 +84,8 @@ def ingest(cfg, storage: Storage, listings: list[Listing], zone: MicrozoneSet,
         visti = {l.uid for l in listings if norm(l.comune) == norm(comune)}
         if ok and visti:
             rimossi += storage.segna_rimossi(fonte, visti, comune=comune, principale=princ,
-                                             max_pct=float(get(cfg, "rimossi.max_pct", 40)))
+                                             max_pct=float(get(cfg, "rimossi.max_pct", 40)),
+                                             verifica=verifica)
     tutto = bool(per_comune) and all(per_comune.values())
     storage.log_esecuzione(fonte, len(listings), len(stats["nuovi"]), len(stats["ribassi"]),
                            len(rimossi), tutto)
@@ -136,6 +138,21 @@ def _scrape_comune(sito: str, c: dict, client: PoliteClient, zone: MicrozoneSet,
         log.warning("sito sconosciuto: %s", sito)
         return None
     return res, sum(client.blocchi.values()) == blocchi_prima and len(res) > 0
+
+
+def _verificatore(cfg, sito: str, cli):
+    """Per i siti in cui la pagina di un annuncio tolto risponde 404/410 (Subito): prima di segnare
+    come rimossi gli annunci spariti dalla ricerca se ne apre la pagina (vedi verifica_rimossi)."""
+    if sito != "subito" or not get(cfg, "rimossi.verifica_pagine", True):
+        return None
+
+    def verifica(candidati: dict[str, str]) -> set[str]:
+        tenere, spiega = verifica_rimossi.da_tenere(
+            candidati, lambda url: verifica_rimossi.stato_pagina(cli, url),
+            max_tutti=int(get(cfg, "rimossi.verifica_max", 40)), campione=int(get(cfg, "rimossi.campione", 15)))
+        (log.warning if len(tenere) > len(candidati) / 2 else log.info)("%s: %s", sito, spiega)
+        return tenere
+    return verifica
 
 
 def scrape_tutto(cfg, storage: Storage, zone: MicrozoneSet, siti: list[str] | None = None,
@@ -242,7 +259,8 @@ def scrape_tutto(cfg, storage: Storage, zone: MicrozoneSet, siti: list[str] | No
             continue
         if sito == "tecnocasa":
             _schede_tecnocasa(cfg, storage, cli, res_tutti)
-        risultati[sito] = ingest(cfg, storage, res_tutti, zone, SITI_APIFY.get(sito, sito), per_comune)
+        risultati[sito] = ingest(cfg, storage, res_tutti, zone, SITI_APIFY.get(sito, sito), per_comune,
+                                 verifica=_verificatore(cfg, sito, cli))
         if sito == "immobiliare" and get(cfg, "scraping.scarica_dettaglio", True):
             _dettagli_immobiliare(cfg, storage, cli, res_tutti)
     if tel_client:

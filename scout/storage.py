@@ -88,13 +88,14 @@ class Storage:
 
     def segna_rimossi(self, source: str, visti: set[str], giorno: str | None = None,
                       comune: str | None = None, principale: str | None = None,
-                      max_pct: float | None = None, min_n: int = 20) -> list[str]:
+                      max_pct: float | None = None, min_n: int = 20, verifica=None) -> list[str]:
         """Da chiamare solo se lo scraping della fonte è stato completo.
         Con ``comune`` tocca solo gli annunci di quel comune (quelli senza comune contano come ``principale``).
         ``max_pct``: se in un colpo sparirebbe più di questa percentuale degli annunci attivi (e almeno
-        ``min_n``), il giro è sospetto (filtri cambiati, sito a metà) e non si segna nessuno."""
+        ``min_n``), il giro è sospetto (filtri cambiati, sito a metà) e non si segna nessuno.
+        ``verifica``: funzione {uid: url} -> uid da lasciare attivi (pagina ancora online o senza risposta)."""
         giorno = giorno or oggi()
-        rows = self.conn.execute("SELECT uid, comune FROM annunci WHERE source=? AND attivo=1", (source,)).fetchall()
+        rows = self.conn.execute("SELECT uid, comune, url FROM annunci WHERE source=? AND attivo=1", (source,)).fetchall()
         if comune:
             from .territori import norm
             rows = [r for r in rows if norm(r["comune"] or principale or comune) == norm(comune)]
@@ -105,6 +106,10 @@ class Storage:
                 "%s%s: spariti %d annunci su %d attivi (oltre il %g%%): giro sospetto, non li segno come rimossi",
                 source, f" ({comune})" if comune else "", len(rimossi), len(rows), max_pct)
             return []
+        if verifica is not None and rimossi:
+            url = {r["uid"]: r["url"] for r in rows}
+            tenere = verifica({u: url[u] for u in rimossi})
+            rimossi = [u for u in rimossi if u not in tenere]
         self.conn.executemany("UPDATE annunci SET attivo=0, removed_at=? WHERE uid=?",
                               [(giorno, u) for u in rimossi])
         self.conn.commit()

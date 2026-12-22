@@ -105,6 +105,10 @@ def main(argv=None):
     p.add_argument("file", nargs="?", default="web/public/demo.json")
 
     sub.add_parser("stato", help="statistiche del database")
+    p = sub.add_parser("ricontrolla-rimossi", help="riapre la pagina degli annunci rimossi di recente: "
+                       "quelli ancora online tornano attivi")
+    p.add_argument("--fonte", default="subito")
+    p.add_argument("--giorni", type=int, default=7, help="rimossi negli ultimi N giorni")
     p = sub.add_parser("controllo-zone", help="elenca gli annunci con la zona da verificare (non modifica nulla)")
     p.add_argument("--uid", nargs="*", default=[], help="mostra i dettagli di questi annunci (es. wikicasa:31363581)")
     p = sub.add_parser("test-alert", help="invia un messaggio di prova su Telegram/email")
@@ -324,6 +328,19 @@ def _esegui(a, cfg, log):
         r = analizza_e_esporta(cfg, st, zone, alert=False)
         print(esporta_json(a.file, costruisci_payload(cfg, st, r, zone, "demo")))
 
+    elif a.cmd == "ricontrolla-rimossi":
+        import datetime as dt
+        from .scrapers import browser
+        from .scrapers.base import PoliteClient
+        from .verifica_rimossi import ripristina
+        client = PoliteClient(cfg)
+        if a.fonte == "subito" and browser.disponibile():
+            client = browser.BrowserClient(cfg, client)   # Subito rifiuta le richieste semplici da GitHub
+        dal = (dt.date.today() - dt.timedelta(days=a.giorni)).isoformat()
+        try:
+            ripristina(Storage(resolve(cfg, cfg["database"])), client, a.fonte, dal)
+        finally:
+            getattr(client, "chiudi", lambda: None)()
     elif a.cmd == "stato":
         st = Storage(resolve(cfg, cfg["database"]))
         for row in st.conn.execute("SELECT source, SUM(attivo) attivi, COUNT(*) totali, "
