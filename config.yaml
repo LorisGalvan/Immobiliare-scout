@@ -343,6 +343,12 @@ controllo_zona:
 # segna nessuno.
 rimossi:
   max_pct: 40
+  # Subito: prima di segnare come rimosso un annuncio sparito dalla ricerca se ne apre la pagina
+  # (404/410 = tolto davvero). Oltre verifica_max spariti si controlla un campione: se molti sono
+  # ancora online la lettura era incompleta e non si segna nessuno (scout/verifica_rimossi.py)
+  verifica_pagine: true
+  verifica_max: 40
+  campione: 15
 
 # annunci con la scritta "VENDUTO" (o SOLD, COMPROMESSO) sulla foto principale: fuori dalle mediane,
 # dentro i Trend vendite. Lettura gratuita con EasyOCR sul computer di GitHub (vedi scout/foto_venduto.py)

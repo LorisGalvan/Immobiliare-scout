@@ -97,7 +97,7 @@ def test_con_telefono_usa_il_browser_e_segna_parziale(monkeypatch, tmp_path):
         visti.append((sito, cli.proxy, c["scraping"]["max_pagine"]))
         return [casa.Listing(source=sito, source_id="1", url="")], True
 
-    def finto_ingest(cfg, storage, res, zone, fonte, per_comune):
+    def finto_ingest(cfg, storage, res, zone, fonte, per_comune, verifica=None):
         completi[fonte] = per_comune
         return {}
 

@@ -209,4 +209,4 @@ class ArchivioCloud:
 # comandi che leggono l'archivio, e quelli che lo modificano (e quindi lo ricaricano online)
 COMANDI_LETTURA = {"stato", "esporta-json", "controllo-zone", "stima-costo"}
 COMANDI_MODIFICA = {"zone-importa-excel", "zone-rinomina", "scrape", "importa-html", "importa-csv",
-                    "analizza", "run"}
+                    "analizza", "run", "ricontrolla-rimossi"}

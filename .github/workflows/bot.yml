@@ -39,6 +39,7 @@ on:
           - "Apify: Subito (circa 2-5 $)"
           - "solo microzone dei comuni nuovi (gratis, nessuna raccolta)"
           - "controllo zone degli annunci (gratis, non modifica nulla)"
+          - "ricontrolla annunci Subito tolti di recente (gratis, rimette quelli ancora online)"
           - "diagnosi Apify (gratis: log di esecuzioni e campi degli actor, nella casella siti)"
       comuni:
         description: "Quali comuni (i giri Apify costano in proporzione)"
@@ -309,6 +310,10 @@ jobs:
             # DataDome e Cloudflare): fuori dal giro di ogni giorno, restano provabili con "prova telefono"
             # + avvisi email delle ricerche salvate su quei portali (docs/AVVISI_EMAIL.md)
             "raccolta gratuita"*) SITI="subito,tecnocasa,agenzie,pvp,email" ;;
+            "ricontrolla annunci"*)
+              python -m playwright install --with-deps chromium > /dev/null || echo "::warning::Browser non installato"
+              python -m scout ricontrolla-rimossi --fonte subito --giorni 7
+              exit 0 ;;
             "solo avvisi email"*) SITI="email" ;;
             "prova telefono"*)
               SITI="immobiliare,idealista,casa"; QUALI="verona"
@@ -347,7 +352,7 @@ jobs:
       - name: Ricalcolo e pubblicazione sul sito
         if: steps.pronto.outputs.ok == 'true' && steps.pronto.outputs.solo_controllo != 'true' && !startsWith(env.AZIONE, 'prova telefono')
         run: |
-          if [ "$AZIONE" = "solo ricalcolo e pubblicazione" ] && [ -z "$SITI_MANUALI" ]; then
+          if { [ "$AZIONE" = "solo ricalcolo e pubblicazione" ] && [ -z "$SITI_MANUALI" ]; } || [[ "$AZIONE" == "ricontrolla annunci"* ]]; then
             python -m scout analizza --no-alert
           else
             python -m scout analizza
