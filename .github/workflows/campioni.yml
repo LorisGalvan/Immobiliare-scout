@@ -3,7 +3,7 @@ name: campioni
 on:
   push:
     branches: [claude/project-thread-obz0iv]
-    paths: [".github/workflows/campioni.yml", "scripts/campioni_siti.py", "scripts/campioni.txt"]
+    paths: [".github/workflows/campioni.yml", "scripts/campioni_siti.py", "scripts/campioni.txt", "scripts/prova_siti.py"]
 permissions:
   contents: read
 jobs:
@@ -13,3 +13,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: pip install -q requests
       - run: python scripts/campioni_siti.py scripts/campioni.txt
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q -r requirements.txt
+      - run: python scripts/prova_siti.py primacasa latuacasa

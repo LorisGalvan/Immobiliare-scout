@@ -174,7 +174,11 @@ tecnocasa:
 # Siti delle singole agenzie e delle reti Gabetti, Dove.it, iad (gratis, nel giro del mattino): ognuno ha il suo lettore in
 # scout/scrapers/agenzie.py. Si legge tutto il sito e si tengono gli annunci dei comuni seguiti.
 agenzie:
-  siti: [rinaldi, piasente, okcasa, gabetti, dove, iad, tempocasa, engel, remax, borgotrento, infinity, toscano]
+  siti: [rinaldi, piasente, okcasa, gabetti, dove, iad, tempocasa, engel, remax, borgotrento, infinity, toscano, primacasa, latuacasa]
+  primacasa_agenzie:             # pagine delle agenzie Primacasa della zona
+    - it/agenzia/18/verona/castel-d-azzano/castello-case-di-b-c.html
+    - it/agenzia/9/verona/verona/venezia-case-s-n-c.html
+    - it/agenzia/64/verona/san-martino-buon-albergo/san-martino-case-s-a-s.html
   toscano_agenzie: [comune-verona/agenzia-immobiliare-centro-verona]   # pagine delle agenzie Toscano
   tempocasa_provincia: verona    # https://tempocasa.it/it/vendita/verona (?page=N)
   engel_negozi: [eb5d9af4]       # Engel & Völkers Verona City (ricerca per negozio)
