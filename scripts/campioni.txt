@@ -1,0 +1,4 @@
+rin https://www.rinaldicase.it/property-status/case-e-appartamenti-in-vendita/
+rin_robots https://www.rinaldicase.it/robots.txt
+inf https://www.infinitycasa.net/it/risultati-della-ricerca
+inf_robots https://www.infinitycasa.net/robots.txt
