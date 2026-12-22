@@ -1,4 +1,1 @@
-ip_smi https://immobilplace.com/sitemap-immobili.xml
-pc_agenzie https://www.primacasa.it/it/i/agenzie.html
-mav_js https://www.mavins.it/_next/static/chunks/c51779bde68fe02d.js
-mav_js2 https://www.mavins.it/_next/static/chunks/247eb132b7f7b574.js
+pc_dummy https://www.primacasa.it/it/i/agenzie.html
