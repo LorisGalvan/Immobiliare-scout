@@ -183,6 +183,8 @@ def rinaldi(cfg: dict, client) -> tuple[list[Listing], bool]:
             return list(tutti.values()), page > 1
         annunci, n = rinaldi_elenco(r.text, cfg)
         log.info("Rinaldi Case pag %d: %d schede, %d nei comuni seguiti", page, n, len(annunci))
+        if n == 0 and page == 1:
+            _pagina_vuota("Rinaldi Case", r)
         if n == 0:
             return list(tutti.values()), page > 1
         for a in annunci:
@@ -396,6 +398,14 @@ def okcasa(cfg: dict, client) -> tuple[list[Listing], bool]:
 def _slug_comuni(cfg: dict) -> list[tuple[str, str]]:
     from ..territori import slug, tutti_i_comuni
     return [(n, slug(n)) for n in tutti_i_comuni(cfg)]
+
+
+def _pagina_vuota(nome: str, r) -> None:
+    """Prima pagina senza annunci: si scrive cosa ha risposto il sito, per capire il perché il giorno dopo.
+    Il giro resta "incompleto", quindi nessun annuncio viene segnato come sparito."""
+    testo = re.sub(r"\s+", " ", BeautifulSoup(r.text or "", "lxml").get_text(" ", strip=True))[:200]
+    log.warning("%s: prima pagina senza annunci (HTTP %s, %d caratteri, indirizzo finale %s): %s",
+                nome, r.status_code, len(r.text or ""), getattr(r, "url", "?"), testo)
 
 
 def _tipo_no(tipo: str | None) -> bool:
@@ -1045,6 +1055,8 @@ def infinity(cfg: dict, client) -> tuple[list[Listing], bool]:
             return list(tutti.values()), False
         annunci, n = infinity_elenco(r.text, cfg)
         log.info("InfinityCasa pag %d: %d annunci, %d nei comuni seguiti", page, n, len(annunci))
+        if n == 0 and page == 1:
+            _pagina_vuota("InfinityCasa", r)
         nuovi = [a for a in annunci if a.source_id not in tutti]
         if n == 0 or (annunci and not nuovi):     # finite le pagine (o il sito ripete l'ultima)
             return list(tutti.values()), page > 1
