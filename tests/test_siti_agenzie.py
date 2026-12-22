@@ -267,3 +267,32 @@ def test_toscano(cfg):
     assert len(annunci) == 8 and all(a.comune == "Verona" and a.foto for a in annunci)
     a = next(x for x in annunci if x.source_id == "1205247")
     assert a.prezzo == 535000 and a.mq == 105 and a.indirizzo == "Via del Fante" and a.descrizione.startswith("CITTADELLA")
+
+
+def test_primacasa(cfg):
+    annunci = A.primacasa_elenco(_html("primacasa_lista.html"), cfg)
+    assert len(annunci) == 9 and all(a.foto for a in annunci)                 # Vigasio, Villa Bartolomea fuori
+    a = annunci[0]
+    assert a.uid == "primacasa:526773" and a.comune == "Verona" and a.prezzo == 175000 and a.mq == 76 and a.bagni == 1
+    assert a.agenzia == "Primacasa Castello Case di B.C."
+    l = A.primacasa_scheda(_html("primacasa_scheda.html"), a)
+    assert round(l.lat, 3) == 45.433 and l.indirizzo == "Via XXVI Aprile" and not l.coord_precise
+    assert l.descrizione.startswith("Centro Lugagnano di Sona")
+
+
+def test_latuacasa():
+    annunci, n = A.latuacasa_elenco(_html("latuacasa_lista.html"))
+    assert n == 10 and len(annunci) == 9                                      # il garage è escluso
+    a = annunci[0]
+    assert a.uid == "latuacasa:10786" and a.prezzo == 110000 and a.mq == 54 and a.bagni == 1 and a.foto
+    l = A.latuacasa_scheda(_html("latuacasa_scheda.html"), a)
+    assert l.comune == "Valeggio sul Mincio" and l.descrizione.startswith("A Valeggio sul Mincio")
+
+
+def test_immobilplace(cfg):
+    cand = A.immobilplace_candidati(_html("immobilplace_sitemap.xml"), cfg)
+    assert len(cand) == 20 and all(c.startswith("https://immobilplace.com/immobili/") for c in cand)
+    u = "https://immobilplace.com/immobili/splendida-villetta-a-schiera-in-vendita-a-lugagnano-di-sona"
+    l = A.immobilplace_scheda(_html("immobilplace_scheda.html"), u, cfg)
+    assert l.comune == "Sona" and l.prezzo == 329000 and l.mq == 166 and l.bagni == 3
+    assert l.indirizzo == "Via Scurtoli 15/C" and l.foto and l.descrizione.startswith("In esclusiva")

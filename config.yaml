@@ -174,7 +174,33 @@ tecnocasa:
 # Siti delle singole agenzie e delle reti Gabetti, Dove.it, iad (gratis, nel giro del mattino): ognuno ha il suo lettore in
 # scout/scrapers/agenzie.py. Si legge tutto il sito e si tengono gli annunci dei comuni seguiti.
 agenzie:
-  siti: [rinaldi, piasente, okcasa, gabetti, dove, iad, tempocasa, engel, remax, borgotrento, infinity, toscano]
+  siti: [rinaldi, piasente, okcasa, gabetti, dove, iad, tempocasa, engel, remax, borgotrento, infinity, toscano, primacasa, latuacasa, immobilplace]
+  primacasa_agenzie:             # tutte le agenzie Primacasa della provincia (si tengono i comuni seguiti)
+    - it/agenzia/1/verona/verona/agency-real-estate-s-r-l.html
+    - it/agenzia/9/verona/verona/venezia-case-s-n-c.html
+    - it/agenzia/10/verona/verona/immobiliare-deb-s-r-l.html
+    - it/agenzia/12/verona/bussolengo/immobiliare-2000-s-a-s.html
+    - it/agenzia/14/verona/caldiero/caldiero-case-s-n-c.html
+    - it/agenzia/18/verona/castel-d-azzano/castello-case-di-b-c.html
+    - it/agenzia/27/verona/villafranca-di-verona/immobiliare-bp-s-a-s.html
+    - it/agenzia/31/verona/illasi/illasi-case-s-a-s.html
+    - it/agenzia/48/verona/mozzecane/vuoi-casa-s-r-l.html
+    - it/agenzia/64/verona/san-martino-buon-albergo/san-martino-case-s-a-s.html
+    - it/agenzia/66/verona/verona/agency-real-estate-s-r-l.html
+    - it/agenzia/72/verona/verona/santoro-stefano-d-i.html
+    - it/agenzia/79/verona/verona/agency-real-estate-s-r-l.html
+    - it/agenzia/204/verona/buttapietra/miotto-immobiliare-srl.html
+    - it/agenzia/244/verona/cologna-veneta/essepi-imm-re-s-a-s.html
+    - it/agenzia/286/verona/pescantina/san-lorenzo-case.html
+    - it/agenzia/287/verona/san-pietro-in-cariano/vallis-immobiliare-s-r-l.html
+    - it/agenzia/296/verona/legnago/first-house-s-r-l.html
+    - it/agenzia/312/verona/isola-della-scala/case-scaligere-s-r-l.html
+    - it/agenzia/327/verona/verona/a-s-real-estate-s-r-l.html
+    - it/agenzia/331/verona/verona/ma-immobiliare-s-r-l-s.html
+    - it/agenzia/333/verona/bovolone/first-house-s-r-l.html
+    - it/agenzia/342/verona/cavaion-veronese/agency-real-estate-s-r-l.html
+    - it/agenzia/343/verona/albaredo-d-adige/essepi-imm-re-s-a-s.html
+    - it/agenzia/347/verona/castelnuovo-del-garda/ma-immobiliare-s-r-l-s.html
   toscano_agenzie: [comune-verona/agenzia-immobiliare-centro-verona]   # pagine delle agenzie Toscano
   tempocasa_provincia: verona    # https://tempocasa.it/it/vendita/verona (?page=N)
   engel_negozi: [eb5d9af4]       # Engel & Völkers Verona City (ricerca per negozio)

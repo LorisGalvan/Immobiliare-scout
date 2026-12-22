@@ -17,7 +17,9 @@ name: Bot immobili
 
 on:
   schedule:
-    - cron: "0 5 * * *"     # ogni mattina alle 6 (ora italiana d'inverno, 7 d'estate): giro gratuito
+    # GitHub fa partire i giri programmati con ore di ritardo quando i suoi server sono carichi, soprattutto
+    # allo scoccare dell'ora (qui "0 5" partiva tra le 11 e le 14): si chiede un minuto "storto" e più presto.
+    - cron: "17 3 * * *"    # ogni notte alle 4:17 (ora italiana d'inverno, 5:17 d'estate): giro gratuito
   workflow_dispatch:
     inputs:
       azione:

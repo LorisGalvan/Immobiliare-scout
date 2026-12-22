@@ -44,6 +44,9 @@ export const FONTE: Record<string, string> = {
   borgotrento: "Borgo Trento Case",
   infinity: "InfinityCasa",
   toscano: "Toscano",
+  primacasa: "Primacasa",
+  latuacasa: "La Tua Casa",
+  immobilplace: "Immobilplace",
   excel: "Storico Excel",
 };
 
