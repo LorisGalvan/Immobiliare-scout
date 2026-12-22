@@ -1255,6 +1255,82 @@ def latuacasa(cfg: dict, client) -> tuple[list[Listing], bool]:
     return res, bool(tutti)
 
 
+# ------------------------------------------------------------------ Immobilplace
+IMMOBILPLACE = "https://immobilplace.com"
+
+
+def immobilplace_candidati(xml: str, cfg: dict) -> list[str]:
+    """Dalla mappa del sito, le schede con il nome di un comune seguito nell'indirizzo."""
+    pezzi = set()
+    for n, sl in _slug_comuni(cfg):
+        pezzi.add(sl)
+        pezzi.add(re.sub(r"-di-(verona|valpolicella)$", "", sl))
+    pezzi |= {"lugagnano"}
+    out = []
+    for u in re.findall(r"<loc>(https://immobilplace\.com/immobili/[^<]+)</loc>", xml):
+        sl = u.rsplit("/", 1)[-1]
+        if any(re.search(r"(^|-)" + re.escape(p) + r"(-|$)", sl) for p in pezzi):
+            out.append(u)
+    return out
+
+
+def immobilplace_scheda(html: str, url: str, cfg: dict) -> Listing | None:
+    s = BeautifulSoup(html, "lxml")
+    og = s.find("meta", property="og:title")
+    m = re.search(r"—\s*In vendita a (.+?)\s*\|", og.get("content", "") if og else "")
+    if not m:
+        return None                                    # affitto o pagina diversa
+    comune = comune_del_luogo(m.group(1), cfg, esatto=True)
+    dati = {}
+    for li in s.select("ul.scheda-dati li"):
+        t = li.get_text(" | ", strip=True).split(" | ", 1)
+        if len(t) == 2:
+            dati[t[0]] = t[1]
+    tipo = dati.get("Tipologia") or ""
+    if comune is None or _tipo_no(tipo):
+        return None
+    rel = {}
+    for sc in s.find_all("script", type="application/ld+json"):
+        try:
+            for g in json.loads(sc.string or "").get("@graph", []):
+                if g.get("@type") == "RealEstateListing":
+                    rel = g
+        except (ValueError, AttributeError):
+            continue
+    sez = s.select_one("section.scheda-desc")
+    desc = sez.get_text(" ", strip=True).removeprefix("Descrizione").strip() if sez else (rel.get("description") or "")
+    img = rel.get("image") or []
+    via = re.search(r"Indirizzo:\s*([^,\n]+)", desc)
+    from ..cleaning import mq_dal_testo
+    return Listing(
+        source="immobilplace", source_id=url.rsplit("/", 1)[-1], url=url,
+        titolo=rel.get("name") or url.rsplit("/", 1)[-1].replace("-", " ").capitalize(),
+        descrizione=desc, prezzo=num((rel.get("offers") or {}).get("price")),
+        mq=num(re.split(r"mq", dati.get("Superficie", ""))[0]) or mq_dal_testo(desc),
+        bagni=int(num(dati["Bagni"])) if num(dati.get("Bagni")) else None,
+        piano=piano(dati.get("Piano")), agenzia="Immobilplace", privato=False, coord_precise=False,
+        indirizzo=_via_se_strada(via.group(1).strip()) if via else None,
+        comune=comune, tipologia=tipo or None, foto=img[0] if isinstance(img, list) and img else None,
+    )
+
+
+def immobilplace(cfg: dict, client) -> tuple[list[Listing], bool]:
+    """La mappa del sito elenca tutte le schede (Trentino, Brescia, Verona...): si leggono quelle dei comuni seguiti."""
+    from .base import BloccatoError
+    try:
+        candidati = immobilplace_candidati(client.get(f"{IMMOBILPLACE}/sitemap-immobili.xml").text, cfg)
+        out = []
+        for u in candidati:
+            l = immobilplace_scheda(client.get(u).text, u, cfg)
+            if l is not None:
+                out.append(l)
+    except (BloccatoError, PermissionError, RuntimeError) as e:
+        log.error("Immobilplace: %s", e)
+        return [], False
+    log.info("Immobilplace: %d schede guardate, %d in vendita nei comuni seguiti", len(candidati), len(out))
+    return out, bool(candidati)
+
+
 # ------------------------------------------------------------------ elenco dei lettori
 def get_agenzie(cfg: dict, chiave: str, default=None):
     return (cfg.get("agenzie") or {}).get(chiave, default)
@@ -1275,6 +1351,7 @@ LETTORI = {
     "toscano": (toscano, lambda html, l: l, "Toscano"),
     "primacasa": (primacasa, primacasa_scheda, "Primacasa"),
     "latuacasa": (latuacasa, lambda html, l: l, "La Tua Casa"),     # schede già lette nell'elenco
+    "immobilplace": (immobilplace, lambda html, l: l, "Immobilplace"),  # idem
 }
 
 

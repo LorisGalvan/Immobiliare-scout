@@ -16,4 +16,4 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install -q -r requirements.txt
-      - run: python scripts/prova_siti.py primacasa latuacasa
+      - run: python scripts/prova_siti.py immobilplace

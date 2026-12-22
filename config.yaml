@@ -174,7 +174,7 @@ tecnocasa:
 # Siti delle singole agenzie e delle reti Gabetti, Dove.it, iad (gratis, nel giro del mattino): ognuno ha il suo lettore in
 # scout/scrapers/agenzie.py. Si legge tutto il sito e si tengono gli annunci dei comuni seguiti.
 agenzie:
-  siti: [rinaldi, piasente, okcasa, gabetti, dove, iad, tempocasa, engel, remax, borgotrento, infinity, toscano, primacasa, latuacasa]
+  siti: [rinaldi, piasente, okcasa, gabetti, dove, iad, tempocasa, engel, remax, borgotrento, infinity, toscano, primacasa, latuacasa, immobilplace]
   primacasa_agenzie:             # tutte le agenzie Primacasa della provincia (si tengono i comuni seguiti)
     - it/agenzia/1/verona/verona/agency-real-estate-s-r-l.html
     - it/agenzia/9/verona/verona/venezia-case-s-n-c.html
