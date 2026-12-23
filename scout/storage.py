@@ -93,14 +93,16 @@ class Storage:
         Con ``comune`` tocca solo gli annunci di quel comune (quelli senza comune contano come ``principale``).
         ``max_pct``: se in un colpo sparirebbe più di questa percentuale degli annunci attivi (e almeno
         ``min_n``), il giro è sospetto (filtri cambiati, sito a metà) e non si segna nessuno.
-        ``verifica``: funzione {uid: url} -> uid da lasciare attivi (pagina ancora online o senza risposta)."""
+        ``verifica``: funzione {uid: url} -> uid da lasciare attivi (pagina ancora online o senza risposta);
+        se c'è, sostituisce la soglia ``max_pct``: contano le pagine degli annunci, non quanti mancano."""
         giorno = giorno or oggi()
         rows = self.conn.execute("SELECT uid, comune, url FROM annunci WHERE source=? AND attivo=1", (source,)).fetchall()
         if comune:
             from .territori import norm
             rows = [r for r in rows if norm(r["comune"] or principale or comune) == norm(comune)]
         rimossi = [r["uid"] for r in rows if r["uid"] not in visti]
-        if max_pct is not None and rows and len(rimossi) >= min_n and len(rimossi) > len(rows) * max_pct / 100:
+        # con ``verifica`` decide l'apertura delle pagine (anche quando ne spariscono tanti)
+        if verifica is None and max_pct is not None and rows and len(rimossi) >= min_n and len(rimossi) > len(rows) * max_pct / 100:
             import logging
             logging.getLogger(__name__).warning(
                 "%s%s: spariti %d annunci su %d attivi (oltre il %g%%): giro sospetto, non li segno come rimossi",
