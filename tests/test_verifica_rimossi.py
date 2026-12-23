@@ -57,3 +57,16 @@ def test_ripristina(tmp_path):
     assert conta == {"online": 2, "sparito": 2, "incerti": 0}
     attivi = {r["uid"] for r in st.conn.execute("SELECT uid FROM annunci WHERE attivo=1")}
     assert attivi == {"subito:0", "subito:1", "subito:4"}
+
+
+def test_oltre_soglia_con_verifica_si_aprono_le_pagine(tmp_path):
+    st = _arch(tmp_path, 35)
+    cli = FintoClient(online=set())                         # 24 spariti su 35 (69%), tutti tolti davvero
+    ver = lambda c: vr.da_tenere(c, lambda u: vr.stato_pagina(cli, u))[0]
+    visti = {f"subito:{i}" for i in range(24, 35)}
+    assert len(st.segna_rimossi("subito", visti, max_pct=40, verifica=ver)) == 24
+
+
+def test_oltre_soglia_senza_verifica_resta_la_soglia(tmp_path):
+    st = _arch(tmp_path, 35)
+    assert st.segna_rimossi("subito", {f"subito:{i}" for i in range(24, 35)}, max_pct=40) == []
