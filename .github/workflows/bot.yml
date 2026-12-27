@@ -30,6 +30,7 @@ on:
           - "solo ricalcolo e pubblicazione"
           - "stima costo Apify (gratis, non raccoglie nulla)"
           - "raccolta gratuita (Subito + Tecnocasa + siti agenzie + aste PVP + avvisi email)"
+          - "solo pagina Padova: negozi e uffici di privati (gratis)"
           - "solo avvisi email dei portali (gratis)"
           - "prova telefono del negozio (gratis, 1 pagina per portale)"
           - "Apify: tutti i portali (fai prima la stima)"
@@ -68,7 +69,8 @@ on:
         default: ""
 
 permissions:
-  contents: write     # serve solo a salvare nel progetto le microzone disegnate per i comuni nuovi
+  contents: write     # salva nel progetto le microzone dei comuni nuovi e la pagina Padova aggiornata
+  actions: write      # fa ripartire la pubblicazione del sito dopo l'aggiornamento della pagina Padova
 
 concurrency:
   group: bot-immobili         # mai due giri insieme sullo stesso archivio
@@ -315,6 +317,7 @@ jobs:
               python -m scout ricontrolla-rimossi --fonte subito --giorni 7
               exit 0 ;;
             "solo avvisi email"*) SITI="email" ;;
+            "solo pagina Padova"*) echo "Solo pagina Padova: nessuna raccolta per Verona."; exit 0 ;;
             "prova telefono"*)
               SITI="immobiliare,idealista,casa"; QUALI="verona"
               export SCOUT_TELEFONO_MAX_PAGINE=1 ;;
@@ -350,13 +353,32 @@ jobs:
           fi
 
       - name: Ricalcolo e pubblicazione sul sito
-        if: steps.pronto.outputs.ok == 'true' && steps.pronto.outputs.solo_controllo != 'true' && !startsWith(env.AZIONE, 'prova telefono')
+        if: steps.pronto.outputs.ok == 'true' && steps.pronto.outputs.solo_controllo != 'true' && !startsWith(env.AZIONE, 'prova telefono') && !startsWith(env.AZIONE, 'solo pagina Padova')
         run: |
           if { [ "$AZIONE" = "solo ricalcolo e pubblicazione" ] && [ -z "$SITI_MANUALI" ]; } || [[ "$AZIONE" == "ricontrolla annunci"* ]]; then
             python -m scout analizza --no-alert
           else
             python -m scout analizza
           fi
+
+      - name: "Padova: negozi e uffici di privati (pagina padova/ del sito, gratis)"
+        # elenco per il cliente di Loris: Subito, provincia di Padova; dati cifrati, nessun segreto necessario
+        if: steps.pronto.outputs.ok == 'true' && env.SITI_MANUALI == '' && (startsWith(env.AZIONE, 'raccolta gratuita') || startsWith(env.AZIONE, 'solo pagina Padova'))
+        continue-on-error: true      # un problema su Padova non ferma il giro di Verona
+        timeout-minutes: 40
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -m playwright install --with-deps chromium > /dev/null || echo "::warning::Browser non installato"
+          python -m scout padova --riepilogo "$GITHUB_STEP_SUMMARY"
+          git add data/padova web/extra/padova/index.html
+          if git diff --cached --quiet; then echo "Pagina Padova invariata."; exit 0; fi
+          git config user.name "bot-immobili"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "Pagina Padova aggiornata (negozi e uffici di privati)"
+          for i in 1 2 3; do git pull --rebase -q origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME" && break; sleep 10; done
+          # le modifiche salvate dal bot non fanno partire da sole la pubblicazione: la si avvia qui
+          gh workflow run sito.yml --ref "$GITHUB_REF_NAME"
 
       - name: Riepilogo archivio
         if: always() && steps.pronto.outputs.ok == 'true'
