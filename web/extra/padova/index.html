@@ -791,7 +791,7 @@ function avvia(d){
   document.getElementById("login").style.display = "none";
   document.getElementById("app").style.display = "flex";
   const nNuovi = d.items.filter(x => x.nuovo && x.cat === "imm").length;
-  document.getElementById("agg").textContent = "Subito aggiornato ogni mattina, ultimo il " + d.aggiornato + (nNuovi ? ` · ${nNuovi} nuovi` : "")
+  document.getElementById("agg").textContent = "Subito aggiornato ogni mattina, ultimo il " + d.aggiornato + (nNuovi ? ` · ${nNuovi} ${nNuovi === 1 ? "nuovo" : "nuovi"}` : "")
     + " · Idealista e Immobiliare.it al 17/12/2026";
   const items = d.items.map((x, i) => ({...x, id:i}));
   const comuni = [...new Set(items.map(x => x.comune))].sort((a,b) => a === "Padova" ? -1 : b === "Padova" ? 1 : a.localeCompare(b));
