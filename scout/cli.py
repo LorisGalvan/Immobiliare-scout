@@ -105,6 +105,9 @@ def main(argv=None):
     p.add_argument("file", nargs="?", default="web/public/demo.json")
 
     sub.add_parser("stato", help="statistiche del database")
+    p = sub.add_parser("padova", help="negozi e uffici di privati a Padova e hinterland: aggiorna la pagina padova/ "
+                       "(Subito, gratis)")
+    p.add_argument("--riepilogo", default=None, help="file in cui aggiungere il riepilogo (es. $GITHUB_STEP_SUMMARY)")
     p = sub.add_parser("ricontrolla-rimossi", help="riapre la pagina degli annunci rimossi di recente: "
                        "quelli ancora online tornano attivi")
     p.add_argument("--fonte", default="subito")
@@ -341,6 +344,24 @@ def _esegui(a, cfg, log):
             ripristina(Storage(resolve(cfg, cfg["database"])), client, a.fonte, dal)
         finally:
             getattr(client, "chiudi", lambda: None)()
+    elif a.cmd == "padova":
+        from . import padova
+        from .scrapers import browser
+        from .scrapers.base import PoliteClient
+        client = PoliteClient(cfg)
+        if browser.disponibile():
+            client = browser.BrowserClient(cfg, client)   # Subito rifiuta le richieste semplici da GitHub
+        try:
+            r = padova.esegui(client)
+        finally:
+            getattr(client, "chiudi", lambda: None)()
+        testo = (f"**Padova, negozi e uffici di privati:** {r['immobili']} immobili ({r['nuovi']} nuovi, "
+                 f"{r['ribassi_oggi']} ribassati, {r['usciti_oggi']} usciti), {r['cessioni']} cessioni di attività; "
+                 f"letti {r['letti']} annunci Subito" + ("" if r["completa"] else " (lettura incompleta)"))
+        print(testo)
+        if a.riepilogo:
+            with open(a.riepilogo, "a", encoding="utf-8") as fh:
+                fh.write(testo + "\n")
     elif a.cmd == "stato":
         st = Storage(resolve(cfg, cfg["database"]))
         for row in st.conn.execute("SELECT source, SUM(attivo) attivi, COUNT(*) totali, "
