@@ -1,0 +1,21 @@
+# Prova temporanea (da togliere): campioni dei siti di agenzie per Padova
+name: prova-padova
+on:
+  push:
+    branches: [claude/project-thread-g3s70e]
+    paths: [".github/workflows/prova-padova.yml", "scripts/prova_padova_agenzie.py"]
+permissions:
+  contents: write
+jobs:
+  prova:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install requests
+      - run: python scripts/prova_padova_agenzie.py | tee data/prova_padova_esito.txt
+      - run: |
+          git config user.name bot-immobili
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/prova_padova data/prova_padova_esito.txt
+          git commit -q -m "prova padova: campioni [skip ci]"
+          git push -q origin HEAD:${GITHUB_REF_NAME}
