@@ -1,12 +1,16 @@
 """Storico su SQLite: annunci, variazioni di prezzo, rimozioni, alert inviati."""
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
+import logging
 import json
 import sqlite3
 from pathlib import Path
 
 from .models import Listing
+
+log = logging.getLogger(__name__)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS annunci (
@@ -36,6 +40,10 @@ CAMPI = ["source", "source_id", "url", "titolo", "descrizione", "prezzo", "mq", 
          "foto"]
 
 
+# un prezzo sotto questa frazione del precedente è letto male, non un ribasso
+CROLLO = 0.2
+
+
 def oggi() -> str:
     return dt.date.today().isoformat()
 
@@ -52,6 +60,28 @@ class Storage:
                 self.conn.execute(f"ALTER TABLE annunci ADD COLUMN {col} {tipo}")
         self.conn.commit()
         self.path = str(path)
+        self.ripara_prezzi_crollati()
+
+    def ripara_prezzi_crollati(self) -> int:
+        """Toglie i prezzi letti male: un prezzo sotto il 20% di quello del giorno prima non è un ribasso
+        ma un errore di lettura (es. Toscano dal 28/12/2026 scrive "€ 280,000" e si leggeva 280 €).
+        Rimette il prezzo giusto sull'annuncio e toglie gli avvisi (occasione) mandati da quel giorno, falsi anche loro. Idempotente."""
+        sbagliati = self.conn.execute(
+            "SELECT uid, data FROM (SELECT uid, data, prezzo, LAG(prezzo) OVER (PARTITION BY uid ORDER BY data) AS prima "
+            "FROM prezzi) WHERE prima IS NOT NULL AND prezzo < prima * ?", (CROLLO,)).fetchall()
+        for uid, data in sbagliati:
+            self.conn.execute("DELETE FROM prezzi WHERE uid=? AND data=?", (uid, data))
+            self.conn.execute("DELETE FROM alert_inviati WHERE uid=? AND data>=?", (uid, data))
+        for uid in {u for u, _ in sbagliati}:
+            ultimo = self.conn.execute("SELECT prezzo FROM prezzi WHERE uid=? ORDER BY data DESC LIMIT 1", (uid,)).fetchone()
+            if ultimo:
+                self.conn.execute("UPDATE annunci SET prezzo=? WHERE uid=?", (ultimo[0], uid))
+        if sbagliati:
+            # il resoconto del 28/12 contava 9 ribassi Toscano che non c'erano
+            self.conn.execute("UPDATE esecuzioni SET ribassi=0 WHERE fonte='toscano' AND ts LIKE '2026-12-28%'")
+            log.warning("Tolti %d prezzi letti male (sotto il %d%% del prezzo precedente)", len(sbagliati), CROLLO * 100)
+        self.conn.commit()
+        return len(sbagliati)
 
     # ------------------------------------------------------------------ scrittura
     def upsert(self, listings: list[Listing], giorno: str | None = None) -> dict:
@@ -69,6 +99,11 @@ class Storage:
                      l.prezzo_ribassato_da or l.prezzo, l.data_pubblicazione or giorno, giorno])
                 stats["nuovi"].append(l.uid)
             else:
+                if l.prezzo and row["prezzo"] and l.prezzo < row["prezzo"] * CROLLO:
+                    # prezzo crollato di colpo: è il sito che ha cambiato formato, non un ribasso
+                    log.warning("%s: prezzo letto %s contro %s di prima, lo ignoro", l.uid, l.prezzo, row["prezzo"])
+                    vals[CAMPI.index("prezzo")] = None
+                    l = dataclasses.replace(l, prezzo=None)
                 # non sovrascrivere campi noti con valori mancanti
                 sets, params = [], []
                 for c, v in zip(CAMPI, vals):

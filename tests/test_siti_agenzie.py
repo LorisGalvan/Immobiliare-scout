@@ -1,4 +1,5 @@
 """Siti delle singole agenzie (pagine vere del 18/12/2026, senza script e immagini)."""
+import re
 from pathlib import Path
 
 import pytest
@@ -267,6 +268,38 @@ def test_toscano(cfg):
     assert len(annunci) == 8 and all(a.comune == "Verona" and a.foto for a in annunci)
     a = next(x for x in annunci if x.source_id == "1205247")
     assert a.prezzo == 535000 and a.mq == 105 and a.indirizzo == "Via del Fante" and a.descrizione.startswith("CITTADELLA")
+    # dal 28/12/2026 il sito scrive i prezzi all'inglese ("€ 535,000"): prima si leggeva 535 €
+    inglese = A.toscano_elenco(re.sub(r"€ (\d+)\.(\d{3})", r"€ \1,\2", _html("toscano_lista.html")), cfg)
+    assert {x.source_id: x.prezzo for x in inglese} == {x.source_id: x.prezzo for x in annunci}
+
+
+def test_euro():
+    assert A.euro("€ 280,000") == A.euro("€ 280.000") == A.euro("Prezzo € 280000 |") == 280000
+    assert A.euro("€ 1,250,000") == 1250000 and A.euro("senza prezzo") is None
+
+
+def test_prezzo_letto_male(tmp_path):
+    from scout.storage import Storage
+    st = Storage(tmp_path / "a.sqlite")
+    l = Listing(source="toscano", source_id="1", url="u", titolo="t", prezzo=280000, comune="Verona")
+    st.upsert([l], giorno="2026-12-27")
+    st.upsert([Listing(source="toscano", source_id="1", url="u", titolo="t", prezzo=280, comune="Verona")],
+              giorno="2026-12-28")
+    assert st.conn.execute("SELECT prezzo FROM annunci").fetchone()[0] == 280000
+    assert [r[0] for r in st.conn.execute("SELECT prezzo FROM prezzi ORDER BY data")] == [280000]
+    # archivio già sporcato dal giro del 28/12: la riparazione all'apertura lo rimette a posto
+    st.conn.execute("INSERT INTO prezzi VALUES ('toscano:1','2026-12-28',280)")
+    st.conn.execute("UPDATE annunci SET prezzo=280")
+    st.conn.execute("INSERT INTO alert_inviati VALUES ('toscano:1','occasione','2026-12-28')")
+    st.conn.commit()
+    st2 = Storage(tmp_path / "a.sqlite")
+    assert st2.conn.execute("SELECT prezzo FROM annunci").fetchone()[0] == 280000
+    assert st2.conn.execute("SELECT count(*) FROM prezzi").fetchone()[0] == 1
+    assert not st2.gia_avvisato("toscano:1", "occasione")
+    # un ribasso vero resta
+    st2.upsert([Listing(source="toscano", source_id="1", url="u", titolo="t", prezzo=260000, comune="Verona")],
+               giorno="2026-12-29")
+    assert Storage(tmp_path / "a.sqlite").conn.execute("SELECT prezzo FROM annunci").fetchone()[0] == 260000
 
 
 def test_primacasa(cfg):

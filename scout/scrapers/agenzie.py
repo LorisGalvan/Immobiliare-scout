@@ -207,6 +207,12 @@ def _campo_js(blocco: str, nome: str):
     return None if v == "null" else True if v == "!0" else False if v == "!1" else float(v)
 
 
+def euro(testo: str | None) -> float | None:
+    """Prezzo in euro scritto "280.000" all'italiana o "280,000" all'inglese (Toscano dal 28/12/2026)."""
+    m = re.search(r"€\s*(\d{1,3}(?:[.,]\d{3})+|\d+)(?![.,]?\d)", testo or "")
+    return float(re.sub(r"[.,]", "", m.group(1))) if m else None
+
+
 def _img(el) -> str | None:
     """Indirizzo della prima foto dentro una scheda dell'elenco (per il controllo "VENDUTO")."""
     i = el.find("img") if el is not None else None
@@ -1087,8 +1093,8 @@ def toscano_elenco(html: str, cfg: dict) -> list[Listing]:
         if comune is None:
             continue
         testo = c.get_text(" | ", strip=True)
-        mq = re.search(r"([\d.]+)\s*m²", testo)
-        prezzo = re.search(r"€\s*([\d.]+)", testo)
+        mq = re.search(r"([\d.,]+)\s*m²", testo)
+        prezzo = euro(testo)
         img = c.select_one("img[src]")
         d = c.select_one(".description")
         desc = d.get_text(" ", strip=True) if d else ""
@@ -1096,7 +1102,7 @@ def toscano_elenco(html: str, cfg: dict) -> list[Listing]:
         out.append(Listing(
             source="toscano", source_id=m.group(1), url=TOSCANO + a["href"] if a["href"].startswith("/") else a["href"],
             titolo=titolo, descrizione=desc,
-            prezzo=num(prezzo.group(1)) if prezzo else None, mq=num(mq.group(1)) if mq else None,
+            prezzo=prezzo, mq=num(mq.group(1).replace(",", "")) if mq else None,
             agenzia="Toscano", privato=False, indirizzo=via, coord_precise=False, comune=comune,
             tipologia=m.group(2).split("-")[0].capitalize(), foto=img["src"] if img else None,
         ))
