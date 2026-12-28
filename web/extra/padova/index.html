@@ -677,7 +677,7 @@ body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;c
 #login input{width:100%;padding:11px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px}
 #login button{margin-top:12px;width:100%;padding:11px;border:0;border-radius:8px;background:#1f4e78;color:#fff;font-size:16px;cursor:pointer}
 #err{color:#b91c1c;font-size:14px;min-height:20px;margin-top:8px}
-#app{display:none;height:100vh;flex-direction:column}
+#app{display:none;height:100vh;height:100dvh;flex-direction:column}
 header{background:#1f4e78;color:#fff;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
 header h1{font-size:17px;margin:0;font-weight:600}
 header .sub{font-size:13px;opacity:.8}
@@ -707,7 +707,19 @@ main{flex:1;display:flex;min-height:0}
 .pop a{color:#1f4e78;font-weight:600}
 .legenda{background:#fff;padding:6px 9px;border-radius:6px;font-size:12px;line-height:1.7;box-shadow:0 1px 4px rgba(0,0,0,.2)}
 .legenda i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px}
-@media (max-width:800px){main{flex-direction:column}#mappa{flex:none;height:45vh}#lista{border-left:0}}
+#schede,#btnFiltri{display:none}
+@media (max-width:800px){
+  header{padding:8px 12px}header h1{font-size:15px}header .sub,.media{font-size:12px;margin-left:0}
+  #schede{display:flex;background:#fff;border-bottom:1px solid #e2e8f0}
+  #schede button{flex:1;padding:11px;border:0;background:#fff;font-size:15px;font-weight:600;color:#475569;border-bottom:3px solid transparent}
+  #schede button.on{color:#1f4e78;border-bottom-color:#1f4e78}
+  #btnFiltri{display:block;margin:0;padding:9px 12px;border:0;border-bottom:1px solid #e2e8f0;background:#f8fafc;text-align:left;font-size:14px;width:100%}
+  .filtri{display:none}.filtri.aperti{display:flex}
+  .filtri select,.filtri input[type=number]{flex:1 1 45%}
+  main{display:block}#mappa{height:100%;min-height:0}#lista{height:100%;border-left:0}
+  main.vista-mappa #lista,main.vista-elenco #mappa{display:none}
+  .card img,.card .noimg{width:84px;height:64px}
+}
 </style>
 </head>
 <body>
@@ -722,6 +734,8 @@ main{flex:1;display:flex;min-height:0}
 </div>
 <div id="app">
   <header><h1>Negozi e uffici in vendita da privati · Padova e hinterland</h1><span class="sub" id="agg"></span><span class="media" id="media"></span></header>
+  <div id="schede"><button id="tabElenco" class="on">Elenco</button><button id="tabMappa">Mappa</button></div>
+  <button id="btnFiltri">Filtri e ordinamento ▾</button>
   <div class="filtri">
     <select id="fTipo"><option value="">Tutti i tipi</option><option value="Negozio">Negozi e locali</option><option>Ufficio</option></select>
     <select id="fZona"><option value="">Padova e hinterland</option><option value="pd">Solo Padova città</option><option value="hi">Solo hinterland</option></select>
@@ -736,7 +750,7 @@ main{flex:1;display:flex;min-height:0}
     <label><input type="checkbox" id="fUsc"> Mostra usciti (30 giorni)</label>
     <span class="conta" id="conta"></span>
   </div>
-  <main><div id="mappa"></div><div id="lista"></div></main>
+  <main class="vista-elenco"><div id="mappa"></div><div id="lista"></div></main>
 </div>
 <script>
 /* @preserve
@@ -799,6 +813,14 @@ function avvia(d){
   const comuni = [...new Set(items.map(x => x.comune))].sort((a,b) => a === "Padova" ? -1 : b === "Padova" ? 1 : a.localeCompare(b));
   comuni.forEach(c => fCom.add(new Option(c, c)));
   const map = L.map("mappa").setView([45.407, 11.876], 11);
+  // da telefono mappa ed elenco sono due schede; da computer restano affiancati
+  const mobile = () => matchMedia("(max-width:800px)").matches;
+  const vista = v => { document.querySelector("main").className = "vista-" + v;
+    tabElenco.classList.toggle("on", v === "elenco"); tabMappa.classList.toggle("on", v === "mappa");
+    if (v === "mappa") setTimeout(() => map.invalidateSize(), 50); };
+  tabElenco.onclick = () => vista("elenco"); tabMappa.onclick = () => vista("mappa");
+  btnFiltri.onclick = () => { const f = document.querySelector(".filtri"); f.classList.toggle("aperti");
+    btnFiltri.textContent = "Filtri e ordinamento " + (f.classList.contains("aperti") ? "▴" : "▾"); };
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:19, attribution:"&copy; OpenStreetMap"}).addTo(map);
   const leg = L.control({position:"bottomleft"});
   leg.onAdd = () => { const div = L.DomUtil.create("div","legenda");
@@ -850,6 +872,7 @@ function avvia(d){
         ${x.nuovo ? '<span class="badge b-new">nuovo</span>' : ""}${x.ribasso ? `<span class="badge b-rib" title="${x.prezzo_prima ? "era " + eur(x.prezzo_prima) : ""}">ribassato ${x.ribasso}%</span>` : ""}
         <span class="badge">${esc(x.inserz)}</span>${x.noag ? '<span class="badge b-no">no agenzie</span>' : ""}</div>`;
       c.onclick = () => { document.querySelectorAll(".card.sel").forEach(e => e.classList.remove("sel")); c.classList.add("sel");
+        if (mobile()) vista("mappa");
         map.setView([x.lat, x.lon], Math.max(map.getZoom(), 15)); m.openPopup(); };
       lista.appendChild(c);
     }
