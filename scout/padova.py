@@ -354,7 +354,7 @@ def scrivi_pagina(pagina: Path, blocco: dict):
 def _arrotonda(v: dict) -> dict:
     tieni = ("id", "cat", "fonte", "url", "titolo", "desc", "comune", "tipo", "prezzo", "mq", "data", "inserz", "noag",
              "lat", "lon", "pos", "img", "eurmq", "media", "zona_lab", "zona_n", "vs", "giorni", "nuovo", "prio",
-             "ribasso", "prezzo_prima", "ribasso_dal")
+             "ribasso", "prezzo_prima", "ribasso_dal", "in_agenzia")
     out = {k: v[k] for k in tieni if v.get(k) not in (None, "", False)}
     for k in ("lat", "lon"):
         if k in out:
@@ -363,8 +363,16 @@ def _arrotonda(v: dict) -> dict:
 
 
 # ------------------------------------------------------------------ comando
-def esegui(client, cartella: Path = CARTELLA, pagina: Path = PAGINA, oggi: str | None = None) -> dict:
-    """Giro completo: lettura, filtri, posizioni, medie, storico, pagina. Restituisce il riepilogo."""
+def _stesso_immobile(a: dict, b: dict) -> bool:
+    return a["comune"] == b["comune"] and bool(a.get("prezzo") and b.get("prezzo")) \
+        and abs(a["prezzo"] - b["prezzo"]) <= 0.02 * b["prezzo"] \
+        and (not a.get("mq") or not b.get("mq") or abs(a["mq"] - b["mq"]) <= 0.12 * b["mq"])
+
+
+def esegui(client, cartella: Path = CARTELLA, pagina: Path = PAGINA, oggi: str | None = None,
+           client_agenzie=None) -> dict:
+    """Giro completo: lettura, filtri, posizioni, medie, storico, pagina. Restituisce il riepilogo.
+    ``client_agenzie``: se dato, si leggono anche i siti delle agenzie (elenco a parte nella pagina)."""
     oggi = oggi or dt.date.today().isoformat()
     ads, completa = leggi_subito(client)
     if not ads:
@@ -374,12 +382,23 @@ def esegui(client, cartella: Path = CARTELLA, pagina: Path = PAGINA, oggi: str |
         v["cat"] = "imm"
     for v in att:
         v["cat"] = "att"
-    voci = imm + att
+    ag, per_sito = [], {}
+    if client_agenzie is not None:
+        from . import padova_agenzie
+        ag, per_sito = padova_agenzie.leggi(client_agenzie, sorted(COMUNI))
+        # un "privato" che ha lo stesso immobile in agenzia va verificato: forse ha già dato il mandato
+        for v in imm:
+            g = next((a for a in ag if _stesso_immobile(a, v)), None)
+            if g:
+                v["in_agenzia"] = g["fonte"]
+    voci = imm + att + ag
     geo = Geo(cartella / "geocache.json")
     posiziona(voci, geo)
     geo.salva()
     voci = [v for v in voci if v.get("lat")]
-    pool = pool_medie(ads)
+    pool = pool_medie(ads) + [dict(k=v["id"], c=v["comune"], g=v["tipo"], e=v["prezzo"] / v["mq"], lat=v.get("lat"),
+                                   lon=v.get("lon")) for v in ag
+                              if v.get("prezzo") and v.get("mq") and v["prezzo"] >= 15000 and v["mq"] >= 10]
     for v in voci:
         em = v["prezzo"] / v["mq"] if v.get("prezzo") and v.get("mq") and v["prezzo"] >= 15000 and v["mq"] >= 10 else None
         m, lab, n = media_zona(v, pool)
@@ -387,10 +406,15 @@ def esegui(client, cartella: Path = CARTELLA, pagina: Path = PAGINA, oggi: str |
                  vs=round((em / m - 1) * 100) if em and m else None)
     f_stato = cartella / "stato.json"
     stato = json.loads(f_stato.read_text(encoding="utf-8")) if f_stato.exists() else {}
-    aggiorna_stato(stato, voci, set(ads), completa, oggi)
+    visti = set(ads)
+    for nome, n in per_sito.items():         # sito agenzia che oggi non ha risposto: i suoi annunci non sono usciti
+        if n == 0:
+            pref = nome.lower().replace("/", "") + ":"
+            visti |= {k for k in stato.get("annunci", {}) if k.startswith(pref)}
+    aggiorna_stato(stato, voci, visti, completa, oggi)
     for v in voci:
         if v["cat"] == "imm":
-            v["prio"] = priorita(v)
+            v["prio"] = priorita(v) - (10 if v.get("in_agenzia") else 0)
     stato.setdefault("giri", []).append({"data": oggi, "letti": len(ads), "completa": completa,
                                          "immobili": len(imm), "cessioni": len(att)})
     stato["giri"] = stato["giri"][-60:]
@@ -403,6 +427,7 @@ def esegui(client, cartella: Path = CARTELLA, pagina: Path = PAGINA, oggi: str |
             "nuovi": sum(1 for v in voci if v.get("nuovo") and v["cat"] == "imm"),
             "ribassi_oggi": sum(1 for v in voci if v.get("ribasso_dal") == oggi and v["cat"] == "imm"),
             "usciti_oggi": sum(1 for u in usc if u["uscito"] == oggi and u["cat"] == "imm"),
+            "agenzie": per_sito,
             "scarti": dict(scarti)}
     log.info("Padova: %s", riep)
     return riep
