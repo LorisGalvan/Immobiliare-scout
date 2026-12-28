@@ -42,6 +42,20 @@
 "u": "https://www.subito.it/uffici-locali-commerciali/negozio-parrucchieri-presso-centro-commerciale-padova-672004190.htm",
 "ultimo": "2026-12-28"
 },
+"s0c809458-f4fc-4ed2-b989-7dddf456d976": {
+"c": "Padova",
+"cat": "imm",
+"prezzi": [
+[
+"2026-12-28",
+65000.0
+]
+],
+"primo": "2026-12-28",
+"t": "Negozio",
+"u": "https://www.subito.it/uffici-locali-commerciali/negozio-padova-673282374.htm",
+"ultimo": "2026-12-28"
+},
 "s129d33a4-1e88-43f8-86d4-5f45ecf13448": {
 "c": "Montegrotto Terme",
 "cat": "att",
@@ -1773,6 +1787,20 @@
 "u": "https://www.subito.it/uffici-locali-commerciali/tabaccheria-padova-673009799.htm",
 "ultimo": "2026-12-28"
 },
+"s64a69640-e51c-4faa-a66f-4a95af7a5908": {
+"c": "Padova",
+"cat": "att",
+"prezzi": [
+[
+"2026-12-28",
+120000.0
+]
+],
+"primo": "2026-12-28",
+"t": "Attivita'",
+"u": "https://www.subito.it/uffici-locali-commerciali/attivita-padova-673266031.htm",
+"ultimo": "2026-12-28"
+},
 "s6617e889-5128-41ff-85ec-4a52e6079996": {
 "c": "Cadoneghe",
 "cat": "imm",
@@ -2216,6 +2244,13 @@
 "completa": true,
 "data": "2026-12-28",
 "immobili": 67,
+"letti": 912
+},
+{
+"cessioni": 105,
+"completa": true,
+"data": "2026-12-28",
+"immobili": 68,
 "letti": 912
 }
 ]
