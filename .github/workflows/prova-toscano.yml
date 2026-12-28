@@ -1,0 +1,12 @@
+name: prova toscano (temporanea)
+on:
+  push:
+    branches: [claude/project-thread-obz0iv]
+    paths: [.github/workflows/prova-toscano.yml, scripts/prova_toscano.py]
+jobs:
+  prova:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q requests beautifulsoup4 lxml
+      - run: python scripts/prova_toscano.py
