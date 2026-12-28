@@ -1,5 +1,397 @@
 {
 "annunci": {
+"agedicase:centro-storico-ottimo-investimento": {
+"c": "Padova",
+"cat": "ag",
+"prezzi": [
+[
+"2026-12-28",
+210000.0
+]
+],
+"primo": "2026-12-28",
+"t": "Centro Storico – Ufficio Locato",
+"u": "https://agedicase.it/proprietà/centro-storico-ottimo-investimento/",
+"ultimo": "2026-12-28"
+},
+"agedicase:nel-complesso-direzionale-la-cittadella-padova-rotonda-la-stanga": {
+"c": "Padova",
+"cat": "ag",
+"prezzi": [
+[
+"2026-12-28",
+1700000.0
+]
+],
+"primo": "2026-12-28",
+"t": "Nel Complesso Direzionale “La Cittadella” – Padova – Rotonda La Stanga",
+"u": "https://agedicase.it/proprietà/nel-complesso-direzionale-la-cittadella-padova-rotonda-la-stanga/",
+"ultimo": "2026-12-28"
+},
+"agedicase:padova-bassanello-via-adriatica-vendesi-immobile-a-destinazione-negozio": {
+"c": "Padova",
+"cat": "ag",
+"prezzi": [
+[
+"2026-12-28",
+245000.0
+]
+],
+"primo": "2026-12-28",
+"t": "Padova – Bassanello – Via Adriatica – Vendesi Immobile A Destinazione Negozio",
+"u": "https://agedicase.it/proprietà/padova-bassanello-via-adriatica-vendesi-immobile-a-destinazione-negozio/",
+"ultimo": "2026-12-28"
+},
+"agedicase:padova-centro-storico-vendesi-muri-di-negozio": {
+"c": "Padova",
+"cat": "ag",
+"prezzi": [
+[
+"2026-12-28",
+680000.0
+]
+],
+"primo": "2026-12-28",
+"t": "Padova – Centro Storico – Vendesi Muri Di Negozio",
+"u": "https://agedicase.it/proprietà/padova-centro-storico-vendesi-muri-di-negozio/",
+"ultimo": "2026-12-28"
+},
+"agedicase:padova-centro-storico-zona-santa-sofia-via-altinate": {
+"c": "Padova",
+"cat": "ag",
+"prezzi": [
+[
+"2026-12-28",
+125000.0
+]
+],
+"primo": "2026-12-28",
+"t": "Padova – Centro Storico – Zona Santa Sofia/Via Altinate",
+"u": "https://agedicase.it/proprietà/padova-centro-storico-zona-santa-sofia-via-altinate/",
+"ultimo": "2026-12-28"
+},
+"agedicase:padova-complesso-direzionale-la-cittadella-uffici-a-reddito": {
+"c": "Padova",
+"cat": "ag",
+"prezzi": [
+[
+"2026-12-28",
+3400000.0
+]
+],
+"primo": "2026-12-28",
+"t": "Padova – Complesso Direzionale “La Cittadella” – Uffici A Reddito",
+"u": "https://agedicase.it/proprietà/padova-complesso-direzionale-la-cittadella-uffici-a-reddito/",
+"ultimo": "2026-12-28"
+},
+"agedicase:prestigioso-ufficio-a-reddito-nel-complesso-direzionale-la-cittadella-padova": {
+"c": "Padova",
+"cat": "ag",
+"prezzi": [
+[
+"2026-12-28",
+860000.0
+]
+],
+"primo": "2026-12-28",
+"t": "Prestigioso Ufficio A Reddito Nel Complesso Direzionale “La Cittadella” – Padova",
+"u": "https://agedicase.it/proprietà/prestigioso-ufficio-a-reddito-nel-complesso-direzionale-la-cittadella-padova/",
+"ultimo": "2026-12-28"
+},
+"iad:134667": {
+"c": "Legnaro",
+"cat": "ag",
+"prezzi": [
+[
+"2026-12-28",
+500000
+]
+],
+"primo": "2026-12-28",
+"t": "Ristorante in Legnaro",
+"u": "https://www.iad-italia.it/annuncio/immobile-ad-uso-commerciale-vendita-legnaro-496m2/r134667",
+"ultimo": "2026-12-28"
+},
+"iad:155238": {
+"c": "Legnaro",
+"cat": "ag",
+"prezzi": [
+[
+"2026-12-28",
+75000
+]
+],
+"primo": "2026-12-28",
+"t": "Negozio / locale commerciale in Legnaro",
+"u": "https://www.iad-italia.it/annuncio/immobile-ad-uso-commerciale-vendita-1-locale-legnaro-58m2/r155238",
+"ultimo": "2026-12-28"
+},
+"iad:156107": {
+"c": "Selvazzano Dentro",
+"cat": "ag",
+"prezzi": [
+[
+"2026-12-28",
+85000
+]
+],
+"primo": "2026-12-28",
+"t": "Uffici in Selvazzano Dentro",
+"u": "https://www.iad-italia.it/annuncio/immobile-ad-uso-commerciale-vendita-2-locali-selvazzano-dentro-64m2/r156107",
+"ultimo": "2026-12-28"
+},
+"iad:158399": {
+"c": "Rubano",
+"cat": "ag",
+"prezzi": [
+[
+"2026-12-28",
+35000
+]
+],
+"primo": "2026-12-28",
+"t": "Negozio / locale commerciale in Rubano",
+"u": "https://www.iad-italia.it/annuncio/immobile-ad-uso-commerciale-vendita-2-locali-rubano-100m2/r158399",
+"ultimo": "2026-12-28"
+},
+"iad:159061": {
+"c": "Padova",
+"cat": "ag",
+"prezzi": [
+[
+"2026-12-28",
+248000
+]
+],
+"primo": "2026-12-28",
+"t": "Negozio / locale commerciale in Padova",
+"u": "https://www.iad-italia.it/annuncio/immobile-ad-uso-commerciale-vendita-3-locali-padova-332m2/r159061",
+"ultimo": "2026-12-28"
+},
+"iad:159193": {
+"c": "Cervarese Santa Croce",
+"cat": "ag",
+"prezzi": [
+[
+"2026-12-28",
+749000
+]
+],
+"primo": "2026-12-28",
+"t": "Negozio / locale commerciale in Cervarese Santa Croce",
+"u": "https://www.iad-italia.it/annuncio/immobile-ad-uso-commerciale-vendita-13-locali-cervarese-santa-croce-1066m2/r159193",
+"ultimo": "2026-12-28"
+},
+"iad:166734": {
+"c": "Padova",
+"cat": "ag",
+"prezzi": [
+[
+"2026-12-28",
+70000
+]
+],
+"primo": "2026-12-28",
+"t": "Uffici in Padova",
+"u": "https://www.iad-italia.it/annuncio/immobile-ad-uso-commerciale-vendita-padova-52m2/r166734",
+"ultimo": "2026-12-28"
+},
+"remax:33841001-191": {
+"c": "Padova",
+"cat": "ag",
+"prezzi": [
+[
+"2026-12-28",
+550000
+]
+],
+"primo": "2026-12-28",
+"t": "Ufficio in GALLERIA DELLE PORTE CONTARINE 4 - Centro storico",
+"u": "https://crono.remax.it/vendita-ufficio/padova/piazze-duomo-santo-santa-sofia-altinate-savonarola-ponte-molino-33841001-191",
+"ultimo": "2026-12-28"
+},
+"remax:33841021-94": {
+"c": "Padova",
+"cat": "ag",
+"prezzi": [
+[
+"2026-12-28",
+235000
+]
+],
+"primo": "2026-12-28",
+"t": "Negozio in Via Trieste 21C - STAZIONE",
+"u": "https://crono.remax.it/vendita-negozio/padova/piazza-mazzini-ospedale-militare-porta-trento-stazione-33841021-94",
+"ultimo": "2026-12-28"
+},
+"remax:33841059-15": {
+"c": "Ponte San Nicolò",
+"cat": "ag",
+"prezzi": [
+[
+"2026-12-28",
+750000
+]
+],
+"primo": "2026-12-28",
+"t": "Ufficio - Roncaglia",
+"u": "https://crono.remax.it/vendita-ufficio/ponte-san-nicolo/centro-33841059-15",
+"ultimo": "2026-12-28"
+},
+"remax:33841081-17": {
+"c": "Selvazzano Dentro",
+"cat": "ag",
+"prezzi": [
+[
+"2026-12-28",
+116000
+]
+],
+"primo": "2026-12-28",
+"t": "Negozio in Via S. Domenico 23/B - San Domenico",
+"u": "https://crono.remax.it/vendita-negozio/selvazzano-dentro/san-domenico-33841081-17",
+"ultimo": "2026-12-28"
+},
+"remax:33841081-18": {
+"c": "Selvazzano Dentro",
+"cat": "ag",
+"prezzi": [
+[
+"2026-12-28",
+159000
+]
+],
+"primo": "2026-12-28",
+"t": "Ufficio in Via Bellini 9 - Selvazzano",
+"u": "https://crono.remax.it/vendita-ufficio/selvazzano-dentro/selvazzano-centro-33841081-18",
+"ultimo": "2026-12-28"
+},
+"remax:33841088-16": {
+"c": "Padova",
+"cat": "ag",
+"prezzi": [
+[
+"2026-12-28",
+158000
+]
+],
+"primo": "2026-12-28",
+"t": "Negozio - Centro storico",
+"u": "https://crono.remax.it/vendita-negozio/padova/piazze-duomo-santo-santa-sofia-altinate-savonarola-ponte-molino-33841088-16",
+"ultimo": "2026-12-28"
+},
+"remax:33861006-152": {
+"c": "Selvazzano Dentro",
+"cat": "ag",
+"prezzi": [
+[
+"2026-12-28",
+145000
+]
+],
+"primo": "2026-12-28",
+"t": "Negozio - Tencarola",
+"u": "https://skuadra.remax.it/vendita-negozio/selvazzano-dentro/tencarola-33861006-152",
+"ultimo": "2026-12-28"
+},
+"remax:33861016-226": {
+"c": "Ponte San Nicolò",
+"cat": "ag",
+"prezzi": [
+[
+"2026-12-28",
+600000
+]
+],
+"primo": "2026-12-28",
+"t": "Negozio - Ponte San Nicolò",
+"u": "https://skuadra.remax.it/vendita-negozio/ponte-san-nicolo/centro-33861016-226",
+"ultimo": "2026-12-28"
+},
+"remax:33861040-62": {
+"c": "Padova",
+"cat": "ag",
+"prezzi": [
+[
+"2026-12-28",
+90000
+]
+],
+"primo": "2026-12-28",
+"t": "Ufficio - Chiesanuova",
+"u": "https://skuadra.remax.it/vendita-ufficio/padova/chiesanuova-monta-sant-ignazio-33861040-62",
+"ultimo": "2026-12-28"
+},
+"remax:33861062-11": {
+"c": "Ponte San Nicolò",
+"cat": "ag",
+"prezzi": [
+[
+"2026-12-28",
+590000
+]
+],
+"primo": "2026-12-28",
+"t": "Ufficio - Roncaglia",
+"u": "https://skuadra.remax.it/vendita-ufficio/ponte-san-nicolo/centro-33861062-11",
+"ultimo": "2026-12-28"
+},
+"remax:38501103-10": {
+"c": "Stra",
+"cat": "ag",
+"prezzi": [
+[
+"2026-12-28",
+89000
+]
+],
+"primo": "2026-12-28",
+"t": "Ufficio in via Barbariga 60 - San Pietro di Stra",
+"u": "https://puntocase.remax.it/vendita-ufficio/stra/centro-38501103-10",
+"ultimo": "2026-12-28"
+},
+"remax:39991009-20": {
+"c": "Padova",
+"cat": "ag",
+"prezzi": [
+[
+"2026-12-28",
+195000
+]
+],
+"primo": "2026-12-28",
+"t": "Ufficio in Via Venezia 59 - STANGA",
+"u": "https://estpro.remax.it/vendita-ufficio/padova/scrovegni-portello-ospedali-stanga-pio-x-39991009-20",
+"ultimo": "2026-12-28"
+},
+"remax:39991009-21": {
+"c": "Padova",
+"cat": "ag",
+"prezzi": [
+[
+"2026-12-28",
+160000
+]
+],
+"primo": "2026-12-28",
+"t": "Ufficio - PADOVA UNO",
+"u": "https://estpro.remax.it/vendita-ufficio/padova/scrovegni-portello-ospedali-stanga-pio-x-39991009-21",
+"ultimo": "2026-12-28"
+},
+"remax:39991009-22": {
+"c": "Padova",
+"cat": "ag",
+"prezzi": [
+[
+"2026-12-28",
+150000
+]
+],
+"primo": "2026-12-28",
+"t": "Ufficio in Via Venezia 59 - STANGA",
+"u": "https://estpro.remax.it/vendita-ufficio/padova/scrovegni-portello-ospedali-stanga-pio-x-39991009-22",
+"ultimo": "2026-12-28"
+},
 "s027b264d-8de2-47ce-b073-a47855438989": {
 "c": "Padova",
 "cat": "att",
@@ -2252,6 +2644,13 @@
 "data": "2026-12-28",
 "immobili": 68,
 "letti": 912
+},
+{
+"cessioni": 105,
+"completa": true,
+"data": "2026-12-28",
+"immobili": 68,
+"letti": 910
 }
 ]
 }
