@@ -352,12 +352,13 @@ def _esegui(a, cfg, log):
         if browser.disponibile():
             client = browser.BrowserClient(cfg, client)   # Subito rifiuta le richieste semplici da GitHub
         try:
-            r = padova.esegui(client)
+            r = padova.esegui(client, client_agenzie=PoliteClient(cfg))
         finally:
             getattr(client, "chiudi", lambda: None)()
         testo = (f"**Padova, negozi e uffici di privati:** {r['immobili']} immobili ({r['nuovi']} nuovi, "
                  f"{r['ribassi_oggi']} ribassati, {r['usciti_oggi']} usciti), {r['cessioni']} cessioni di attività; "
-                 f"letti {r['letti']} annunci Subito" + ("" if r["completa"] else " (lettura incompleta)"))
+                 f"letti {r['letti']} annunci Subito" + ("" if r["completa"] else " (lettura incompleta)")
+                 + (f"; siti agenzie: " + ", ".join(f"{k} {n}" for k, n in r["agenzie"].items()) if r["agenzie"] else ""))
         print(testo)
         if a.riepilogo:
             with open(a.riepilogo, "a", encoding="utf-8") as fh:

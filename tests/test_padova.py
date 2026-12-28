@@ -60,3 +60,20 @@ def test_cifra_e_pagina(tmp_path):
     padova.scrivi_pagina(p, b)          # il segnaposto resta sostituibile
     t = p.read_text(encoding="utf-8")
     assert json.dumps(b) in t and 'const PORTALI = {"x":1};' in t
+
+
+def test_agedicase_solo_vendita_nei_comuni():
+    from scout import padova_agenzie
+    card = ('<div class="item-listing-wrap"><a class="hz-label">{lab}</a><span class="price">{p}</span>'
+            '<h2 class="item-title"><a href="https://agedicase.it/proprieta/{s}/">{t}</a></h2><address>{a}</address>'
+            '<li class="h-type">{ty}</li><li class="h-area">80 m²</li></div>')
+    html = "".join(card.format(**c) for c in [
+        dict(lab="In vendita", p="€680.000,00", s="a", t="PADOVA – VENDESI MURI DI NEGOZIO", a="Centro Storico, Padova", ty="Negozio, Commerciale"),
+        dict(lab="In affitto", p="€850,00", s="b", t="PADOVA – NEGOZIO", a="Padova", ty="Negozio, Commerciale"),
+        dict(lab="In vendita", p="€650.000,00", s="c", t="USCITA AUTOSTRADALE VICENZA OVEST", a="Vicenza", ty="Negozio, Commerciale"),
+        dict(lab="In vendita", p="€150.000,00", s="d", t="PADOVA – GARAGE PER 5 AUTO", a="Padova", ty="Commerciale"),
+        dict(lab="In vendita", p="€210.000,00", s="e", t="ALBIGNASEGO – UFFICIO", a="Albignasego", ty="Ufficio, Commerciale"),
+    ])
+    v = padova_agenzie.agedicase_elenco(html, padova.COMUNI)
+    assert [(x["id"], x["comune"], x["tipo"], x["prezzo"]) for x in v] == [
+        ("agedicase:a", "Padova", "Negozio", 680000.0), ("agedicase:e", "Albignasego", "Ufficio", 210000.0)]

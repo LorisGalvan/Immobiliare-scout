@@ -726,12 +726,13 @@ main{flex:1;display:flex;min-height:0}
     <select id="fTipo"><option value="">Tutti i tipi</option><option value="Negozio">Negozi e locali</option><option>Ufficio</option></select>
     <select id="fZona"><option value="">Padova e hinterland</option><option value="pd">Solo Padova città</option><option value="hi">Solo hinterland</option></select>
     <select id="fCom"><option value="">Tutti i comuni</option></select>
-    <select id="fFonte"><option value="">Tutti i siti</option><option>Subito</option><option>Idealista</option><option>Immobiliare.it</option></select>
+    <select id="fFonte"><option value="">Tutti i siti</option><option>Subito</option><option>Idealista</option><option>Immobiliare.it</option><option>RE/MAX</option><option>iad</option><option>Agedicase</option></select>
     <input id="fMax" type="number" placeholder="Prezzo max €" min="0" step="10000">
     <select id="fOrd"><option value="prio">Ordina: priorità</option><option value="giorni">Più giorni online</option><option value="prezzo">Prezzo crescente</option><option value="eurmq">€/mq crescente</option><option value="vs">Più sotto la media di zona</option><option value="vsd">Più sopra la media di zona</option></select>
     <label><input type="checkbox" id="fNoag"> Nascondi chi scrive "no agenzie"</label>
     <label><input type="checkbox" id="fNuovi"> Solo nuovi e ribassati</label>
     <label><input type="checkbox" id="fAtt"> Mostra cessioni di attività</label>
+    <label><input type="checkbox" id="fAg"> Mostra annunci delle agenzie</label>
     <label><input type="checkbox" id="fUsc"> Mostra usciti (30 giorni)</label>
     <span class="conta" id="conta"></span>
   </div>
@@ -779,7 +780,8 @@ document.getElementById("f").onsubmit = async e => {
 };
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const eur = v => v == null ? "prezzo n.d." : Math.round(v).toLocaleString("it-IT") + " €";
-const COL = {Negozio:"#2563eb", Ufficio:"#16a34a", att:"#9333ea"};
+const COL = {Negozio:"#2563eb", Ufficio:"#16a34a", att:"#9333ea", ag:"#ea580c"};
+const CAT = x => x.cat === "att" ? "Cessione attività" : x.cat === "ag" ? "Agenzia · " + x.tipo : x.tipo;
 function vsHtml(x, lungo){
   if (x.vs == null) return "";
   const cl = x.vs >= 5 ? "su" : x.vs <= -5 ? "giu" : "par";
@@ -791,7 +793,7 @@ function avvia(d){
   document.getElementById("login").style.display = "none";
   document.getElementById("app").style.display = "flex";
   const nNuovi = d.items.filter(x => x.nuovo && x.cat === "imm").length;
-  document.getElementById("agg").textContent = "Subito aggiornato ogni mattina, ultimo il " + d.aggiornato + (nNuovi ? ` · ${nNuovi} ${nNuovi === 1 ? "nuovo" : "nuovi"}` : "")
+  document.getElementById("agg").textContent = "Subito e siti delle agenzie aggiornati ogni mattina, ultimo il " + d.aggiornato + (nNuovi ? ` · ${nNuovi} ${nNuovi === 1 ? "nuovo" : "nuovi"}` : "")
     + " · Idealista e Immobiliare.it al 17/12/2026";
   const items = d.items.map((x, i) => ({...x, id:i}));
   const comuni = [...new Set(items.map(x => x.comune))].sort((a,b) => a === "Padova" ? -1 : b === "Padova" ? 1 : a.localeCompare(b));
@@ -800,7 +802,7 @@ function avvia(d){
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:19, attribution:"&copy; OpenStreetMap"}).addTo(map);
   const leg = L.control({position:"bottomleft"});
   leg.onAdd = () => { const div = L.DomUtil.create("div","legenda");
-    div.innerHTML = '<i style="background:#2563eb"></i>Negozio / locale<br><i style="background:#16a34a"></i>Ufficio<br><i style="background:#9333ea"></i>Cessione attività<br><i style="border:2px dashed #475569;background:#fff"></i>Posizione indicativa (comune)<br><span class="vs giu">-%</span> sotto la media di zona <span class="vs su">+%</span> sopra'; return div; };
+    div.innerHTML = '<i style="background:#2563eb"></i>Negozio / locale<br><i style="background:#16a34a"></i>Ufficio<br><i style="background:#9333ea"></i>Cessione attività<br><i style="background:#ea580c"></i>Annuncio d&#39;agenzia<br><i style="border:2px dashed #475569;background:#fff"></i>Posizione indicativa (comune)<br><span class="vs giu">-%</span> sotto la media di zona <span class="vs su">+%</span> sopra'; return div; };
   leg.addTo(map);
   const gruppo = L.layerGroup().addTo(map);
   const lista = document.getElementById("lista");
@@ -811,36 +813,38 @@ function avvia(d){
   }
   function popup(x){
     return `<div class="pop">${x.img ? `<img src="${esc(x.img)}" onerror="this.remove()">` : ""}
-      <b>${esc(x.titolo)}</b><br>${esc(x.cat === "att" ? "Cessione attività" : x.tipo)} · ${esc(x.comune)}<br>
+      <b>${esc(x.titolo)}</b><br>${esc(CAT(x))} · ${esc(x.comune)}<br>
       <b>${eur(x.prezzo)}</b>${x.mq ? " · " + x.mq + " mq" : ""}${x.eurmq ? " · " + x.eurmq.toLocaleString("it-IT") + " €/mq" : ""} ${vsHtml(x, true)}<br>
-      ${x.giorni != null ? "Online da " + x.giorni + " giorni · " : ""}${esc(x.inserz)}${x.ribasso ? ` · <span class="badge b-rib">ribassato ${x.ribasso}%${x.prezzo_prima ? " (era " + eur(x.prezzo_prima) + ")" : ""}</span>` : ""}${x.nuovo ? ' · <span class="badge b-new">nuovo</span>' : ""}${x.noag ? ' · <span class="badge b-no">scrive no agenzie</span>' : ""}
+      ${x.giorni != null ? "Online da " + x.giorni + " giorni · " : ""}${esc(x.inserz)}${x.ribasso ? ` · <span class="badge b-rib">ribassato ${x.ribasso}%${x.prezzo_prima ? " (era " + eur(x.prezzo_prima) + ")" : ""}</span>` : ""}${x.nuovo ? ' · <span class="badge b-new">nuovo</span>' : ""}${x.in_agenzia ? ` · <span class="badge b-no">forse già in agenzia (${esc(x.in_agenzia)})</span>` : ""}${x.noag ? ' · <span class="badge b-no">scrive no agenzie</span>' : ""}
       ${x.pos === "comune" ? '<br><i>Posizione indicativa: indirizzo non indicato</i>' : ""}
       <div class="d">${esc(x.desc)}</div>${link(x)}</div>`;
   }
   function disegna(){
     const tipo = fTipo.value, zona = fZona.value, com = fCom.value, fonte = fFonte.value, max = +fMax.value || 0;
-    let vis = items.filter(x => (x.cat === "imm" || fAtt.checked)
+    let vis = items.filter(x => (x.cat === "imm" || (x.cat === "att" && fAtt.checked) || (x.cat === "ag" && fAg.checked))
       && (!tipo || x.tipo === tipo) && (!com || x.comune === com) && (!fonte || x.fonte === fonte || (x.altri || []).some(a => a.fonte === fonte))
       && (!zona || (zona === "pd") === (x.comune === "Padova"))
       && (!max || (x.prezzo != null && x.prezzo <= max)) && !(fNoag.checked && x.noag) && (!fNuovi.checked || x.nuovo || x.ribasso_dal));
     const o = fOrd.value, big = 1e12;
-    vis.sort((a,b) => (a.cat === b.cat ? 0 : a.cat === "imm" ? -1 : 1) || (o === "prio" ? (b.prio ?? -1) - (a.prio ?? -1)
+    const ORD = {imm:0, ag:1, att:2};
+    vis.sort((a,b) => (ORD[a.cat] - ORD[b.cat]) || (o === "prio" ? (b.prio ?? -1) - (a.prio ?? -1)
       : o === "giorni" ? (b.giorni ?? -1) - (a.giorni ?? -1) : o === "prezzo" ? (a.prezzo ?? big) - (b.prezzo ?? big)
       : o === "vs" ? (a.vs ?? big) - (b.vs ?? big) : o === "vsd" ? (b.vs ?? -big) - (a.vs ?? -big) : (a.eurmq ?? big) - (b.eurmq ?? big)));
     gruppo.clearLayers(); lista.innerHTML = "";
     const imm = vis.filter(x => x.cat === "imm");
-    document.getElementById("conta").textContent = imm.length + " immobili" + (fAtt.checked ? " · " + (vis.length - imm.length) + " cessioni" : "");
+    document.getElementById("conta").textContent = imm.length + " immobili di privati" + (fAg.checked ? " · " + vis.filter(x => x.cat === "ag").length + " d'agenzia" : "")
+      + (fAtt.checked ? " · " + vis.filter(x => x.cat === "att").length + " cessioni" : "");
     const vv = imm.filter(x => x.vs != null).map(x => x.vs);
     document.getElementById("media").textContent = vv.length ? `Scostamento medio dal prezzo di zona: ${vv.reduce((a,b) => a + b, 0) / vv.length > 0 ? "+" : ""}${Math.round(vv.reduce((a,b) => a + b, 0) / vv.length)}% (su ${vv.length} immobili con prezzo e mq)` : "";
     for (const x of vis){
-      const col = x.cat === "att" ? COL.att : COL[x.tipo];
+      const col = x.cat === "att" || x.cat === "ag" ? COL[x.cat] : COL[x.tipo];
       const m = L.circleMarker([x.lat, x.lon], {radius:8, color:x.pos === "comune" ? "#475569" : "#fff", weight:2, dashArray:x.pos === "comune" ? "3 3" : null, fillColor:col, fillOpacity:.85})
         .bindPopup(popup(x)).addTo(gruppo);
       const c = document.createElement("div"); c.className = "card";
       c.innerHTML = `${x.img ? `<img loading="lazy" src="${esc(x.img)}" onerror="this.outerHTML='<div class=noimg></div>'">` : '<div class="noimg"></div>'}
         <div><div class="t">${esc(x.titolo)}</div>
         <div class="m"><b>${eur(x.prezzo)}</b>${x.mq ? " · " + x.mq + " mq" : ""}${x.eurmq ? " · " + x.eurmq.toLocaleString("it-IT") + " €/mq" : ""}${vsHtml(x)} · ${esc(x.comune)}</div>
-        <span class="badge ${x.cat === "att" ? "b-att" : x.tipo === "Ufficio" ? "b-uff" : "b-neg"}">${x.cat === "att" ? "Cessione attività" : esc(x.tipo)}</span>
+        <span class="badge ${x.cat === "att" ? "b-att" : x.cat === "ag" ? "b-rib" : x.tipo === "Ufficio" ? "b-uff" : "b-neg"}">${esc(CAT(x))}</span>${x.in_agenzia ? '<span class="badge b-no">forse già in agenzia</span>' : ""}
         <span class="badge b-src">${esc(x.fonte)}${[...new Set((x.altri || []).map(a => a.fonte))].filter(f => f !== x.fonte).map(f => " + " + esc(f)).join("")}</span>
         ${x.giorni != null ? `<span class="badge">${x.giorni} gg online</span>` : ""}
         ${x.nuovo ? '<span class="badge b-new">nuovo</span>' : ""}${x.ribasso ? `<span class="badge b-rib" title="${x.prezzo_prima ? "era " + eur(x.prezzo_prima) : ""}">ribassato ${x.ribasso}%</span>` : ""}
@@ -850,7 +854,7 @@ function avvia(d){
       lista.appendChild(c);
     }
     if (fUsc.checked){
-      const u = (d.usciti || []).filter(x => (x.cat === "imm" || fAtt.checked) && (!com || x.comune === com) && (!zona || (zona === "pd") === (x.comune === "Padova")));
+      const u = (d.usciti || []).filter(x => (x.cat === "imm" || (x.cat === "att" && fAtt.checked) || (x.cat === "ag" && fAg.checked)) && (!com || x.comune === com) && (!zona || (zona === "pd") === (x.comune === "Padova")));
       const h = document.createElement("div"); h.className = "sez"; h.textContent = `Usciti da Subito negli ultimi 30 giorni: ${u.length} (venduti o ritirati)`; lista.appendChild(h);
       for (const x of u){
         const c = document.createElement("div"); c.className = "card usc";
@@ -860,7 +864,7 @@ function avvia(d){
       }
     }
   }
-  ["fTipo","fZona","fCom","fFonte","fOrd","fNoag","fAtt","fNuovi","fUsc"].forEach(id => document.getElementById(id).onchange = disegna);
+  ["fTipo","fZona","fCom","fFonte","fOrd","fNoag","fAtt","fAg","fNuovi","fUsc"].forEach(id => document.getElementById(id).onchange = disegna);
   fMax.oninput = disegna;
   disegna();
 }
