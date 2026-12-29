@@ -129,6 +129,8 @@ def _valida_commerciale(l: Listing, cfg: dict, tipo: str, esito) -> tuple[bool, 
         l.flags = sorted(set(l.flags) | {"mq letti dal testo"})
     if l.mq < p.get("mq_min", 18) or l.mq > p.get("mq_max", 1000):
         return False, f"mq fuori range ({l.mq:g})"
+    if commerciali.solo_attivita(l):
+        return False, "solo attività, senza immobile"
     if l.prezzo / l.mq > p.get("prezzo_mq_max", 15000):
         return False, f"€/mq assurdo ({l.prezzo / l.mq:.0f})"
     flags = set(l.flags)

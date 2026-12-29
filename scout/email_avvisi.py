@@ -147,7 +147,10 @@ def _comune(testo: str, comuni: list[str]) -> str | None:
     ("Villafranca di Verona" prima di "Verona")."""
     t = f" {norm(testo)} "
     # "provincia di Verona" non dice il comune
-    t = re.sub(r" provincia (di )?verona ", " ", t)
+    t = re.sub(r" provincia (di )?(verona|vicenza) ", " ", t)
+    # "via Vicenza, Verona" è a Verona: il nome di una via non è il comune
+    senza_vie = re.sub(r" (via|viale|corso|piazza|piazzale|strada|statale) (verona|vicenza) ", " ", t)
+    t = senza_vie if any(f" {norm(c)} " in senza_vie for c in comuni) else t
     for c in sorted(comuni, key=lambda n: -len(norm(n))):
         n = norm(c)
         if n and f" {n} " in t:

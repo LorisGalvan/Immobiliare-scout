@@ -444,6 +444,10 @@ San Martino Buon Albergo, Villafranca, Bussolengo, Sona, Sommacampagna, Pescanti
 Grezzana, Lavagno, Buttapietra). Stesso archivio e stesso sito: le loro microzone hanno davanti il nome del
 comune (es. "Villafranca m3"), quindi mediane, occasioni, aste e frazionabili restano sempre per microzona.
 
+- **Altre città (Vicenza)**: in `config.yaml` → `altre_citta`, con provincia, tribunale e comuni vicini. Stanno
+  nello stesso archivio e sullo stesso sito (menu in alto: "Vicenza e hinterland"), ma il mercato è separato:
+  mediane di ripiego, fattori di fascia e luoghi citati non si mescolano con Verona. Aree industriali: le stesse
+  mappe di OpenStreetMap servono a nascondere i negozi in zona industriale (pagina Negozi).
 - **Aggiungere o togliere un comune**: una riga in `hinterland.comuni` (nome ufficiale, es. "Zevio").
 - **Microzone**: se un comune non le ha, a ogni giro GitHub le disegna da OpenStreetMap (strade principali,
   ferrovie, fiumi, come per Verona) e le salva in `data/zone/<comune>.geojson`. Le zone fatte a mano
@@ -461,7 +465,7 @@ comune (es. "Villafranca m3"), quindi mediane, occasioni, aste e frazionabili re
   (per ridividere con altre regole senza riscaricarli: casella siti = `rifai-abitati`).
   Le frazioni scritte in `controllo_zona.frazioni` contano come paesi anche se OSM le segna come località.
   Confronto delle mediane prima/dopo: "controllo zone degli annunci" (`python -m scout confronto-zone`).
-- **Costi Apify**: Run workflow ha la scelta "Verona e hinterland", "solo Verona", "solo hinterland".
+- **Costi Apify**: Run workflow ha la scelta "tutti", "Verona e hinterland", "Vicenza e hinterland", "solo Verona", "solo hinterland" (di Verona).
   Ogni comune ha limiti propri più bassi (`hinterland.max_annunci`, una ricerca unica senza fasce di prezzo),
   Wikicasa resta solo per Verona (`wikicasa_pagine: 0`). Un giro su un solo gruppo di comuni non segna come
   rimossi gli annunci degli altri.

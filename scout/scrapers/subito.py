@@ -61,6 +61,16 @@ def _val(feats, key, prefer="key"):
     return (k if prefer == "key" else v) or (v if prefer == "key" else k)
 
 
+def _tipologia(item: dict, feats) -> str | None:
+    """Categoria dell'annuncio; per "Uffici e Locali commerciali" il tipo vero (Negozio, Ufficio, Magazzino...)."""
+    cat = item.get("category")
+    nome = cat.get("friendlyName") if isinstance(cat, dict) else None
+    if nome == "uffici-locali-commerciali":
+        tipo = _val(feats, "/office_type", "value")
+        return tipo if tipo and tipo.lower() != "altro" else "Locale commerciale"
+    return nome
+
+
 def parse_item(item: dict) -> Listing | None:
     urn = item.get("urn") or ""
     m = re.search(r"(\d+)$", urn)
@@ -99,7 +109,7 @@ def parse_item(item: dict) -> Listing | None:
         data_pubblicazione=data,
         indirizzo=estrai_indirizzo(titolo) or estrai_indirizzo(body),
         lat=lat, lon=lon, coord_precise=bool(lat),
-        tipologia=(item.get("category") or {}).get("friendlyName") if isinstance(item.get("category"), dict) else None,
+        tipologia=_tipologia(item, feats),
     )
 
 
@@ -119,11 +129,23 @@ def parse_search_page(html: str) -> tuple[list[Listing], int | None]:
     return out, tot
 
 
+def categorie_ricerca(cfg: dict) -> list[tuple[str, tuple]]:
+    """(categoria, fascia di prezzo) da leggere: le case, poi negozi e uffici da trasformare in casa
+    (una ricerca sola: sono pochi, e il prezzo minimo toglie quasi tutte le cessioni di attività)."""
+    case = cfg.get("scraping", {}).get("subito_categorie", ["appartamenti"])
+    out = [(c, fz) for c in case for fz in fasce_prezzo(cfg)]
+    comm = cfg.get("commerciali") or {}
+    if comm.get("attivo") and comm.get("subito_gratis"):
+        f = cfg.get("scraping", {}).get("filtri", {})
+        out += [(c, (f.get("prezzo_min"), f.get("prezzo_max")))
+                for c in comm.get("subito_categorie") or [] if c not in case]
+    return out
+
+
 def scrape(cfg: dict, client: PoliteClient) -> list[Listing]:
     max_pag = int(cfg.get("scraping", {}).get("max_pagine", 40))
-    categorie = cfg.get("scraping", {}).get("subito_categorie", ["appartamenti"])
     tutti: dict[str, Listing] = {}
-    for cat, fascia in ((c, fz) for c in categorie for fz in fasce_prezzo(cfg)):
+    for cat, fascia in categorie_ricerca(cfg):
         page, tot = 1, None
         while page <= max_pag and (tot is None or page <= tot):
             try:

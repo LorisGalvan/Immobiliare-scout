@@ -22,7 +22,8 @@ from . import verifica_rimossi
 from .scrapers import browser, apify_facebook, apify_immobiliare, apify_portali, apify_subito, apify_wikicasa, agenzie, casa, idealista, immobiliare, pvp, subito, tecnocasa
 from .scrapers.base import PoliteClient
 from .storage import Storage
-from .territori import comuni_hinterland, file_zone, nome_breve, norm, principale, tutti_i_comuni, variante
+from .territori import (altre_citta, citta_di, comuni_citta, comuni_hinterland, file_zone, nome_breve, norm, principale,
+                        provincia_di, tutti_i_comuni, variante)
 
 log = logging.getLogger(__name__)
 
@@ -33,10 +34,13 @@ def carica_zone(cfg) -> MicrozoneSet:
     zone = MicrozoneSet.load(resolve(cfg, cfg["microzone"]["file"])).zone
     for z in zone:
         z.props.setdefault("comune", principale(cfg))
+        z.props["citta"] = principale(cfg)
     nomi = {z.nome for z in zone}
+    citta = citta_di(cfg)
     for c in comuni_hinterland(cfg):
         for z in MicrozoneSet.load(resolve(cfg, file_zone(c))).zone:
             z.props["comune"] = c["nome"]
+            z.props["citta"] = citta[norm(c["nome"])]     # mercato: il menu del sito raggruppa così i comuni
             if z.nome in nomi:
                 z.nome = f"{nome_breve(c)} {z.nome}"
             nomi.add(z.nome)
@@ -47,11 +51,10 @@ def carica_zone(cfg) -> MicrozoneSet:
 def assegna_zone(listings: list[Listing], zone: MicrozoneSet, cfg: dict, geocoder: Geocoder | None):
     tol = float(get(cfg, "microzone.tolleranza_confine_m", 0))
     comune = cfg["territorio"]["comune"]
-    prov = cfg["territorio"].get("provincia", "")
     geocodificati = 0
     for l in listings:
         if (l.lat is None or not l.coord_precise) and l.indirizzo and geocoder is not None:
-            res = geocoder.geocode(l.indirizzo, l.comune or comune, prov)
+            res = geocoder.geocode(l.indirizzo, l.comune or comune, provincia_di(cfg, l.comune or comune))
             if res:
                 l.lat, l.lon = res
                 # solo una via è una posizione precisa: una località ("Montorio", sito Rinaldi Case) è
@@ -155,6 +158,25 @@ def _verificatore(cfg, sito: str, cli):
     return verifica
 
 
+def _per_tribunale(cfg, comuni: list[str]) -> list[tuple[dict, list[str]]]:
+    """Comuni del giro divisi per tribunale: (configurazione per il PVP, comuni). Verona e il suo hinterland
+    insieme, poi ogni altra città coi suoi comuni."""
+    di = citta_di(cfg)
+    out = []
+    princ = principale(cfg)
+    suoi = [n for n in comuni if di.get(norm(n), princ) == princ]
+    if suoi:
+        out.append((cfg, suoi))
+    for citta in altre_citta(cfg):
+        nomi = {norm(c["nome"]) for c in comuni_citta(citta)}
+        suoi = [n for n in comuni if norm(n) in nomi]
+        if suoi:
+            c = variante(cfg, citta["nome"])
+            c["aste_pvp"] = {**(c.get("aste_pvp") or {}), "tribunale": citta.get("tribunale") or citta["nome"]}
+            out.append((c, suoi))
+    return out
+
+
 def scrape_tutto(cfg, storage: Storage, zone: MicrozoneSet, siti: list[str] | None = None,
                  comuni: list[str] | None = None) -> dict:
     """``comuni``: quali comuni leggere (default: il principale e tutto l'hinterland)."""
@@ -192,10 +214,14 @@ def scrape_tutto(cfg, storage: Storage, zone: MicrozoneSet, siti: list[str] | No
             continue
         if sito == "pvp":
             # il PVP si interroga una volta sola per tribunale: i lotti si dividono poi per comune
-            blocchi_prima = sum(client.blocchi.values())
-            res = pvp.scrape(cfg, client, comuni)
-            ok = sum(client.blocchi.values()) == blocchi_prima and len(res) > 0
-            risultati[sito] = ingest(cfg, storage, res, zone, "pvp", {n: ok for n in comuni})
+            res, esiti_pvp = [], {}
+            for c, suoi in _per_tribunale(cfg, comuni):
+                blocchi_prima = sum(client.blocchi.values())
+                lotti = pvp.scrape(c, client, suoi)
+                ok = sum(client.blocchi.values()) == blocchi_prima and len(lotti) > 0
+                res += lotti
+                esiti_pvp.update({n: ok for n in suoi})
+            risultati[sito] = ingest(cfg, storage, res, zone, "pvp", esiti_pvp)
             continue
 
         cli = client

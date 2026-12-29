@@ -167,7 +167,12 @@ def analizza(df: pd.DataFrame, cfg: dict, omi: "OMI | None" = None) -> tuple[pd.
         if c not in df.columns:
             df[c] = None
     com = df["comune"] if "comune" in df.columns else pd.Series([None] * len(df), index=df.index)
-    df["gruppo_largo"] = np.where(df["contesto"] == "campagna", "campagna dei comuni vicini",
+    # ogni città è un mercato a sé (Verona, Vicenza): campagna e fattore fascia non si mescolano
+    from .territori import citta_di, norm, principale
+    princ, citta = principale(cfg), citta_di(cfg)
+    df["mercato"] = com.map(lambda c: citta.get(norm(c), princ) if isinstance(c, str) else princ)
+    campagna = "campagna dei comuni vicini" + df["mercato"].map(lambda m: "" if m == princ else f" a {m}")
+    df["gruppo_largo"] = np.where(df["contesto"] == "campagna", campagna,
                                   np.where(df["contesto"].notna(), com.fillna("") + " (centro e frazioni)", None))
     zonate = df[df["microzona"].notna() & ~fuori]
     _log_effetto_sede_agenzia(df)
@@ -195,8 +200,14 @@ def analizza(df: pd.DataFrame, cfg: dict, omi: "OMI | None" = None) -> tuple[pd.
     col = "prezzo_mq_norm" if corr.get("attive", False) else "prezzo_mq"
     tot = zonate[col].median() if len(zonate) else np.nan
     fattore_fascia = (zonate.groupby("fascia")[col].median() / tot).to_dict() if len(zonate) else {}
+    tutti_fattori, fattori = fattore_fascia, {}
+    for m, z in zonate.groupby("mercato"):
+        if len(z) >= 100:               # con pochi annunci vale il fattore di tutto il territorio
+            f = z.groupby("fascia")[col].agg(["median", "count"])
+            fattori[m] = {**fattore_fascia, **(f[f["count"] >= 10]["median"] / z[col].median()).to_dict()}
 
     def riferimento(r):
+        fattore_fascia = fattori.get(r.get("mercato"), tutti_fattori)
         if pd.isna(r.get("microzona")):
             return np.nan, "senza zona"
         if r.get("indirizzo_agenzia"):
@@ -233,7 +244,7 @@ def analizza(df: pd.DataFrame, cfg: dict, omi: "OMI | None" = None) -> tuple[pd.
         df = omi.arricchisci(df)
     soglia = float(a.get("soglia_occasione_pct", -15))
     df["occasione"] = (df["scostamento_pct"] <= soglia) & (df["attivo"] == 1)
-    df = df.drop(columns=[c for c in df.columns if c.endswith("_z")] + ["gruppo_largo"])
+    df = df.drop(columns=[c for c in df.columns if c.endswith("_z")] + ["gruppo_largo", "mercato"])
     return df, med
 
 

@@ -115,7 +115,7 @@ def test_ricerche_sui_portali_solo_se_accese(monkeypatch):
     from scout.scrapers import apify_portali, apify_subito
     assert CFG["commerciali"]["cerca_sui_portali"] is True        # accese da Loris (8/12/2026)
     assert not any("locali-commerciali" in u for u in apify_subito.url_ricerca(_con_portali(CFG, False)))
-    assert any("uffici-e-locali-commerciali" in u for u in apify_subito.url_ricerca(_con_portali(CFG)))
+    assert any("uffici-locali-commerciali" in u for u in apify_subito.url_ricerca(_con_portali(CFG)))
 
     tipi = []
     monkeypatch.setattr(apify_portali, "token", lambda cfg: "t")
