@@ -54,6 +54,34 @@ hinterland:
   wikicasa_pagine: 0      # 0 = Wikicasa solo per Verona (a Verona tutti annunci di agenzie, ed è il più caro)
   apify_in_parallelo: 3   # comuni letti contemporaneamente su Apify (il giro finisce prima, il costo è lo stesso)
 
+# ---------------------------------------------------------------------
+#  ALTRE CITTÀ: stesso archivio e stesso sito, ma mercato separato
+# ---------------------------------------------------------------------
+# Ogni città ha la sua provincia, il suo tribunale (aste PVP) e i suoi comuni vicini. Le mediane non si
+# mescolano mai con quelle di Verona. Limiti e microzone dei comuni vicini: come per l'hinterland qui sopra.
+altre_citta:
+  - nome: Vicenza
+    provincia: VI
+    provincia_slug: vicenza          # come la scrivono Subito, Tecnocasa, Idealista negli indirizzi
+    riquadro: [11.35, 45.40, 11.75, 45.70]   # lon/lat: dove cercare i confini su OpenStreetMap
+    tribunale: Vicenza
+    # limiti della città (più grande di un comune dell'hinterland): contano solo per i giri Apify
+    max_annunci: 2500
+    fasce_prezzo: [100000, 150000, 200000, 250000, 320000, 420000, 600000]
+    comuni:                          # confinanti con Vicenza, più Dueville
+      - Torri di Quartesolo
+      - Altavilla Vicentina
+      - Creazzo
+      - Caldogno
+      - Dueville
+      - Monticello Conte Otto
+      - Bolzano Vicentino
+      - Quinto Vicentino
+      - Longare
+      - Arcugnano
+      - Costabissara
+      - Monteviale
+
 database: data/scout.sqlite
 cartella_output: output
 

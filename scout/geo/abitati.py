@@ -268,7 +268,7 @@ def scarica_osm(confine: Polygon) -> dict:
       rel["landuse"="residential"]({bbox});
     );
     out geom;
-    node["place"~"^(town|village|suburb|quarter|hamlet|neighbourhood|locality)$"]({bbox});
+    node["place"~"^(city|town|village|suburb|quarter|hamlet|neighbourhood|locality)$"]({bbox});
     out;
     (
       way["highway"~"^({ROAD_LEVELS['fine']}|residential)$"]({bbox});
@@ -338,7 +338,7 @@ def abitati_hinterland(cfg: dict, rifai: bool = False, minuti: float = 30) -> li
     """Divide in centro / frazioni / campagna i comuni dell'hinterland che non lo sono ancora.
     Con ``rifai`` ridivide anche quelli già divisi, coi dati OSM salvati (senza scaricarli di nuovo)."""
     from ..config import resolve
-    from ..territori import RIQUADRO_VR, comuni_hinterland, file_zone, nome_breve
+    from ..territori import comuni_hinterland, file_zone, nome_breve, riquadro
     from .osm_zoning import fetch_comune_boundary
     righe, fine = [], time.time() + float(minuti) * 60
     for c in comuni_hinterland(cfg):
@@ -365,7 +365,7 @@ def abitati_hinterland(cfg: dict, rifai: bool = False, minuti: float = 30) -> li
             if not scaricati:
                 d = json.loads(dati_osm.read_text(encoding="utf-8"))
             else:
-                confine = fetch_comune_boundary(c.get("nome_osm", c["nome"]), None, RIQUADRO_VR)
+                confine = fetch_comune_boundary(c.get("nome_osm", c["nome"]), None, riquadro(c))
                 d = {"confine": mapping(shapely.set_precision(confine, 1e-6)), **scarica_osm(confine)}
                 dati_osm.parent.mkdir(parents=True, exist_ok=True)
                 dati_osm.write_text(json.dumps(d, separators=(",", ":")), encoding="utf-8")
@@ -404,6 +404,49 @@ def abitati_hinterland(cfg: dict, rifai: bool = False, minuti: float = 30) -> li
         if scaricati:
             time.sleep(5)                 # gentilezza verso i server Overpass
     return righe
+
+
+def file_produttive(cfg: dict) -> Path:
+    """Aree industriali del comune principale (gli altri comuni le hanno nei loro dati OSM)."""
+    from ..config import resolve
+    from ..territori import principale, slug
+    return Path(resolve(cfg, f"data/zone/osm/{slug(principale(cfg), '_')}_produttive.geojson"))
+
+
+def scarica_produttive(cfg: dict) -> str:
+    """Una volta sola: aree industriali (landuse=industrial) attorno alle microzone del comune principale.
+    Servono a riconoscere negozi e uffici in zona industriale, dove il cambio d'uso in casa non si fa."""
+    from ..config import resolve
+    from .osm_zoning import _relation_polygon, overpass
+    dest = file_produttive(cfg)
+    if dest.exists():
+        return "aree industriali del comune principale: già presenti"
+    zone = MicrozoneSet.load(resolve(cfg, cfg["microzone"]["file"])).zone
+    if not zone:
+        return "aree industriali: mancano le microzone del comune principale"
+    minx, miny, maxx, maxy = unary_union([z.geom for z in zone]).bounds
+    bbox = f"{miny},{minx},{maxy},{maxx}"
+    try:
+        data = overpass(f"""[out:json][timeout:170];
+    (
+      way["landuse"="industrial"]({bbox});
+      rel["landuse"="industrial"]({bbox});
+    );
+    out geom;""", tentativi=4)
+    except RuntimeError as e:
+        return f"aree industriali non scaricate ({e}); si riprova al prossimo giro"
+    prod = []
+    for el in data.get("elements", []):
+        if el["type"] == "relation":
+            p = _relation_polygon(el)
+        else:
+            coords = [(g["lon"], g["lat"]) for g in el.get("geometry") or [] if g]
+            p = Polygon(coords) if len(coords) >= 4 else None
+        if p is not None and not p.is_empty:
+            prod.append(mapping(shapely.set_precision(p.buffer(0), 1e-6)))
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(json.dumps({"produttivo": prod}, separators=(",", ":")), encoding="utf-8")
+    return f"aree industriali del comune principale: {len(prod)}"
 
 
 # ----------------------------------------------------------------- confronto prima / dopo
