@@ -4,6 +4,7 @@ from __future__ import annotations
 import datetime as dt
 import logging
 import os
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -180,6 +181,8 @@ def _per_tribunale(cfg, comuni: list[str]) -> list[tuple[dict, list[str]]]:
 def scrape_tutto(cfg, storage: Storage, zone: MicrozoneSet, siti: list[str] | None = None,
                  comuni: list[str] | None = None) -> dict:
     """``comuni``: quali comuni leggere (default: il principale e tutto l'hinterland)."""
+    global _INIZIO_RACCOLTA
+    _INIZIO_RACCOLTA = time.monotonic()
     client = PoliteClient(cfg)
     browser_client = None
     attivi = siti or [s for s, on in (get(cfg, "scraping.siti", {}) or {}).items() if on]
@@ -335,6 +338,16 @@ def _dettagli_immobiliare(cfg, storage, client, res: list[Listing]):
         storage.upsert(cand[:maxn])
 
 
+_INIZIO_RACCOLTA: float | None = None      # impostato da scrape_tutto
+
+
+def _tempo_schede_finito(cfg) -> bool:
+    """Oltre ``scraping.minuti_max_schede`` dall'inizio della raccolta non si aprono altre schede: GitHub
+    ferma il giro dopo 235 minuti e, fermato a metà, l'archivio non viene salvato."""
+    minuti = float(get(cfg, "scraping.minuti_max_schede", 0) or 0)
+    return bool(minuti and _INIZIO_RACCOLTA is not None and time.monotonic() - _INIZIO_RACCOLTA > minuti * 60)
+
+
 def _schede_nuove(cfg, storage, client, res: list[Listing], fonte: str, arricchisci, maxn: int,
                   serve_agenzia: bool = True, rileggi_senza_posizione: bool = False):
     """Siti con un elenco povero (senza coordinate, agenzia o descrizione): per gli annunci già in
@@ -362,10 +375,14 @@ def _schede_nuove(cfg, storage, client, res: list[Listing], fonte: str, arricchi
     mq_fr = float(get(cfg, "frazionamento.mq_min", 100))
     da_scaricare.sort(key=lambda l: (0 if (l.mq or 0) >= mq_fr else 1,
                                      (l.prezzo / l.mq) if l.prezzo and l.mq else 1e9))
+    fatte = 0
     for l in da_scaricare[:maxn]:
+        if _tempo_schede_finito(cfg):
+            log.warning("%s: tempo per le schede finito, le altre al prossimo giro", fonte)
+            break
         arricchisci(client, l)
-    log.info("%s: %d schede scaricate, %d rimandate al prossimo giro", fonte,
-             min(len(da_scaricare), maxn), max(0, len(da_scaricare) - maxn))
+        fatte += 1
+    log.info("%s: %d schede scaricate, %d rimandate al prossimo giro", fonte, fatte, len(da_scaricare) - fatte)
 
 
 def _schede_tecnocasa(cfg, storage, client, res: list[Listing]):

@@ -173,3 +173,20 @@ def test_coordinate_con_tre_decimali_non_diventano_migliaia():
     from scout.normalize import coord
     assert coord("45.535") == 45.535 and coord("11,507") == 11.507 and coord(45.4) == 45.4
     assert coord("0") is None and coord("") is None and coord(None) is None and coord("45535") is None
+
+
+def test_schede_si_fermano_quando_il_tempo_e_finito(tmp_path, monkeypatch):
+    import time
+    from scout import pipeline
+    from scout.storage import Storage
+    from scout.models import Listing
+    st = Storage(str(tmp_path / "a.sqlite"))
+    res = [Listing(source="tecnocasa", source_id=str(i), url=f"u{i}", titolo="t", prezzo=1e5, mq=80) for i in range(3)]
+    aperte = []
+    cfg = {"scraping": {"minuti_max_schede": 120}}
+    monkeypatch.setattr(pipeline, "_INIZIO_RACCOLTA", time.monotonic() - 121 * 60)
+    pipeline._schede_nuove(cfg, st, None, res, "tecnocasa", lambda c, l: aperte.append(l.uid), 1000)
+    assert aperte == []
+    monkeypatch.setattr(pipeline, "_INIZIO_RACCOLTA", time.monotonic() - 60)
+    pipeline._schede_nuove(cfg, st, None, res, "tecnocasa", lambda c, l: aperte.append(l.uid), 1000)
+    assert len(aperte) == 3

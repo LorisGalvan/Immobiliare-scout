@@ -177,6 +177,7 @@ stima_costi:
   # Dettaglio annuncio (descrizione completa, data, ascensore...) solo per
   # occasioni e candidati frazionamento, per limitare le richieste.
   scarica_dettaglio: true
+  minuti_max_schede: 120  # dopo 2 ore di raccolta le schede ancora da aprire passano al giro dopo
   max_dettagli_per_run: 40
 
 # ---------------------------------------------------------------------
