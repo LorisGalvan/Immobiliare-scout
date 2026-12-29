@@ -23,7 +23,7 @@ import unicodedata
 from bs4 import BeautifulSoup
 
 from ..models import Listing
-from ..normalize import num, piano, si_no
+from ..normalize import coord, num, piano, si_no
 
 log = logging.getLogger(__name__)
 
@@ -453,7 +453,7 @@ def gabetti_elenco(html: str, comune: str) -> tuple[list[Listing], int | None]:
     for r in righe:
         if not isinstance(r, dict) or str(r.get("category", "")).lower() != "vendita" or _tipo_no(r.get("type")):
             continue
-        lat, lon = num(r.get("lat")), num(r.get("lon"))
+        lat, lon = coord(r.get("lat")), coord(r.get("lon"))
         via = (r.get("address") or "").replace(" SNC", "").strip() or None
         out.append(Listing(
             source="gabetti", source_id=str(r.get("id")),
@@ -644,8 +644,8 @@ def _cerca_coordinate(x, prof: int = 0):
     if prof > 6:
         return None
     if isinstance(x, dict):
-        lat = num(x.get("latitude", x.get("lat")))
-        lon = num(x.get("longitude", x.get("lng", x.get("lon"))))
+        lat = coord(x.get("latitude", x.get("lat")))
+        lon = coord(x.get("longitude", x.get("lng", x.get("lon"))))
         if lat and lon and 36 < lat < 48 and 6 < lon < 19:
             return lat, lon
         vals = x.values()
@@ -897,7 +897,7 @@ def remax_elenco(html: str, comune: str) -> tuple[list[Listing], int | None]:
                 or _tipo_no(p.get("propertyType")) or _piano(p.get("city")) != _piano(comune):
             continue
         via = (p.get("address") or "").strip() or None
-        lat, lon = num(p.get("latitude")), num(p.get("longitude"))
+        lat, lon = coord(p.get("latitude")), coord(p.get("longitude"))
         code = str(p.get("code"))
         out.append(Listing(
             source="remax", source_id=code, url=url_per_codice.get(code) or f"{REMAX}/vendita-case/{slug_semplice(comune)}",

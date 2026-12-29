@@ -68,6 +68,9 @@ altre_citta:
     # limiti della città (più grande di un comune dell'hinterland): contano solo per i giri Apify
     max_annunci: 2500
     fasce_prezzo: [100000, 150000, 200000, 250000, 320000, 420000, 600000]
+    # città divisa per quartieri (nomi di OpenStreetMap); luoghi piccoli da contare in un quartiere più grande
+    abitati_parametri:
+      quartieri: {San Biagio: Centro storico, Barche: Centro storico, Araceli: Centro storico}
     comuni:                          # confinanti con Vicenza, più Dueville
       - Torri di Quartesolo
       - Altavilla Vicentina

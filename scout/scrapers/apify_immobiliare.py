@@ -25,7 +25,7 @@ import requests
 
 from ..models import Listing
 from .foto import prima_foto
-from ..normalize import num, piano, si_no, stato
+from ..normalize import coord, num, piano, si_no, stato
 from . import immobiliare
 
 log = logging.getLogger(__name__)
@@ -281,8 +281,8 @@ def a_listing(r: dict) -> Listing | None:
         stato=stato(_g(r, "condition")), stato_raw=_g(r, "condition"),
         agenzia=None if privato else agenzia, privato=privato,
         indirizzo=_g(r, "address", "geography.street"),
-        lat=num(_g(r, "latitude", "geography.geolocation.latitude")),
-        lon=num(_g(r, "longitude", "geography.geolocation.longitude")),
+        lat=coord(_g(r, "latitude", "geography.geolocation.latitude")),
+        lon=coord(_g(r, "longitude", "geography.geolocation.longitude")),
         tipologia=str(tipologia) if tipologia else None,
         flags=flags,
     )

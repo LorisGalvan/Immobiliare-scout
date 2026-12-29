@@ -14,7 +14,7 @@ import logging
 from pathlib import Path
 
 from .models import Listing
-from .normalize import num, piano, si_no, stato
+from .normalize import coord, num, piano, si_no, stato
 from .scrapers import casa, idealista, immobiliare, pvp, subito
 
 log = logging.getLogger(__name__)
@@ -126,6 +126,6 @@ def importa_csv(path: str | Path, source: str = "facebook") -> list[Listing]:
                 privato=(agenzia or "").lower() == "privato" or not agenzia,
                 data_pubblicazione=row.get("data") or None,
                 indirizzo=row.get("indirizzo") or None,
-                lat=num(row.get("lat")), lon=num(row.get("lon")),
+                lat=coord(row.get("lat")), lon=coord(row.get("lon")),
             ))
     return out

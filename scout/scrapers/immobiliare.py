@@ -13,7 +13,7 @@ import urllib.parse
 from ..geo.polygons import immobiliare_search_url
 from ..models import Listing
 from .foto import prima_foto
-from ..normalize import num, piano, si_no, stato
+from ..normalize import coord, num, piano, si_no, stato
 from .base import BloccatoError, PoliteClient, fasce_prezzo, next_data, walk
 
 log = logging.getLogger(__name__)
@@ -124,7 +124,7 @@ def parse_real_estate(re_: dict, seo: dict | None = None) -> Listing | None:
         stato=stato(condizione), stato_raw=condizione,
         agenzia=agenzia, privato=privato,
         indirizzo=indirizzo,
-        lat=num(loc.get("latitude")), lon=num(loc.get("longitude")),
+        lat=coord(loc.get("latitude")), lon=coord(loc.get("longitude")),
         coord_precise=bool((loc.get("marker") or "") != "zone") if loc else False,
         tipologia=("Progetto" if re_.get("isProjectLike") else
                    (p.get("typologyGA4Translation") or (re_.get("typology") or {}).get("name"))),

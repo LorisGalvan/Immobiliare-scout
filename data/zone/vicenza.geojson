@@ -7,9 +7,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Anconetta",
     "area_m2": 172100,
-    "nome": "Vicenza 1"
+    "quartiere": "Anconetta",
+    "nome": "Vicenza Anconetta 1"
    },
    "geometry": {
     "type": "Polygon",
@@ -353,9 +354,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Laghetto",
     "area_m2": 451465,
-    "nome": "Vicenza 2"
+    "quartiere": "Laghetto",
+    "nome": "Vicenza Laghetto 1"
    },
    "geometry": {
     "type": "Polygon",
@@ -1187,9 +1189,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Saviabona",
     "area_m2": 401022,
-    "nome": "Vicenza 3"
+    "quartiere": "Saviabona",
+    "nome": "Vicenza Saviabona 1"
    },
    "geometry": {
     "type": "Polygon",
@@ -1797,9 +1800,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Maddalene",
     "area_m2": 353406,
-    "nome": "Vicenza 4"
+    "quartiere": "Maddalene",
+    "nome": "Vicenza Maddalene 1"
    },
    "geometry": {
     "type": "Polygon",
@@ -2419,9 +2423,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Laghetto",
     "area_m2": 641845,
-    "nome": "Vicenza 5"
+    "quartiere": "Laghetto",
+    "nome": "Vicenza Laghetto 2"
    },
    "geometry": {
     "type": "Polygon",
@@ -2669,9 +2674,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Saviabona",
     "area_m2": 343669,
-    "nome": "Vicenza 6"
+    "quartiere": "Saviabona",
+    "nome": "Vicenza Saviabona 2"
    },
    "geometry": {
     "type": "Polygon",
@@ -3279,9 +3285,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Anconetta",
     "area_m2": 281280,
-    "nome": "Vicenza 7"
+    "quartiere": "Anconetta",
+    "nome": "Vicenza Anconetta 2"
    },
    "geometry": {
     "type": "Polygon",
@@ -3521,9 +3528,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Anconetta",
     "area_m2": 320693,
-    "nome": "Vicenza 8"
+    "quartiere": "Anconetta",
+    "nome": "Vicenza Anconetta 3"
    },
    "geometry": {
     "type": "Polygon",
@@ -3987,9 +3995,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Maddalene",
     "area_m2": 189772,
-    "nome": "Vicenza 9"
+    "quartiere": "Maddalene",
+    "nome": "Vicenza Maddalene 2"
    },
    "geometry": {
     "type": "Polygon",
@@ -4281,9 +4290,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza San Bortolo",
     "area_m2": 480369,
-    "nome": "Vicenza 10"
+    "quartiere": "San Bortolo",
+    "nome": "Vicenza San Bortolo 1"
    },
    "geometry": {
     "type": "Polygon",
@@ -4695,9 +4705,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza San Francesco",
     "area_m2": 453493,
-    "nome": "Vicenza 11"
+    "quartiere": "San Francesco",
+    "nome": "Vicenza San Francesco 1"
    },
    "geometry": {
     "type": "Polygon",
@@ -4837,9 +4848,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Maddalene",
     "area_m2": 513658,
-    "nome": "Vicenza 12"
+    "quartiere": "Maddalene",
+    "nome": "Vicenza Maddalene 3"
    },
    "geometry": {
     "type": "Polygon",
@@ -5687,9 +5699,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza San Paolo",
     "area_m2": 342905,
-    "nome": "Vicenza 13"
+    "quartiere": "San Paolo",
+    "nome": "Vicenza San Paolo 1"
    },
    "geometry": {
     "type": "Polygon",
@@ -5957,9 +5970,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza San Bortolo",
     "area_m2": 318843,
-    "nome": "Vicenza 14"
+    "quartiere": "San Bortolo",
+    "nome": "Vicenza San Bortolo 2"
    },
    "geometry": {
     "type": "Polygon",
@@ -6119,9 +6133,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza San Bortolo",
     "area_m2": 256651,
-    "nome": "Vicenza 15"
+    "quartiere": "San Bortolo",
+    "nome": "Vicenza San Bortolo 3"
    },
    "geometry": {
     "type": "Polygon",
@@ -6201,9 +6216,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza San Bortolo",
     "area_m2": 378131,
-    "nome": "Vicenza 16"
+    "quartiere": "San Bortolo",
+    "nome": "Vicenza San Bortolo 4"
    },
    "geometry": {
     "type": "Polygon",
@@ -6487,9 +6503,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Villaggio del Sole",
     "area_m2": 359706,
-    "nome": "Vicenza 17"
+    "quartiere": "Villaggio del Sole",
+    "nome": "Vicenza Villaggio del Sole 1"
    },
    "geometry": {
     "type": "MultiPolygon",
@@ -7059,9 +7076,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Villaggio del Sole",
     "area_m2": 451038,
-    "nome": "Vicenza 18"
+    "quartiere": "Villaggio del Sole",
+    "nome": "Vicenza Villaggio del Sole 2"
    },
    "geometry": {
     "type": "Polygon",
@@ -7321,9 +7339,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza San Paolo",
     "area_m2": 436523,
-    "nome": "Vicenza 19"
+    "quartiere": "San Paolo",
+    "nome": "Vicenza San Paolo 2"
    },
    "geometry": {
     "type": "Polygon",
@@ -7423,9 +7442,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza San Francesco",
     "area_m2": 572755,
-    "nome": "Vicenza 20"
+    "quartiere": "San Francesco",
+    "nome": "Vicenza San Francesco 2"
    },
    "geometry": {
     "type": "Polygon",
@@ -7661,9 +7681,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza San Francesco",
     "area_m2": 621008,
-    "nome": "Vicenza 21"
+    "quartiere": "San Francesco",
+    "nome": "Vicenza San Francesco 3"
    },
    "geometry": {
     "type": "Polygon",
@@ -8391,9 +8412,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Bertesina",
     "area_m2": 682825,
-    "nome": "Vicenza 22"
+    "quartiere": "Bertesina",
+    "nome": "Vicenza Bertesina"
    },
    "geometry": {
     "type": "MultiPolygon",
@@ -9623,9 +9645,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Villaggio del Sole",
     "area_m2": 429559,
-    "nome": "Vicenza 23"
+    "quartiere": "Villaggio del Sole",
+    "nome": "Vicenza Villaggio del Sole 3"
    },
    "geometry": {
     "type": "Polygon",
@@ -9881,9 +9904,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Santa Bertilla",
     "area_m2": 744584,
-    "nome": "Vicenza 24"
+    "quartiere": "Santa Bertilla",
+    "nome": "Vicenza Santa Bertilla 1"
    },
    "geometry": {
     "type": "Polygon",
@@ -10027,9 +10051,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Centro storico",
     "area_m2": 400768,
-    "nome": "Vicenza 25"
+    "quartiere": "Centro storico",
+    "nome": "Vicenza Centro storico 1"
    },
    "geometry": {
     "type": "Polygon",
@@ -10205,9 +10230,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Santa Lucia",
     "area_m2": 327519,
-    "nome": "Vicenza 26"
+    "quartiere": "Santa Lucia",
+    "nome": "Vicenza Santa Lucia"
    },
    "geometry": {
     "type": "Polygon",
@@ -10431,9 +10457,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Centro storico",
     "area_m2": 461715,
-    "nome": "Vicenza 27"
+    "quartiere": "Centro storico",
+    "nome": "Vicenza Centro storico 2"
    },
    "geometry": {
     "type": "Polygon",
@@ -10625,9 +10652,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Villaggio del Sole",
     "area_m2": 496183,
-    "nome": "Vicenza 28"
+    "quartiere": "Villaggio del Sole",
+    "nome": "Vicenza Villaggio del Sole 4"
    },
    "geometry": {
     "type": "Polygon",
@@ -11059,9 +11087,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Santa Bertilla",
     "area_m2": 317830,
-    "nome": "Vicenza 29"
+    "quartiere": "Santa Bertilla",
+    "nome": "Vicenza Santa Bertilla 2"
    },
    "geometry": {
     "type": "Polygon",
@@ -11213,9 +11242,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza San Giuseppe",
     "area_m2": 402651,
-    "nome": "Vicenza 30"
+    "quartiere": "San Giuseppe",
+    "nome": "Vicenza San Giuseppe"
    },
    "geometry": {
     "type": "Polygon",
@@ -11415,9 +11445,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Centro storico",
     "area_m2": 432503,
-    "nome": "Vicenza 31"
+    "quartiere": "Centro storico",
+    "nome": "Vicenza Centro storico 3"
    },
    "geometry": {
     "type": "Polygon",
@@ -11557,9 +11588,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Centro storico",
     "area_m2": 319419,
-    "nome": "Vicenza 32"
+    "quartiere": "Centro storico",
+    "nome": "Vicenza Centro storico 4"
    },
    "geometry": {
     "type": "Polygon",
@@ -11655,9 +11687,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Stadio",
     "area_m2": 468802,
-    "nome": "Vicenza 33"
+    "quartiere": "Stadio",
+    "nome": "Vicenza Stadio 1"
    },
    "geometry": {
     "type": "Polygon",
@@ -11893,9 +11926,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Sant'Andrea",
     "area_m2": 145688,
-    "nome": "Vicenza 34"
+    "quartiere": "Sant'Andrea",
+    "nome": "Vicenza Sant'Andrea"
    },
    "geometry": {
     "type": "Polygon",
@@ -11979,9 +12013,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza San Pio X",
     "area_m2": 209637,
-    "nome": "Vicenza 35"
+    "quartiere": "San Pio X",
+    "nome": "Vicenza San Pio X 1"
    },
    "geometry": {
     "type": "Polygon",
@@ -12077,9 +12112,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza San Pio X",
     "area_m2": 442501,
-    "nome": "Vicenza 36"
+    "quartiere": "San Pio X",
+    "nome": "Vicenza San Pio X 2"
    },
    "geometry": {
     "type": "Polygon",
@@ -12347,9 +12383,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza San Felice",
     "area_m2": 355985,
-    "nome": "Vicenza 37"
+    "quartiere": "San Felice",
+    "nome": "Vicenza San Felice"
    },
    "geometry": {
     "type": "Polygon",
@@ -12509,9 +12546,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Centro storico",
     "area_m2": 353035,
-    "nome": "Vicenza 38"
+    "quartiere": "Centro storico",
+    "nome": "Vicenza Centro storico 5"
    },
    "geometry": {
     "type": "Polygon",
@@ -12827,9 +12865,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Centro storico",
     "area_m2": 367474,
-    "nome": "Vicenza 39"
+    "quartiere": "Centro storico",
+    "nome": "Vicenza Centro storico 6"
    },
    "geometry": {
     "type": "Polygon",
@@ -13073,9 +13112,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Stadio",
     "area_m2": 648416,
-    "nome": "Vicenza 40"
+    "quartiere": "Stadio",
+    "nome": "Vicenza Stadio 2"
    },
    "geometry": {
     "type": "Polygon",
@@ -13415,9 +13455,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza San Pio X",
     "area_m2": 170683,
-    "nome": "Vicenza 41"
+    "quartiere": "San Pio X",
+    "nome": "Vicenza San Pio X 3"
    },
    "geometry": {
     "type": "Polygon",
@@ -13489,9 +13530,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza San Pio X",
     "area_m2": 216280,
-    "nome": "Vicenza 42"
+    "quartiere": "San Pio X",
+    "nome": "Vicenza San Pio X 4"
    },
    "geometry": {
     "type": "Polygon",
@@ -13559,9 +13601,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza San Pio X",
     "area_m2": 316152,
-    "nome": "Vicenza 43"
+    "quartiere": "San Pio X",
+    "nome": "Vicenza San Pio X 5"
    },
    "geometry": {
     "type": "Polygon",
@@ -13613,9 +13656,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza La Stanga",
     "area_m2": 355123,
-    "nome": "Vicenza 44"
+    "quartiere": "La Stanga",
+    "nome": "Vicenza La Stanga 1"
    },
    "geometry": {
     "type": "Polygon",
@@ -13775,9 +13819,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Bertesinella",
     "area_m2": 463676,
-    "nome": "Vicenza 45"
+    "quartiere": "Bertesinella",
+    "nome": "Vicenza Bertesinella 1"
    },
    "geometry": {
     "type": "Polygon",
@@ -14089,9 +14134,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Bertesinella",
     "area_m2": 455952,
-    "nome": "Vicenza 46"
+    "quartiere": "Bertesinella",
+    "nome": "Vicenza Bertesinella 2"
    },
    "geometry": {
     "type": "Polygon",
@@ -14787,9 +14833,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza San Lazzaro",
     "area_m2": 691758,
-    "nome": "Vicenza 47"
+    "quartiere": "San Lazzaro",
+    "nome": "Vicenza San Lazzaro 1"
    },
    "geometry": {
     "type": "Polygon",
@@ -15105,9 +15152,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza San Lazzaro",
     "area_m2": 581578,
-    "nome": "Vicenza 48"
+    "quartiere": "San Lazzaro",
+    "nome": "Vicenza San Lazzaro 2"
    },
    "geometry": {
     "type": "Polygon",
@@ -15487,9 +15535,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Monte Berico",
     "area_m2": 354341,
-    "nome": "Vicenza 49"
+    "quartiere": "Monte Berico",
+    "nome": "Vicenza Monte Berico 1"
    },
    "geometry": {
     "type": "MultiPolygon",
@@ -15915,9 +15964,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Borgo Berga",
     "area_m2": 253161,
-    "nome": "Vicenza 50"
+    "quartiere": "Borgo Berga",
+    "nome": "Vicenza Borgo Berga 1"
    },
    "geometry": {
     "type": "Polygon",
@@ -16097,9 +16147,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza San Pio X",
     "area_m2": 742940,
-    "nome": "Vicenza 51"
+    "quartiere": "San Pio X",
+    "nome": "Vicenza San Pio X 6"
    },
    "geometry": {
     "type": "Polygon",
@@ -17031,9 +17082,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza La Stanga",
     "area_m2": 360499,
-    "nome": "Vicenza 52"
+    "quartiere": "La Stanga",
+    "nome": "Vicenza La Stanga 2"
    },
    "geometry": {
     "type": "Polygon",
@@ -17497,9 +17549,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Bertesinella",
     "area_m2": 295487,
-    "nome": "Vicenza 53"
+    "quartiere": "Bertesinella",
+    "nome": "Vicenza Bertesinella 3"
    },
    "geometry": {
     "type": "Polygon",
@@ -17667,9 +17720,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Ferrovieri",
     "area_m2": 596857,
-    "nome": "Vicenza 54"
+    "quartiere": "Ferrovieri",
+    "nome": "Vicenza Ferrovieri 1"
    },
    "geometry": {
     "type": "Polygon",
@@ -18061,9 +18115,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Ferrovieri",
     "area_m2": 367015,
-    "nome": "Vicenza 55"
+    "quartiere": "Ferrovieri",
+    "nome": "Vicenza Ferrovieri 2"
    },
    "geometry": {
     "type": "Polygon",
@@ -18303,9 +18358,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Gogna",
     "area_m2": 418610,
-    "nome": "Vicenza 56"
+    "quartiere": "Gogna",
+    "nome": "Vicenza Gogna 1"
    },
    "geometry": {
     "type": "MultiPolygon",
@@ -18751,9 +18807,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Borgo Berga",
     "area_m2": 164222,
-    "nome": "Vicenza 57"
+    "quartiere": "Borgo Berga",
+    "nome": "Vicenza Borgo Berga 2"
    },
    "geometry": {
     "type": "Polygon",
@@ -18993,9 +19050,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza La Stanga",
     "area_m2": 334499,
-    "nome": "Vicenza 58"
+    "quartiere": "La Stanga",
+    "nome": "Vicenza La Stanga 3"
    },
    "geometry": {
     "type": "MultiPolygon",
@@ -19645,9 +19703,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Monte Berico",
     "area_m2": 129947,
-    "nome": "Vicenza 59"
+    "quartiere": "Monte Berico",
+    "nome": "Vicenza Monte Berico 2"
    },
    "geometry": {
     "type": "Polygon",
@@ -19911,9 +19970,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza La Stanga",
     "area_m2": 268020,
-    "nome": "Vicenza 60"
+    "quartiere": "La Stanga",
+    "nome": "Vicenza La Stanga 4"
    },
    "geometry": {
     "type": "Polygon",
@@ -20281,9 +20341,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Settecà",
     "area_m2": 532951,
-    "nome": "Vicenza 61"
+    "quartiere": "Settecà",
+    "nome": "Vicenza Settecà"
    },
    "geometry": {
     "type": "Polygon",
@@ -21347,9 +21408,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Gogna",
     "area_m2": 435860,
-    "nome": "Vicenza 62"
+    "quartiere": "Gogna",
+    "nome": "Vicenza Gogna 2"
    },
    "geometry": {
     "type": "MultiPolygon",
@@ -21939,9 +22001,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Casale",
     "area_m2": 333960,
-    "nome": "Vicenza 63"
+    "quartiere": "Casale",
+    "nome": "Vicenza Casale"
    },
    "geometry": {
     "type": "MultiPolygon",
@@ -22607,9 +22670,10 @@
     "fonte": "osm_abitati",
     "comune": "Vicenza",
     "contesto": "centro",
-    "abitato": "Vicenza",
+    "abitato": "Vicenza Ferrovieri",
     "area_m2": 290161,
-    "nome": "Vicenza 64"
+    "quartiere": "Ferrovieri",
+    "nome": "Vicenza Ferrovieri 3"
    },
    "geometry": {
     "type": "Polygon",

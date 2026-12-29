@@ -153,3 +153,23 @@ def test_zona_industriale_dalla_mappa(tmp_path):
         True, False, False]
     out = analizza_commerciali([(L(11.51), {})], pd.DataFrame(), cfg)
     assert any(x.startswith("− zona industriale") for x in out.iloc[0]["indizi_conversione"])
+
+
+def test_microzone_vere_di_vicenza():
+    """Le microzone salvate: quartieri riconoscibili, niente nomi doppi con Verona, punti noti al posto giusto."""
+    zone = pipeline.carica_zone(CFG)
+    nomi = [z.nome for z in zone.zone]
+    assert len(nomi) == len(set(nomi))
+    comuni = {z.props["comune"] for z in zone.zone if z.props["citta"] == "Vicenza"}
+    assert comuni == set(territori.scegli(CFG, "vicenza e hinterland"))
+    assert zone.assign(45.5470, 11.5464, 0).startswith("Vicenza Centro storico")      # Piazza dei Signori
+    assert zone.assign(45.5625, 11.5432, 0).startswith("Vicenza San Bortolo")
+    luoghi = controllo_zona.luoghi(zone, CFG)
+    s_lucia = [l for l in luoghi if l.nome == "Santa Lucia"]
+    assert {l.citta for l in s_lucia} == {"Verona", "Vicenza"}
+
+
+def test_coordinate_con_tre_decimali_non_diventano_migliaia():
+    from scout.normalize import coord
+    assert coord("45.535") == 45.535 and coord("11,507") == 11.507 and coord(45.4) == 45.4
+    assert coord("0") is None and coord("") is None and coord(None) is None and coord("45535") is None

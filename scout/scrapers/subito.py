@@ -13,7 +13,7 @@ import re
 from ..geo.geocode import estrai_indirizzo
 from ..models import Listing
 from .foto import prima_foto
-from ..normalize import num, piano, si_no, stato
+from ..normalize import coord, num, piano, si_no, stato
 from .base import BloccatoError, PoliteClient, fasce_prezzo, next_data, walk
 
 log = logging.getLogger(__name__)
@@ -86,8 +86,8 @@ def parse_item(item: dict) -> Listing | None:
         company = adv.get("type") == 1
     geo = item.get("geo") or {}
     mapd = geo.get("map") or {}
-    lat = num(mapd.get("latitude")) if mapd else None
-    lon = num(mapd.get("longitude")) if mapd else None
+    lat = coord(mapd.get("latitude")) if mapd else None
+    lon = coord(mapd.get("longitude")) if mapd else None
     titolo = item.get("subject") or ""
     body = item.get("body") or ""
     url = ((item.get("urls") or {}).get("default")) or ""

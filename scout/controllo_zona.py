@@ -74,6 +74,8 @@ QUARTIERI = [
     ("Santa Lucia", _S + r"lucia", "s lucia", False),
 ]
 
+# quartieri con un nome che è anche una parola comune: serve "zona/quartiere" davanti
+_PAROLE_COMUNI = {"Stadio", "Casale", "Gogna", "Ferrovieri"}
 _GENERICI = {"Centro storico", "Stadio", "Cittadella"}
 
 # il luogo è citato come vicinanza, non come posizione dell'immobile
@@ -130,17 +132,27 @@ def luoghi(zone: MicrozoneSet, cfg: dict) -> list[Luogo]:
     if not len(zone):
         return out
     to_m = zone._to_m
-    nomi_piani = [(_piano(z.nome), z) for z in zone.zone]
+    from .territori import capoluoghi, citta_di, norm, principale
+    citta, citta_grandi, verona = citta_di(cfg), capoluoghi(cfg), principale(cfg)
+    # QUARTIERI sono di Verona: "Vicenza Santa Lucia" non c'entra
+    nomi_piani = [(_piano(z.nome), z) for z in zone.zone
+                  if citta.get(norm(z.props.get("comune") or verona), verona) == verona]
     for nome, rx, pezzi, serve in QUARTIERI:
         geoms = [to_m(z.geom) for n, z in nomi_piani if any(p in n for p in pezzi.split("|"))]
         if geoms:
             out.append(Luogo(nome, re.compile(r"\b(?:" + rx + r")\b", re.I), unary_union(geoms), tol_q, serve,
                              solo_principale=nome in _GENERICI))
     # comuni (tranne il principale: "a 10 km da Verona" lo scrivono tutti) e loro frazioni
-    from .territori import capoluoghi, citta_di, norm, principale
-    citta, citta_grandi, verona = citta_di(cfg), capoluoghi(cfg), principale(cfg)
     for l in out:
         l.citta = verona
+    # quartieri delle altre città: dal nome scritto nelle microzone (geo/abitati.py)
+    quartieri: dict[tuple, list] = defaultdict(list)
+    for z in zone.zone:
+        if z.props.get("quartiere") and z.props["quartiere"] != "Centro storico":
+            quartieri[(z.props["quartiere"], citta.get(norm(z.props.get("comune") or ""), verona))].append(to_m(z.geom))
+    for (nome, c_citta), geoms in quartieri.items():
+        out.append(Luogo(nome, re.compile(r"\b" + _regex_nome(nome) + r"\b", re.I), unary_union(geoms), tol_q,
+                         serve_zona=nome in _PAROLE_COMUNI, citta=c_citta))
     per_comune: dict[str, list] = defaultdict(list)
     for z in zone.zone:
         per_comune[str(z.props.get("comune") or "")].append(to_m(z.geom))

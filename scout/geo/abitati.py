@@ -129,6 +129,16 @@ def _spezza(geom, punti_m: list, area_min: float) -> list:
     return [unary_union(_poligoni(p)) for p in pezzi if p.area > 1]
 
 
+def _quartieri(pezzi: list, pts: list[dict], uniti: dict) -> list[str | None]:
+    """Quartiere di ogni pezzo di una città: quello col punto OSM (place=quarter/suburb) più vicino al
+    centro del pezzo. ``uniti`` = {luogo piccolo: quartiere a cui appartiene} (es. Barche: Centro storico)."""
+    noti = [(uniti.get(l["nome"], l["nome"]), l["p"]) for l in pts
+            if l["tipo"] in ("quarter", "suburb") or l["nome"] in uniti]
+    if not noti:
+        return [None] * len(pezzi)
+    return [min(noti, key=lambda q: q[1].distance(p.centroid))[0] for p in pezzi]
+
+
 def dividi_comune(confine: Polygon, costruito: list[Polygon], luoghi: list[dict], strade: list[LineString],
                   comune: str, breve: str, parametri: dict | None = None,
                   zone_mie: list[Microzona] | None = None, edifici: list | None = None,
@@ -223,6 +233,7 @@ def dividi_comune(confine: Polygon, costruito: list[Polygon], luoghi: list[dict]
         if geom.area < par["abitato_min_m2"]:
             continue
         contesto = "centro" if g["centro"] else "frazione"
+        quart: list[str | None] = []
         etichetta = breve if g["centro"] else nome
         if geom.area > par["dividi_oltre_m2"]:
             pezzi = []
@@ -232,15 +243,27 @@ def dividi_comune(confine: Polygon, costruito: list[Polygon], luoghi: list[dict]
             # da nord a sud, da ovest a est
             pezzi.sort(key=lambda p: (-round(p.centroid.y / 500), p.centroid.x))
             nomi = [f"{etichetta} {k}" for k in range(1, len(pezzi) + 1)] if len(pezzi) > 1 else [etichetta]
+            if g["centro"] and par.get("quartieri") is not None:
+                quart = _quartieri(pezzi, pts, par["quartieri"])
         else:
             pezzi, nomi = [geom], [etichetta]
-        for n, p in zip(nomi, pezzi):
+        gruppo = [etichetta] * len(pezzi)
+        if any(quart):
+            # città grande: ogni zona porta il nome del suo quartiere, e il quartiere intero è il primo ripiego
+            gruppo = [f"{breve} {q}" if q else etichetta for q in quart]
+            quanti = {x: gruppo.count(x) for x in gruppo}
+            conta: dict[str, int] = {}
+            nomi = []
+            for x in gruppo:
+                conta[x] = conta.get(x, 0) + 1
+                nomi.append(f"{x} {conta[x]}" if quanti[x] > 1 else x)
+        for i, (n, p) in enumerate(zip(nomi, pezzi)):
             while n in usati:
                 n += "b"
             usati.add(n)
             zone.append(Microzona(n, pr.deg(p).simplify(0.00003), {
-                "fonte": FONTE, "comune": comune, "contesto": contesto, "abitato": etichetta,
-                "area_m2": round(p.area)}))
+                "fonte": FONTE, "comune": comune, "contesto": contesto, "abitato": gruppo[i],
+                "area_m2": round(p.area), **({"quartiere": quart[i]} if i < len(quart) and quart[i] else {})}))
 
     resto = terr.difference(unary_union([pr.m(z.geom) for z in zone]).buffer(1)) if zone else terr
     resto = unary_union([p for p in _poligoni(resto.buffer(0)) if p.area > 5_000])
