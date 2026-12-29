@@ -71,7 +71,84 @@ def tipo_commerciale(l: Listing, cfg: dict) -> str | None:
     return trovato if trovato in tipi else None
 
 
+# annunci che vendono l'attività (bar avviato, licenza, avviamento) e non i muri: non si trasformano in casa
+_ATTIVITA_TITOLO = re.compile(
+    r"(?<!ex )(?<!ex-)\b(?:bar|pub|birreria|caffetteria|pizzeria|ristorant\w*|gelateria|pasticceria|panificio|osteria|"
+    r"trattoria|tabacch\w*|edicola|alimentari|estetica|parrucchier\w*|barbiere|lavanderia|palestra|hamburgheria|"
+    r"attivit[aà]|cessione|cedesi|licenza|avviament\w*|avviat\w*|aziendasi|tecnoazienda)\b", re.I)
+_IMMOBILE_TITOLO = re.compile(r"\b(?:negozio|locale\s+commerciale|immobile|ufficio|laboratorio|magazzino|fondo)\b", re.I)
+_CESSIONE = re.compile(r"cessione\s+(?:di\s+|d['’]\s*|dell['’]\s*)?(?:attivit|licenza|azienda|quote)|"
+                       r"(?:cedesi|si\s+cede|cediamo|vendesi|vendo)\s+(?:avviat\w+\s+)?(?:attivit|licenza|azienda)|"
+                       r"attivit[aà]\s+(?:ben\s+|già\s+)?avviat|buonuscita", re.I)
+_MURI = re.compile(r"\bmur[ia]\b|compres[oa]\s+(?:l['’]\s?)?immobile|con\s+immobile|immobile\s+di\s+propriet|"
+                   r"vendita\s+dell['’]\s?immobile|proprietà\s+dell['’]\s?immobile", re.I)
+
+
+# "affitto muri 950 € al mese" (i muri restano di un altro), "vicino alle mura del centro storico"
+_NON_I_MURI = re.compile(r"(?:affitt\w*|locazion\w*|canone)\s+(?:\w+\s+){0,2}mur[ia]\b|"
+                         r"\bmura\s+(?:del|della|di|antiche|storiche|cittadin\w+|scalig\w+|medievali|veneziane|magistrali)\b", re.I)
+
+
+def solo_attivita(l: Listing) -> bool:
+    """Si vende l'attività senza l'immobile (le aste vendono sempre l'immobile)."""
+    testo = f"{l.titolo or ''}. {l.descrizione or ''}"
+    if l.source == "pvp" or _MURI.search(_NON_I_MURI.sub(" ", testo)):
+        return False
+    titolo = l.titolo or ""
+    if _ATTIVITA_TITOLO.search(titolo) and not _IMMOBILE_TITOLO.search(titolo):
+        return True
+    return bool( _CESSIONE.search(testo))
+
+
+# piano scritto solo nel testo: il piano terra vince ("piano terra e primo piano" è un negozio su strada)
+_TERRA = re.compile(r"piano\s+terra|pian\s*terreno|piano\s+strada|(?:fronte|su|sulla)\s+strada|vetrin", re.I)
+_ALTRO_PIANO = re.compile(r"\b(?:(primo)|(secondo)|(terzo)|(quarto)|(quinto))\s+(?:e\s+ultimo\s+)?piano\b|"
+                          r"\bpiano\s+(?:(primo)|(secondo)|(terzo)|(quarto)|(quinto))\b", re.I)
+
+
+def piano_dal_testo(l: Listing) -> str | None:
+    testo = f"{l.titolo or ''}. {l.descrizione or ''}"
+    if _TERRA.search(testo):
+        return "T"
+    m = _ALTRO_PIANO.search(testo)
+    if m:
+        return str(next(i for i, g in enumerate(m.groups()) if g) % 5 + 1)
+    return "S" if re.search(r"seminterrat|piano\s+interrato", testo, re.I) else None
+
+
+class AreeProduttive:
+    """Zone industriali di OpenStreetMap (landuse=industrial) dei comuni seguiti."""
+
+    def __init__(self, cfg: dict):
+        import json
+
+        from shapely.geometry import shape
+        from shapely.strtree import STRtree
+
+        from .config import resolve
+        from .geo.abitati import file_produttive
+        from .territori import comuni_hinterland, file_zone
+        file = [file_produttive(cfg)] + [resolve(cfg, file_zone(c).replace("data/zone/", "data/zone/osm/"))
+                                         for c in comuni_hinterland(cfg)]
+        aree = []
+        for f in file:
+            try:
+                aree += [shape(a) for a in json.loads(open(f, encoding="utf-8").read()).get("produttivo", [])]
+            except (OSError, ValueError):
+                continue                 # comune non ancora scaricato da OpenStreetMap
+        self.aree = aree
+        self.indice = STRtree(aree) if aree else None
+
+    def contiene(self, l: Listing) -> bool:
+        """Solo con una posizione precisa: il punto generico del comune non dice nulla."""
+        if self.indice is None or l.lat is None or l.lon is None or not l.coord_precise:
+            return False
+        from shapely.geometry import Point
+        return len(self.indice.query(Point(l.lon, l.lat), predicate="within")) > 0
+
+
 # ------------------------------------------------------------------ indizi dal testo
+INDUSTRIALE = "zona industriale o artigianale"      # il sito nasconde questi annunci (conversione.ts)
 _PRO = [
     (r"cambi[oa]\s+(?:di\s+|della\s+)?destinazione|cambio\s+d['’]\s?uso|trasformabil|convertibil|"
      r"(?:possibilit[aà]|possibile)\s+(?:di\s+)?(?:trasformar|ricavar|realizzar|cambiar|convertir)|"
@@ -86,7 +163,7 @@ _PRO = [
 ]
 _CONTRO = [
     (r"centro\s+commercial|galleria\s+commercial|outlet|ipermercato", "dentro un centro commerciale"),
-    (r"zona\s+industrial|\bzai\b|zona\s+artigianal|area\s+produttiv|\bd\s*/\s*[178]\b", "zona industriale o artigianale"),
+    (r"zona\s+industrial|\bzai\b|zona\s+artigianal|area\s+produttiv|\bd\s*/\s*[178]\b", INDUSTRIALE),
     (r"seminterrat|interrat|sotterrane|piano\s+-\s*1", "seminterrato o interrato"),
     (r"senza\s+finestr|\bcieco\b|privo\s+di\s+finestr", "senza finestre"),
     (r"(?:altezz[ae][^.\d]{0,20}|\bh\.?\s*)2(?:[,.][0-6]\d*)?\s*(?:m\b|metri)", "altezza bassa (< 2,70 m)"),
@@ -98,11 +175,13 @@ _PRO_RX = [(re.compile(p, re.I), t) for p, t in _PRO]
 _CONTRO_RX = [(re.compile(p, re.I), t) for p, t in _CONTRO]
 
 
-def indizi(l: Listing, cfg: dict) -> tuple[list[str], list[str]]:
+def indizi(l: Listing, cfg: dict, produttive: AreeProduttive | None = None) -> tuple[list[str], list[str]]:
     """(a favore, contro) la trasformazione in casa, letti da testo, piano e superficie."""
     testo = f"{l.titolo or ''} {l.descrizione or ''}"
     pro = [t for rx, t in _PRO_RX if rx.search(testo)]
     contro = [t for rx, t in _CONTRO_RX if rx.search(testo)]
+    if produttive is not None and produttive.contiene(l) and INDUSTRIALE not in contro:
+        contro.insert(0, f"{INDUSTRIALE} (dalla mappa)")
     if l.piano == "S" and "seminterrato o interrato" not in contro:
         contro.append("seminterrato o interrato")
     mq_min = float((cfg.get("commerciali") or {}).get("mq_min_casa", 28))
@@ -155,8 +234,12 @@ def analizza_commerciali(grezzi: list, df: pd.DataFrame, cfg: dict) -> pd.DataFr
     vendita = float(fr.get("vendita_pct", 3)) / 100
     riga = {id(l): r for l, r in grezzi}
     righe = []
+    produttive = AreeProduttive(cfg)
     for l in unisci_doppioni([l for l, _ in grezzi], cfg):
         r = riga.get(id(l), {})
+        testo_piano = piano_dal_testo(l)
+        if not l.piano or testo_piano == "T" and tipo_commerciale(l, cfg) in ("negozio", "locale commerciale"):
+            l.piano = testo_piano or l.piano      # un negozio "al piano 1" con le vetrine è su strada
         d = {**l.to_dict(), "flags": l.flags, "doppioni": l.doppioni,
              "first_seen": r.get("first_seen"), "last_seen": r.get("last_seen"), "attivo": 1,
              "prezzo_iniziale": r.get("prezzo_iniziale"), "tipo_vendita": "commerciale"}
@@ -165,7 +248,7 @@ def analizza_commerciali(grezzi: list, df: pd.DataFrame, cfg: dict) -> pd.DataFr
         rif, base = _riferimento(df, l.microzona, d["fascia"], min_n)
         d["riferimento_mq"], d["base_confronto"] = rif, base
         d["scostamento_pct"] = (l.prezzo / l.mq / rif - 1) * 100 if rif == rif else np.nan
-        pro, contro = indizi(l, cfg)
+        pro, contro = indizi(l, cfg, produttive)
         d["indizi_conversione"] = [f"+ {x}" for x in pro] + [f"− {x}" for x in contro]
         costo = l.mq * (lavori_mq * (1 + tecnico) + oneri_mq) + pratiche + adeguamenti
         d["costo_conversione"] = costo

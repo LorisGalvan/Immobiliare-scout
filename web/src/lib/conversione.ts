@@ -50,6 +50,17 @@ export function separaIndizi(indizi: string[] | null | undefined): { pro: string
   return { pro, contro };
 }
 
+/** In zona industriale o artigianale (dal testo o dalla mappa): lì la residenza non è ammessa. */
+export const zonaIndustriale = (indizi: string[] | null | undefined) =>
+  separaIndizi(indizi).contro.some((c) => c.startsWith("zona industriale"));
+
+/** Al piano terra (o rialzato). Senza il piano scritto: i negozi e gli altri locali si tengono, gli uffici no
+ *  (di solito sono ai piani alti). */
+export function alPianoTerra(a: { piano?: string | null; categoria?: string | null }): boolean {
+  if (a.piano) return a.piano === "T" || a.piano === "R";
+  return a.categoria !== "ufficio";
+}
+
 export const CATEGORIE: Record<string, string> = {
   negozio: "Negozio",
   "locale commerciale": "Locale commerciale",

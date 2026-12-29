@@ -13,7 +13,7 @@ import re
 
 from ..models import Listing
 from .foto import prima_foto
-from ..normalize import num, piano
+from ..normalize import coord, num, piano
 
 log = logging.getLogger(__name__)
 SOURCE = "casa"
@@ -67,7 +67,7 @@ def parse_item(it: dict) -> Listing | None:
         agenzia=None if privato else pub.get("publisherName"),
         privato=privato,
         indirizzo=indirizzo,
-        lat=num(geo.get("lat")), lon=num(geo.get("lon")),
+        lat=coord(geo.get("lat")), lon=coord(geo.get("lon")),
         coord_precise=bool(geo.get("has_street") and geo.get("show_address")),
         tipologia=tipologia,
     )

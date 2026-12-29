@@ -4,7 +4,7 @@ import { useFiltri } from "../lib/filtri";
 import { eur, FONTE, num, pct, piano } from "../lib/format";
 import { useData } from "../lib/store";
 import type { Annuncio } from "../lib/types";
-import { CATEGORIE, DEFAULT_CONVERSIONE, REQUISITI, separaIndizi } from "../lib/conversione";
+import { alPianoTerra, CATEGORIE, DEFAULT_CONVERSIONE, REQUISITI, separaIndizi, zonaIndustriale } from "../lib/conversione";
 import { useNascondiScartati } from "../lib/scartati";
 import { BottoneScartati } from "../components/Scartati";
 import { AzzeraFiltri, Scostamento, Titolo, Vuoto } from "../components/ui";
@@ -15,13 +15,15 @@ export default function Commerciali() {
   const { dataset } = useData();
   const nav = useNavigate();
   const { f, imposta, azzera, attivi } = useFiltri("commerciali", {
-    categoria: "", zona: "", soglia: 0, prezzoMax: 0, soloCambioUso: false, nascondiPiccoli: true, ordine: "margine",
+    categoria: "", zona: "", soglia: 0, prezzoMax: 0, soloCambioUso: false, nascondiPiccoli: true, soloTerra: true, noIndustriale: true, ordine: "margine",
   });
   const ordine = f.ordine as Ordine;
   const zona = dataset?.zone.some((z) => z.nome === f.zona) ? f.zona : "";
   const tutti = useMemo(() => (dataset?.commerciali ?? []).filter((a) => a.attivo), [dataset]);
   const categorie = useMemo(() => [...new Set(tutti.map((a) => a.categoria).filter(Boolean) as string[])].sort(), [tutti]);
 
+  const fuoriCriterio = useMemo(() => tutti.filter((a) => (f.soloTerra && !alPianoTerra(a)) ||
+    (f.noIndustriale && zonaIndustriale(a.indizi_conversione))).length, [tutti, f.soloTerra, f.noIndustriale]);
   const { filtra, quanti } = useNascondiScartati();
   const conFiltri = useMemo(() => {
     const l = tutti.filter((a) => {
@@ -30,6 +32,7 @@ export default function Commerciali() {
         (f.soglia === 0 || (a.scostamento_pct != null && a.scostamento_pct <= f.soglia)) &&
         (!f.prezzoMax || a.prezzo <= f.prezzoMax) &&
         (!f.soloCambioUso || pro.some((p) => p.startsWith("cambio d'uso"))) &&
+        (!f.soloTerra || alPianoTerra(a)) && (!f.noIndustriale || !zonaIndustriale(a.indizi_conversione)) &&
         (!f.nascondiPiccoli || !(a.mq < DEFAULT_CONVERSIONE.mq_min_casa));
     });
     const v = (x: number | null | undefined, vuoto = 1e9) => x ?? vuoto;
@@ -101,18 +104,21 @@ export default function Commerciali() {
           </select>
         </div>
         <div className="flex flex-col justify-end gap-1 pb-1 text-sm">
+          <label className="inline-flex items-center gap-2" title="Piano terra o rialzato. I negozi senza piano scritto restano, gli uffici senza piano no"><input type="checkbox" checked={f.soloTerra} onChange={(e) => imposta("soloTerra", e.target.checked)} />Solo piano terra</label>
+          <label className="inline-flex items-center gap-2" title="Dal testo dell'annuncio e dalle aree industriali della mappa"><input type="checkbox" checked={f.noIndustriale} onChange={(e) => imposta("noIndustriale", e.target.checked)} />Fuori dalle zone industriali</label>
           <label className="inline-flex items-center gap-2"><input type="checkbox" checked={f.soloCambioUso} onChange={(e) => imposta("soloCambioUso", e.target.checked)} />Cambio d'uso citato</label>
           <label className="inline-flex items-center gap-2"><input type="checkbox" checked={f.nascondiPiccoli} onChange={(e) => imposta("nascondiPiccoli", e.target.checked)} />Nascondi sotto {DEFAULT_CONVERSIONE.mq_min_casa} mq</label>
         </div>
         <div className="col-span-2 flex flex-wrap items-center gap-2 empty:hidden sm:col-span-3 lg:col-span-6">
+          {fuoriCriterio > 0 && <span className="text-xs text-slate-500">{num(fuoriCriterio)} nascosti: non al piano terra o in zona industriale</span>}
           <BottoneScartati n={quanti(conFiltri)} /><AzzeraFiltri attivi={attivi} onClick={azzera} />
         </div>
       </div>
 
       {!tutti.length ? (
         <Vuoto>
-          Nessun negozio o ufficio ancora. Arrivano dal prossimo aggiornamento del bot: oggi dalle aste del PVP e da Casa.it;
-          Idealista e Subito si aggiungono quando si accendono le ricerche a pagamento.
+          Nessun negozio o ufficio ancora. Arrivano dal prossimo aggiornamento del bot: ogni mattina da Subito e dalle aste del PVP;
+          Idealista e Casa.it si aggiungono con i giri a pagamento.
         </Vuoto>
       ) : !lista.length ? <Vuoto>Nessun immobile con questi filtri.</Vuoto> : (
         <div className="grid gap-3 md:grid-cols-2">

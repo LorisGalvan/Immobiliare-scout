@@ -21,7 +21,7 @@ import requests
 from ..geo.geocode import estrai_indirizzo
 from ..models import Listing
 from .foto import prima_foto
-from ..normalize import num, piano, si_no, stato
+from ..normalize import coord, num, piano, si_no, stato
 from . import subito
 from .apify_immobiliare import ApifyErrore, _g, esegui_actor, token
 from .base import fasce_prezzo
@@ -121,8 +121,8 @@ def a_listing(r: dict) -> Listing | None:
         privato=privato, agenzia=ag if privato is False else None,
         data_pubblicazione=data[:10] if re.match(r"\d{4}-\d{2}-\d{2}", data) else None,
         indirizzo=_g(r, "address") or estrai_indirizzo(titolo) or estrai_indirizzo(body),
-        lat=num(_g(r, "latitude", "lat", "geo.map.latitude", "location.latitude", "coordinates.lat")),
-        lon=num(_g(r, "longitude", "lon", "lng", "geo.map.longitude", "location.longitude", "coordinates.lng")),
+        lat=coord(_g(r, "latitude", "lat", "geo.map.latitude", "location.latitude", "coordinates.lat")),
+        lon=coord(_g(r, "longitude", "lon", "lng", "geo.map.longitude", "location.longitude", "coordinates.lng")),
         coord_precise=bool(_g(r, "latitude", "lat", "geo.map.latitude", "location.latitude")),
         tipologia=_g(r, "category", "category.friendlyName", "propertyType"),
     )

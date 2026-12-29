@@ -54,6 +54,37 @@ hinterland:
   wikicasa_pagine: 0      # 0 = Wikicasa solo per Verona (a Verona tutti annunci di agenzie, ed è il più caro)
   apify_in_parallelo: 3   # comuni letti contemporaneamente su Apify (il giro finisce prima, il costo è lo stesso)
 
+# ---------------------------------------------------------------------
+#  ALTRE CITTÀ: stesso archivio e stesso sito, ma mercato separato
+# ---------------------------------------------------------------------
+# Ogni città ha la sua provincia, il suo tribunale (aste PVP) e i suoi comuni vicini. Le mediane non si
+# mescolano mai con quelle di Verona. Limiti e microzone dei comuni vicini: come per l'hinterland qui sopra.
+altre_citta:
+  - nome: Vicenza
+    provincia: VI
+    provincia_slug: vicenza          # come la scrivono Subito, Tecnocasa, Idealista negli indirizzi
+    riquadro: [11.35, 45.40, 11.75, 45.70]   # lon/lat: dove cercare i confini su OpenStreetMap
+    tribunale: Vicenza
+    # limiti della città (più grande di un comune dell'hinterland): contano solo per i giri Apify
+    max_annunci: 2500
+    fasce_prezzo: [100000, 150000, 200000, 250000, 320000, 420000, 600000]
+    # città divisa per quartieri (nomi di OpenStreetMap); luoghi piccoli da contare in un quartiere più grande
+    abitati_parametri:
+      quartieri: {San Biagio: Centro storico, Barche: Centro storico, Araceli: Centro storico}
+    comuni:                          # confinanti con Vicenza, più Dueville
+      - Torri di Quartesolo
+      - Altavilla Vicentina
+      - Creazzo
+      - Caldogno
+      - Dueville
+      - Monticello Conte Otto
+      - Bolzano Vicentino
+      - Quinto Vicentino
+      - Longare
+      - Arcugnano
+      - Costabissara
+      - Monteviale
+
 database: data/scout.sqlite
 cartella_output: output
 
@@ -128,6 +159,19 @@ stima_costi:
     Grezzana: 10800
     Lavagno: 8600
     Buttapietra: 7000
+    Vicenza: 110500
+    Torri di Quartesolo: 11700
+    Altavilla Vicentina: 11900
+    Creazzo: 11300
+    Caldogno: 11300
+    Dueville: 13700
+    Monticello Conte Otto: 9000
+    Bolzano Vicentino: 6500
+    Quinto Vicentino: 5800
+    Longare: 5600
+    Arcugnano: 7700
+    Costabissara: 7900
+    Monteviale: 2800
 
 # Wikicasa tramite Apify (molti privati, a pagamento): vedi sezione wikicasa
   # Dettaglio annuncio (descrizione completa, data, ascensore...) solo per
@@ -202,9 +246,9 @@ agenzie:
     - it/agenzia/343/verona/albaredo-d-adige/essepi-imm-re-s-a-s.html
     - it/agenzia/347/verona/castelnuovo-del-garda/ma-immobiliare-s-r-l-s.html
   toscano_agenzie: [comune-verona/agenzia-immobiliare-centro-verona]   # pagine delle agenzie Toscano
-  tempocasa_provincia: verona    # https://tempocasa.it/it/vendita/verona (?page=N)
+  tempocasa_provincia: [verona, vicenza]   # https://tempocasa.it/it/vendita/verona (?page=N)
   engel_negozi: [eb5d9af4]       # Engel & Völkers Verona City (ricerca per negozio)
-  iad_provincia: verona-023      # https://www.iad-italia.it/annunci/verona-023/vendita
+  iad_provincia: [verona-023, vicenza-024]   # https://www.iad-italia.it/annunci/verona-023/vendita
   max_pagine: 40
   max_schede_per_giro: 1000
 
@@ -318,6 +362,15 @@ controllo_zona:
     Grezzana: [Stallavena, Azzago]
     Lavagno: [San Briccio, Vago di Lavagno, San Pietro di Lavagno]
     Buttapietra: [Marchesino]
+    Torri di Quartesolo: [Lerino, Marola]
+    Altavilla Vicentina: [Tavernelle, Valmarana]
+    Caldogno: [Cresole, Rettorgole]
+    Dueville: [Povolaro, Passo di Riva]
+    Monticello Conte Otto: [Cavazzale, Vigardolo]
+    Bolzano Vicentino: [Lisiera]
+    Quinto Vicentino: [Lanzè, Valproto]
+    Longare: [Costozza, Lumignano]
+    Arcugnano: [Torri di Arcugnano, Lapio, Fimon]
   # Quartieri e frazioni di Verona che non danno il nome a una microzona: centro indicativo e raggio.
   # Si segnala solo se la microzona assegnata non arriva nemmeno dentro il cerchio.
   luoghi:
@@ -425,7 +478,8 @@ commerciali:
   # Oggi i negozi arrivano gratis dal PVP (aste) e da Casa.it (che legge già tutte le tipologie).
   cerca_sui_portali: true
   idealista_tipi: [premises, offices]          # Idealista: locali commerciali e uffici
-  subito_categorie: [uffici-e-locali-commerciali]
+  subito_categorie: [uffici-locali-commerciali]
+  subito_gratis: true      # negozi e uffici di Subito letti anche nel giro gratuito del mattino
   quota_stima: 0.25        # per la stima del costo: negozi+uffici ≈ 25% degli annunci di case
 
 # ---------------------------------------------------------------------

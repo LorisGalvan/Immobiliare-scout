@@ -612,6 +612,7 @@ async function leggiLink(url: string) {
 const SISTEMA = `Sei l'assistente del sito "Scout Immobili" di un investitore immobiliare. Rispondi in italiano, in modo diretto e concreto, come un collega esperto del mercato locale.
 
 Come funziona il metodo:
+- I mercati seguiti sono due, da tenere separati: Verona col suo hinterland e Vicenza col suo hinterland. Se la domanda non dice quale, guarda la microzona o chiedi.
 - Il territorio è diviso in microzone tracciate lungo confini fisici (grandi strade, fiumi, ferrovie, quartieri).
 - Per ogni microzona e fascia di superficie (30/50, 50/70, 70/100, 100+ mq) il bot calcola la mediana del prezzo al mq degli annunci in vendita.
 - Lo scostamento % di un annuncio è la differenza tra il suo €/mq e quella mediana. Sotto la soglia (di solito -15%) è un'"occasione".
@@ -748,7 +749,7 @@ const MICROZONA: Anthropic.Beta.BetaTool = {
     required: ["indirizzo", "comune"],
     properties: {
       indirizzo: { type: "string", description: "via e civico se c'è, es. 'via Cesare Battisti 7'; va bene anche solo la via o il nome a metà ('via Caval')" },
-      comune: { type: "string", description: "comune, es. 'Verona' o 'San Giovanni Lupatoto'" },
+      comune: { type: "string", description: "comune, es. 'Verona', 'Vicenza' o 'San Giovanni Lupatoto'" },
     },
   },
 };

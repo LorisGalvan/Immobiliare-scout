@@ -88,3 +88,14 @@ def si_no(raw) -> bool | None:
     if s in ("no", "false", "0", "assente"):
         return False
     return None
+
+
+def coord(v) -> float | None:
+    """Latitudine o longitudine in gradi. Non si usa ``num``: "45.535" lì vale 45535 (punto delle migliaia)."""
+    if v is None or isinstance(v, bool):
+        return None
+    try:
+        x = float(str(v).strip().replace(",", "."))
+    except ValueError:
+        return None
+    return x if 0 < abs(x) <= 180 else None

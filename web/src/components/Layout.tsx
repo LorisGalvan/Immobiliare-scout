@@ -4,7 +4,7 @@ import { DEMO } from "../lib/supabase";
 import { useAuth, useData } from "../lib/store";
 import { ICONE, Icona } from "./ui";
 import Chat from "./Chat";
-import { nomeCorto } from "../lib/comuni";
+import { gruppiComuni, nomeCorto } from "../lib/comuni";
 
 const VOCI = [
   { to: "/", label: "Panoramica", corto: "Home", icona: ICONE.home, end: true },
@@ -23,6 +23,7 @@ const VOCI = [
 export default function Layout() {
   const { utente, esci } = useAuth();
   const { territori, territorio, setTerritorio, comuni, comune, setComune } = useData();
+  const gruppi = gruppiComuni(comuni);
   const totale = comuni.reduce((s, c) => s + c.attivi, 0);
   const [menuAperto, setMenuAperto] = useState(false);
   const { pathname } = useLocation();
@@ -71,7 +72,14 @@ export default function Layout() {
                 <select className={`input w-auto max-w-[11rem] py-1.5 font-medium sm:max-w-none ${comune ? "border-brand-600 text-brand-700" : ""}`}
                   value={comune} onChange={(e) => setComune(e.target.value)}>
                   <option value="">Tutti i comuni ({totale})</option>
-                  {comuni.map((c) => <option key={c.nome} value={c.nome}>{nomeCorto(c.nome)} ({c.attivi})</option>)}
+                  {gruppi.length < 2
+                    ? comuni.map((c) => <option key={c.nome} value={c.nome}>{nomeCorto(c.nome)} ({c.attivi})</option>)
+                    : gruppi.map((g) => (
+                      <optgroup key={g.citta} label={g.citta}>
+                        <option value={g.nome}>{g.nome} ({g.attivi})</option>
+                        {g.comuni.map((c) => <option key={c.nome} value={c.nome}>{c.nome === g.citta ? `Solo ${c.nome}` : nomeCorto(c.nome)} ({c.attivi})</option>)}
+                      </optgroup>
+                    ))}
                 </select>
               </label>
             )}

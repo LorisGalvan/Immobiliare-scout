@@ -5,7 +5,7 @@ import {
   caricaDataset, notePipeline as caricaNote, pipeline as caricaPipeline, territori as listaTerritori,
   valutazioni as caricaValutazioni, venduteManuali as caricaVendute,
 } from "./data";
-import { conteggioComuni, filtraPerComune, type ConteggioComune } from "./comuni";
+import { conteggioComuni, filtraPerComune, nomeGruppo, type ConteggioComune } from "./comuni";
 import type { Dataset, NotaPipeline, Valutazione, VendutaManuale, VocePipeline } from "./types";
 
 // ------------------------------------------------------------------ Auth
@@ -47,7 +47,7 @@ interface DataCtx {
   tutto: Dataset | null;
   /** comuni presenti con il numero di annunci attivi; il principale per primo */
   comuni: ConteggioComune[];
-  /** comune scelto nel menu in alto; "" = tutti */
+  /** scelta del menu in alto: un comune, "Vicenza e hinterland", oppure "" = tutti */
   comune: string;
   setComune: (c: string) => void;
   errore: string | null;
@@ -134,7 +134,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const comuni = useMemo(() => (tutto ? conteggioComuni(tutto) : []), [tutto]);
   // un comune salvato che non ha più annunci (o di un altro territorio) vale come "tutti"
-  const comune = comuni.some((c) => c.nome === comuneScelto) ? comuneScelto : "";
+  const comune = comuni.some((c) => c.nome === comuneScelto || nomeGruppo(c.citta) === comuneScelto) ? comuneScelto : "";
   const dataset = useMemo(() => (tutto && comune ? filtraPerComune(tutto, comune) : tutto), [tutto, comune]);
 
   const value = useMemo<DataCtx>(() => ({

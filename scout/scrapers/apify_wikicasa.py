@@ -15,7 +15,7 @@ import requests
 
 from ..models import Listing
 from .foto import prima_foto
-from ..normalize import num
+from ..normalize import coord, num
 from .apify_immobiliare import ApifyErrore, _g, esegui_actor, token
 
 log = logging.getLogger(__name__)
@@ -83,8 +83,8 @@ def a_listing(r: dict) -> Listing | None:
         locali=int(num(_g(r, "rooms")) or 0) or None,
         privato=privato, agenzia=nome_ag,
         indirizzo=_g(r, "address"),
-        lat=num(_g(r, "place_dto.latitude", "latitude")),
-        lon=num(_g(r, "place_dto.longitude", "longitude")),
+        lat=coord(_g(r, "place_dto.latitude", "latitude")),
+        lon=coord(_g(r, "place_dto.longitude", "longitude")),
         tipologia=_g(r, "typology_name", "typology"),
     )
 

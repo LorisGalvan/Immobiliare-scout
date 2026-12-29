@@ -20,7 +20,7 @@ import re
 from bs4 import BeautifulSoup
 
 from ..models import Listing
-from ..normalize import num, piano, si_no
+from ..normalize import coord, num, piano, si_no
 
 log = logging.getLogger(__name__)
 SOURCE = "tecnocasa"
@@ -130,7 +130,7 @@ def parse_detail_page(html: str, l: Listing) -> Listing:
     if desc:
         l.descrizione = desc
     l.foto = prima_foto(e) or l.foto
-    lat, lon = num(e.get("latitude")), num(e.get("longitude"))
+    lat, lon = coord(e.get("latitude")), coord(e.get("longitude"))
     if lat and lon and e.get("show_map", 1) and e.get("publish_map", 1):
         l.lat, l.lon, l.coord_precise = lat, lon, True
     via = _dato(e, "Indirizzo") or e.get("address")

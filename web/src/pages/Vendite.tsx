@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { vendite as caricaVendite } from "../lib/data";
+import { cittaComuni, nellaScelta } from "../lib/comuni";
 import { useFiltri } from "../lib/filtri";
 import { data, eur, FONTE, num, pct, STATO } from "../lib/format";
 import { etichettaFase } from "../lib/pipeline";
@@ -31,7 +32,7 @@ const giorniTra = (a: string, b: string) =>
   Math.round((new Date(b + "T00:00:00").getTime() - new Date(a + "T00:00:00").getTime()) / 86400000);
 
 export default function Vendite() {
-  const { dataset, territorio, valutazioni, pipeline, comune, vendute, vendutaDi } = useData();
+  const { dataset, tutto, territorio, valutazioni, pipeline, comune, vendute, vendutaDi } = useData();
   const [righeBot, setRighe] = useState<RigaVendita[] | null>(null);
   const [controlli, setControlli] = useState<ControlloFonte[]>([]);
   const [errore, setErrore] = useState<string | null>(null);
@@ -51,11 +52,12 @@ export default function Vendite() {
   const fasePipeline = useMemo(() => new Map(pipeline.map((p) => [p.uid, p.fase])), [pipeline]);
   const da = f.periodo ? giorniFa(f.periodo) : "";
 
+  const citta = useMemo(() => (tutto ? cittaComuni(tutto) : new Map<string, string>()), [tutto]);
   // filtri comuni a tutto (tranne la zona, che filtra solo l'elenco in fondo)
   const base = useMemo(() => (righe ?? []).filter((r) =>
-    (!da || r.removed_at >= da) && (!comune || (r.comune || dataset?.territorio) === comune) &&
+    (!da || r.removed_at >= da) && (!comune || !tutto || nellaScelta(r.comune || tutto.territorio, comune, citta, tutto.territorio)) &&
     (!f.stato || (f.stato === "ristrutturato" ? r.stato === "ottimo" || r.stato === "nuovo" : r.stato === f.stato)) &&
-    (!f.fascia || r.fascia === f.fascia) && (!f.confermate || !!r.confermata || !!r.venduto_foto)), [righe, da, comune, dataset?.territorio, f.stato, f.fascia, f.confermate]);
+    (!f.fascia || r.fascia === f.fascia) && (!f.confermate || !!r.confermata || !!r.venduto_foto)), [righe, da, comune, citta, tutto, f.stato, f.fascia, f.confermate]);
   const lista = useMemo(() => base.filter((r) => !f.zona || (r.microzona ?? "") === f.zona), [base, f.zona]);
 
   // mesi coperti dal periodo (per i "mesi di offerta"): dal primo sparito visto a oggi

@@ -1,4 +1,4 @@
-import { comuneDi, comuneZone } from "../lib/comuni";
+import { cittaComuni, comuneDi, comuneZone, nellaScelta } from "../lib/comuni";
 import { useEffect, useMemo, useState } from "react";
 import { useFiltri } from "../lib/filtri";
 import { Link } from "react-router-dom";
@@ -32,9 +32,10 @@ export default function Pipeline() {
   const pipeline = useMemo(() => {
     if (!comune || !dataset) return tutta;
     const zone = comuneZone(dataset);
+    const citta = cittaComuni(dataset);
     return tutta.filter((p) => {
       const a = vivi.get(p.uid);
-      return !a || comuneDi(a, zone, dataset.territorio) === comune;
+      return !a || nellaScelta(comuneDi(a, zone, dataset.territorio), comune, citta, dataset.territorio);
     });
   }, [tutta, comune, dataset, vivi]);
   const notePer = useMemo(() => {

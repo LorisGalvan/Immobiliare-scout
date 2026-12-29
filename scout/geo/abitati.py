@@ -129,6 +129,16 @@ def _spezza(geom, punti_m: list, area_min: float) -> list:
     return [unary_union(_poligoni(p)) for p in pezzi if p.area > 1]
 
 
+def _quartieri(pezzi: list, pts: list[dict], uniti: dict) -> list[str | None]:
+    """Quartiere di ogni pezzo di una città: quello col punto OSM (place=quarter/suburb) più vicino al
+    centro del pezzo. ``uniti`` = {luogo piccolo: quartiere a cui appartiene} (es. Barche: Centro storico)."""
+    noti = [(uniti.get(l["nome"], l["nome"]), l["p"]) for l in pts
+            if l["tipo"] in ("quarter", "suburb") or l["nome"] in uniti]
+    if not noti:
+        return [None] * len(pezzi)
+    return [min(noti, key=lambda q: q[1].distance(p.centroid))[0] for p in pezzi]
+
+
 def dividi_comune(confine: Polygon, costruito: list[Polygon], luoghi: list[dict], strade: list[LineString],
                   comune: str, breve: str, parametri: dict | None = None,
                   zone_mie: list[Microzona] | None = None, edifici: list | None = None,
@@ -223,6 +233,7 @@ def dividi_comune(confine: Polygon, costruito: list[Polygon], luoghi: list[dict]
         if geom.area < par["abitato_min_m2"]:
             continue
         contesto = "centro" if g["centro"] else "frazione"
+        quart: list[str | None] = []
         etichetta = breve if g["centro"] else nome
         if geom.area > par["dividi_oltre_m2"]:
             pezzi = []
@@ -232,15 +243,27 @@ def dividi_comune(confine: Polygon, costruito: list[Polygon], luoghi: list[dict]
             # da nord a sud, da ovest a est
             pezzi.sort(key=lambda p: (-round(p.centroid.y / 500), p.centroid.x))
             nomi = [f"{etichetta} {k}" for k in range(1, len(pezzi) + 1)] if len(pezzi) > 1 else [etichetta]
+            if g["centro"] and par.get("quartieri") is not None:
+                quart = _quartieri(pezzi, pts, par["quartieri"])
         else:
             pezzi, nomi = [geom], [etichetta]
-        for n, p in zip(nomi, pezzi):
+        gruppo = [etichetta] * len(pezzi)
+        if any(quart):
+            # città grande: ogni zona porta il nome del suo quartiere, e il quartiere intero è il primo ripiego
+            gruppo = [f"{breve} {q}" if q else etichetta for q in quart]
+            quanti = {x: gruppo.count(x) for x in gruppo}
+            conta: dict[str, int] = {}
+            nomi = []
+            for x in gruppo:
+                conta[x] = conta.get(x, 0) + 1
+                nomi.append(f"{x} {conta[x]}" if quanti[x] > 1 else x)
+        for i, (n, p) in enumerate(zip(nomi, pezzi)):
             while n in usati:
                 n += "b"
             usati.add(n)
             zone.append(Microzona(n, pr.deg(p).simplify(0.00003), {
-                "fonte": FONTE, "comune": comune, "contesto": contesto, "abitato": etichetta,
-                "area_m2": round(p.area)}))
+                "fonte": FONTE, "comune": comune, "contesto": contesto, "abitato": gruppo[i],
+                "area_m2": round(p.area), **({"quartiere": quart[i]} if i < len(quart) and quart[i] else {})}))
 
     resto = terr.difference(unary_union([pr.m(z.geom) for z in zone]).buffer(1)) if zone else terr
     resto = unary_union([p for p in _poligoni(resto.buffer(0)) if p.area > 5_000])
@@ -268,7 +291,7 @@ def scarica_osm(confine: Polygon) -> dict:
       rel["landuse"="residential"]({bbox});
     );
     out geom;
-    node["place"~"^(town|village|suburb|quarter|hamlet|neighbourhood|locality)$"]({bbox});
+    node["place"~"^(city|town|village|suburb|quarter|hamlet|neighbourhood|locality)$"]({bbox});
     out;
     (
       way["highway"~"^({ROAD_LEVELS['fine']}|residential)$"]({bbox});
@@ -338,7 +361,7 @@ def abitati_hinterland(cfg: dict, rifai: bool = False, minuti: float = 30) -> li
     """Divide in centro / frazioni / campagna i comuni dell'hinterland che non lo sono ancora.
     Con ``rifai`` ridivide anche quelli già divisi, coi dati OSM salvati (senza scaricarli di nuovo)."""
     from ..config import resolve
-    from ..territori import RIQUADRO_VR, comuni_hinterland, file_zone, nome_breve
+    from ..territori import comuni_hinterland, file_zone, nome_breve, riquadro
     from .osm_zoning import fetch_comune_boundary
     righe, fine = [], time.time() + float(minuti) * 60
     for c in comuni_hinterland(cfg):
@@ -365,7 +388,7 @@ def abitati_hinterland(cfg: dict, rifai: bool = False, minuti: float = 30) -> li
             if not scaricati:
                 d = json.loads(dati_osm.read_text(encoding="utf-8"))
             else:
-                confine = fetch_comune_boundary(c.get("nome_osm", c["nome"]), None, RIQUADRO_VR)
+                confine = fetch_comune_boundary(c.get("nome_osm", c["nome"]), None, riquadro(c))
                 d = {"confine": mapping(shapely.set_precision(confine, 1e-6)), **scarica_osm(confine)}
                 dati_osm.parent.mkdir(parents=True, exist_ok=True)
                 dati_osm.write_text(json.dumps(d, separators=(",", ":")), encoding="utf-8")
@@ -404,6 +427,49 @@ def abitati_hinterland(cfg: dict, rifai: bool = False, minuti: float = 30) -> li
         if scaricati:
             time.sleep(5)                 # gentilezza verso i server Overpass
     return righe
+
+
+def file_produttive(cfg: dict) -> Path:
+    """Aree industriali del comune principale (gli altri comuni le hanno nei loro dati OSM)."""
+    from ..config import resolve
+    from ..territori import principale, slug
+    return Path(resolve(cfg, f"data/zone/osm/{slug(principale(cfg), '_')}_produttive.geojson"))
+
+
+def scarica_produttive(cfg: dict) -> str:
+    """Una volta sola: aree industriali (landuse=industrial) attorno alle microzone del comune principale.
+    Servono a riconoscere negozi e uffici in zona industriale, dove il cambio d'uso in casa non si fa."""
+    from ..config import resolve
+    from .osm_zoning import _relation_polygon, overpass
+    dest = file_produttive(cfg)
+    if dest.exists():
+        return "aree industriali del comune principale: già presenti"
+    zone = MicrozoneSet.load(resolve(cfg, cfg["microzone"]["file"])).zone
+    if not zone:
+        return "aree industriali: mancano le microzone del comune principale"
+    minx, miny, maxx, maxy = unary_union([z.geom for z in zone]).bounds
+    bbox = f"{miny},{minx},{maxy},{maxx}"
+    try:
+        data = overpass(f"""[out:json][timeout:170];
+    (
+      way["landuse"="industrial"]({bbox});
+      rel["landuse"="industrial"]({bbox});
+    );
+    out geom;""", tentativi=4)
+    except RuntimeError as e:
+        return f"aree industriali non scaricate ({e}); si riprova al prossimo giro"
+    prod = []
+    for el in data.get("elements", []):
+        if el["type"] == "relation":
+            p = _relation_polygon(el)
+        else:
+            coords = [(g["lon"], g["lat"]) for g in el.get("geometry") or [] if g]
+            p = Polygon(coords) if len(coords) >= 4 else None
+        if p is not None and not p.is_empty:
+            prod.append(mapping(shapely.set_precision(p.buffer(0), 1e-6)))
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(json.dumps({"produttivo": prod}, separators=(",", ":")), encoding="utf-8")
+    return f"aree industriali del comune principale: {len(prod)}"
 
 
 # ----------------------------------------------------------------- confronto prima / dopo

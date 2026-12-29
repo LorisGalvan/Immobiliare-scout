@@ -23,7 +23,7 @@ import unicodedata
 from bs4 import BeautifulSoup
 
 from ..models import Listing
-from ..normalize import num, piano, si_no
+from ..normalize import coord, num, piano, si_no
 
 log = logging.getLogger(__name__)
 
@@ -53,8 +53,8 @@ def comune_del_luogo(luogo: str | None, cfg: dict, esatto: bool = False) -> str 
     "Villafranca" -> Villafranca di Verona). None se non è uno dei comuni seguiti."""
     from ..territori import comuni_hinterland, principale
     p = _piano(luogo)
-    if not p:
-        return None
+    if not p or p.startswith("montecchio ") and not p.startswith("montecchio verona"):
+        return None                            # Montecchio Maggiore (VI) non è Montecchio di Verona
     nomi: list[tuple[str, str]] = []           # (nome piano, comune)
     for c in comuni_hinterland(cfg):
         n = c["nome"]
@@ -453,7 +453,7 @@ def gabetti_elenco(html: str, comune: str) -> tuple[list[Listing], int | None]:
     for r in righe:
         if not isinstance(r, dict) or str(r.get("category", "")).lower() != "vendita" or _tipo_no(r.get("type")):
             continue
-        lat, lon = num(r.get("lat")), num(r.get("lon"))
+        lat, lon = coord(r.get("lat")), coord(r.get("lon"))
         via = (r.get("address") or "").replace(" SNC", "").strip() or None
         out.append(Listing(
             source="gabetti", source_id=str(r.get("id")),
@@ -644,8 +644,8 @@ def _cerca_coordinate(x, prof: int = 0):
     if prof > 6:
         return None
     if isinstance(x, dict):
-        lat = num(x.get("latitude", x.get("lat")))
-        lon = num(x.get("longitude", x.get("lng", x.get("lon"))))
+        lat = coord(x.get("latitude", x.get("lat")))
+        lon = coord(x.get("longitude", x.get("lng", x.get("lon"))))
         if lat and lon and 36 < lat < 48 and 6 < lon < 19:
             return lat, lon
         vals = x.values()
@@ -681,23 +681,40 @@ def iad_scheda(html: str, l: Listing) -> Listing:
     return l
 
 
-def iad(cfg: dict, client) -> tuple[list[Listing], bool]:
+def _elenco_province(cfg: dict, chiave: str, default: str) -> list[str]:
+    """Province da leggere: una sola o un elenco (Verona, Vicenza)."""
+    v = get_agenzie(cfg, chiave, default)
+    return [v] if isinstance(v, str) else list(v or [])
+
+
+def _per_provincia(cfg: dict, client, nome: str, province: list[str], indirizzo, elenco) -> tuple[list[Listing], bool]:
+    """Elenchi provinciali a pagine: ``indirizzo(provincia, pagina)``, ``elenco(html, cfg)`` -> (annunci, schede).
+    Completo solo se ogni provincia è stata letta fino in fondo."""
     from .base import BloccatoError
-    base = get_agenzie(cfg, "iad_provincia", "verona-023")
     tutti: dict[str, Listing] = {}
-    for page in range(1, int(get_agenzie(cfg, "max_pagine", 40)) + 1):
-        try:
-            r = client.get(f"{IAD}/annunci/{base}/vendita" + (f"?page={page}" if page > 1 else ""))
-        except (BloccatoError, PermissionError, RuntimeError) as e:
-            log.error("iad: %s", e)
-            return list(tutti.values()), False
-        annunci, n = iad_elenco(r.text, cfg)
-        log.info("iad pag %d: %d annunci, %d nei comuni seguiti", page, n, len(annunci))
-        if n == 0:
-            return list(tutti.values()), page > 1
-        for a in annunci:
-            tutti[a.source_id] = a
-    return list(tutti.values()), False
+    completo = bool(province)
+    for prov in province:
+        finita = False
+        for page in range(1, int(get_agenzie(cfg, "max_pagine", 40)) + 1):
+            try:
+                r = client.get(indirizzo(prov, page))
+            except (BloccatoError, PermissionError, RuntimeError) as e:
+                log.error("%s: %s", nome, e)
+                return list(tutti.values()), False
+            annunci, n = elenco(r.text, cfg)
+            log.info("%s %s pag %d: %d annunci, %d nei comuni seguiti", nome, prov, page, n, len(annunci))
+            if n == 0:
+                finita = page > 1
+                break
+            for a in annunci:
+                tutti[a.source_id] = a
+        completo = completo and finita
+    return list(tutti.values()), completo
+
+
+def iad(cfg: dict, client) -> tuple[list[Listing], bool]:
+    return _per_provincia(cfg, client, "iad", _elenco_province(cfg, "iad_provincia", "verona-023"),
+                          lambda p, n: f"{IAD}/annunci/{p}/vendita" + (f"?page={n}" if n > 1 else ""), iad_elenco)
 
 
 # ------------------------------------------------------------------ Tempocasa
@@ -760,22 +777,8 @@ def tempocasa_scheda(html: str, l: Listing) -> Listing:
 
 
 def tempocasa(cfg: dict, client) -> tuple[list[Listing], bool]:
-    from .base import BloccatoError
-    prov = get_agenzie(cfg, "tempocasa_provincia", "verona")
-    tutti: dict[str, Listing] = {}
-    for page in range(1, int(get_agenzie(cfg, "max_pagine", 40)) + 1):
-        try:
-            r = client.get(f"{TEMPOCASA}/it/vendita/{prov}" + (f"?page={page}" if page > 1 else ""))
-        except (BloccatoError, PermissionError, RuntimeError) as e:
-            log.error("Tempocasa: %s", e)
-            return list(tutti.values()), False
-        annunci, n = tempocasa_elenco(r.text, cfg)
-        log.info("Tempocasa pag %d: %d annunci, %d nei comuni seguiti", page, n, len(annunci))
-        if n == 0:
-            return list(tutti.values()), page > 1
-        for a in annunci:
-            tutti[a.source_id] = a
-    return list(tutti.values()), False
+    return _per_provincia(cfg, client, "Tempocasa", _elenco_province(cfg, "tempocasa_provincia", "verona"),
+                          lambda p, n: f"{TEMPOCASA}/it/vendita/{p}" + (f"?page={n}" if n > 1 else ""), tempocasa_elenco)
 
 
 # ------------------------------------------------------------------ Engel & Völkers
@@ -894,7 +897,7 @@ def remax_elenco(html: str, comune: str) -> tuple[list[Listing], int | None]:
                 or _tipo_no(p.get("propertyType")) or _piano(p.get("city")) != _piano(comune):
             continue
         via = (p.get("address") or "").strip() or None
-        lat, lon = num(p.get("latitude")), num(p.get("longitude"))
+        lat, lon = coord(p.get("latitude")), coord(p.get("longitude"))
         code = str(p.get("code"))
         out.append(Listing(
             source="remax", source_id=code, url=url_per_codice.get(code) or f"{REMAX}/vendita-case/{slug_semplice(comune)}",

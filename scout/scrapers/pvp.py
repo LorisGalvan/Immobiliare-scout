@@ -24,7 +24,7 @@ import re
 
 from ..cleaning import mq_dal_testo
 from ..models import Listing
-from ..normalize import num
+from ..normalize import coord, num
 from ..tipo_vendita import diritto, occupazione
 from .base import BloccatoError, PoliteClient
 
@@ -178,7 +178,7 @@ def lotti_da_json(data, comune: str | list[str] | None = None) -> list[Listing]:
             continue                     # senza città nel lotto si guarda la descrizione
         tipo = _find(f, r"tipologia|categoria|descTipo|tipo.?bene")
         titolo = " ".join(str(x) for x in (tipo, _find(f, r"descrizione.?breve|titolo|descLotto")) if x) or "Lotto in asta"
-        lat, lon = _num(_find(f, r"^lat(?:itudine)?$")), _num(_find(f, r"^(?:lon|lng|longitudine)$"))
+        lat, lon = coord(_find(f, r"^lat(?:itudine)?$")), coord(_find(f, r"^(?:lon|lng|longitudine)$"))
         lotto = _listing(
             sid=str(idv), url=url, titolo=titolo, testo=testo,
             indirizzo=str(_find(f, r"^indirizzo|^via$|address") or "") or None, comune=str(com) if com else None,

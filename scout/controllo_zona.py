@@ -74,6 +74,8 @@ QUARTIERI = [
     ("Santa Lucia", _S + r"lucia", "s lucia", False),
 ]
 
+# quartieri con un nome che è anche una parola comune: serve "zona/quartiere" davanti
+_PAROLE_COMUNI = {"Stadio", "Casale", "Gogna", "Ferrovieri"}
 _GENERICI = {"Centro storico", "Stadio", "Cittadella"}
 
 # il luogo è citato come vicinanza, non come posizione dell'immobile
@@ -117,6 +119,7 @@ class Luogo:
     geom: object                 # shapely in metri (poligoni) o punto
     tolleranza_m: float
     serve_zona: bool = False
+    citta: str = ""                  # mercato: un luogo di Verona non vale per gli annunci di Vicenza
     solo_principale: bool = False    # nome generico: vale solo per gli annunci del comune principale
 
 
@@ -129,14 +132,27 @@ def luoghi(zone: MicrozoneSet, cfg: dict) -> list[Luogo]:
     if not len(zone):
         return out
     to_m = zone._to_m
-    nomi_piani = [(_piano(z.nome), z) for z in zone.zone]
+    from .territori import capoluoghi, citta_di, norm, principale
+    citta, citta_grandi, verona = citta_di(cfg), capoluoghi(cfg), principale(cfg)
+    # QUARTIERI sono di Verona: "Vicenza Santa Lucia" non c'entra
+    nomi_piani = [(_piano(z.nome), z) for z in zone.zone
+                  if citta.get(norm(z.props.get("comune") or verona), verona) == verona]
     for nome, rx, pezzi, serve in QUARTIERI:
         geoms = [to_m(z.geom) for n, z in nomi_piani if any(p in n for p in pezzi.split("|"))]
         if geoms:
             out.append(Luogo(nome, re.compile(r"\b(?:" + rx + r")\b", re.I), unary_union(geoms), tol_q, serve,
-                             nome in _GENERICI))
+                             solo_principale=nome in _GENERICI))
     # comuni (tranne il principale: "a 10 km da Verona" lo scrivono tutti) e loro frazioni
-    princ = _piano((cfg.get("territorio") or {}).get("comune") or "Verona")
+    for l in out:
+        l.citta = verona
+    # quartieri delle altre città: dal nome scritto nelle microzone (geo/abitati.py)
+    quartieri: dict[tuple, list] = defaultdict(list)
+    for z in zone.zone:
+        if z.props.get("quartiere") and z.props["quartiere"] != "Centro storico":
+            quartieri[(z.props["quartiere"], citta.get(norm(z.props.get("comune") or ""), verona))].append(to_m(z.geom))
+    for (nome, c_citta), geoms in quartieri.items():
+        out.append(Luogo(nome, re.compile(r"\b" + _regex_nome(nome) + r"\b", re.I), unary_union(geoms), tol_q,
+                         serve_zona=nome in _PAROLE_COMUNI, citta=c_citta))
     per_comune: dict[str, list] = defaultdict(list)
     for z in zone.zone:
         per_comune[str(z.props.get("comune") or "")].append(to_m(z.geom))
@@ -145,12 +161,14 @@ def luoghi(zone: MicrozoneSet, cfg: dict) -> list[Luogo]:
         if not comune:
             continue
         forma = unary_union(geoms)
-        nomi = [] if _piano(comune) == princ else [comune]
+        c_citta = citta.get(norm(comune), verona)
+        nomi = [] if norm(comune) in citta_grandi else [comune]
         nomi += [re.sub(r"\s+di\s+(Verona|Valpolicella)$", "", comune)] if " di " in comune and nomi else []
         for n in dict.fromkeys(nomi):
-            out.append(Luogo(comune, re.compile(r"\b" + _regex_nome(n) + r"\b", re.I), forma, tol_c))
+            out.append(Luogo(comune, re.compile(r"\b" + _regex_nome(n) + r"\b", re.I), forma, tol_c, citta=c_citta))
         for f in frazioni.get(_piano(comune), []):
-            out.append(Luogo(f"{f} ({comune})", re.compile(r"\b" + _regex_nome(f) + r"\b", re.I), forma, tol_c))
+            out.append(Luogo(f"{f} ({comune})", re.compile(r"\b" + _regex_nome(f) + r"\b", re.I), forma, tol_c,
+                             citta=c_citta))
     # quartieri senza una microzona col loro nome: un punto e un raggio
     for x in c.get("luoghi", []) or []:
         try:
@@ -159,7 +177,7 @@ def luoghi(zone: MicrozoneSet, cfg: dict) -> list[Luogo]:
             continue
         rx = "|".join(_regex_nome(n) for n in [x["nome"], *(x.get("alias") or [])])
         out.append(Luogo(x["nome"], re.compile(r"\b(?:" + rx + r")\b", re.I), p, float(x.get("raggio_m", 1500)),
-                         bool(x.get("serve_zona", False))))
+                         bool(x.get("serve_zona", False)), citta=x.get("citta") or verona))
     return out
 
 
@@ -202,7 +220,8 @@ def ha_civico(l: Listing) -> bool:
     return bool(via_civico(l.indirizzo)[1] or _CIVICO_TITOLO.search(l.titolo or ""))
 
 
-def _luogo_nel_testo(l: Listing, posti: list[Luogo], forma_zona, principale: bool) -> str | None:
+def _luogo_nel_testo(l: Listing, posti: list[Luogo], forma_zona, principale: bool,
+                     citta: str | None = None) -> str | None:
     """Si confronta il luogo con la MICROZONA assegnata, non col punto preciso: se la microzona
     tocca il luogo citato (es. una zona grande che contiene Montorio) la valutazione è giusta."""
     # Immobiliare e Idealista aggiungono a titolo e indirizzo il nome di una loro zona larga
@@ -213,7 +232,7 @@ def _luogo_nel_testo(l: Listing, posti: list[Luogo], forma_zona, principale: boo
         testo = f"{l.titolo or ''}. {l.indirizzo or ''}. {l.descrizione or ''}"
     citati = []
     for luogo in posti:
-        if luogo.solo_principale and not principale:
+        if luogo.solo_principale and not principale or citta and luogo.citta and luogo.citta != citta:
             continue
         if citazioni(testo, luogo):
             citati.append((luogo, luogo.geom.distance(forma_zona)))
@@ -266,9 +285,11 @@ def controlla(listings: list[Listing], zone: MicrozoneSet | None, cfg: dict) -> 
             l.flags = [f for f in l.flags if not f.startswith(FLAG)]
     trovati: dict[str, str] = {}
     if zone is not None and len(zone):
+        from .territori import citta_di, norm, principale
         posti = luoghi(zone, cfg)
         princ = _piano((cfg.get("territorio") or {}).get("comune") or "Verona")
         comune_zona = {z.nome: _piano(z.props.get("comune") or princ) for z in zone.zone}
+        citta_zona = {z.nome: citta_di(cfg).get(norm(z.props.get("comune") or ""), principale(cfg)) for z in zone.zone}
         forme = {z.nome: zone._to_m(z.geom) for z in zone.zone}
         for l in listings:
             if l.uid in ignora or not l.microzona or l.microzona not in forme or l.source == "pvp":
@@ -277,7 +298,8 @@ def controlla(listings: list[Listing], zone: MicrozoneSet | None, cfg: dict) -> 
             # è spesso una zona larga ("Chievo" anche per via Gardesane): si controllano gli altri
             if l.coord_precise and ha_civico(l):
                 continue
-            motivo = _luogo_nel_testo(l, posti, forme[l.microzona], comune_zona.get(l.microzona, princ) == princ)
+            motivo = _luogo_nel_testo(l, posti, forme[l.microzona], comune_zona.get(l.microzona, princ) == princ,
+                                       citta_zona.get(l.microzona))
             if motivo:
                 trovati[l.uid] = motivo
     for uid, motivo in _punti_generici([l for l in listings if l.uid not in ignora], cfg).items():

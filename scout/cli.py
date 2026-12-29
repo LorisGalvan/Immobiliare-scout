@@ -66,13 +66,13 @@ def main(argv=None):
 
     p = sub.add_parser("scrape", help="scarica gli annunci dai siti attivi")
     p.add_argument("--siti", help="es. immobiliare,subito")
-    p.add_argument("--comuni", help="tutti (default), verona, hinterland, oppure nomi separati da virgola")
+    p.add_argument("--comuni", help="tutti (default), verona, hinterland, vicenza e hinterland, oppure nomi separati da virgola")
     p.add_argument("--spesa-max", type=float, default=None,
                    help="dollari: se la stima del costo Apify li supera il giro non parte (non si spende nulla)")
 
     p = sub.add_parser("stima-costo", help="stima quanto costerebbe un giro Apify (non spende nulla)")
     p.add_argument("--siti", default=TUTTI_APIFY, help=f"default: {TUTTI_APIFY}")
-    p.add_argument("--comuni", help="tutti (default), verona, hinterland, oppure nomi separati da virgola")
+    p.add_argument("--comuni", help="tutti (default), verona, hinterland, vicenza e hinterland, oppure nomi separati da virgola")
     p.add_argument("--riepilogo", help="file in cui aggiungere la tabella in Markdown (pagina del giro su GitHub)")
 
     p = sub.add_parser("apify-diagnosi", help="legge da Apify log e input di esecuzioni già fatte o lo schema "
@@ -99,7 +99,7 @@ def main(argv=None):
 
     p = sub.add_parser("run", help="esecuzione giornaliera completa: scrape + analisi + alert")
     p.add_argument("--siti")
-    p.add_argument("--comuni", help="tutti (default), verona, hinterland, oppure nomi separati da virgola")
+    p.add_argument("--comuni", help="tutti (default), verona, hinterland, vicenza e hinterland, oppure nomi separati da virgola")
 
     p = sub.add_parser("esporta-json", help="esporta i risultati in JSON (dati demo per il sito web)")
     p.add_argument("file", nargs="?", default="web/public/demo.json")
@@ -235,9 +235,10 @@ def _esegui(a, cfg, log):
             log.info(riga)
 
     elif a.cmd == "abitati-hinterland":
-        from .geo.abitati import abitati_hinterland
+        from .geo.abitati import abitati_hinterland, scarica_produttive
         for riga in abitati_hinterland(cfg, a.rifai, a.minuti):
             log.info(riga)
+        log.info(scarica_produttive(cfg))
 
     elif a.cmd == "confronto-zone":
         from .geo.abitati import confronto

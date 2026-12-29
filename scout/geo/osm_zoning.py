@@ -270,7 +270,7 @@ def disegna_hinterland(cfg: dict, livello: str = "medio", area_min_m2: float = 1
     strade principali, ferrovie e fiumi (come per Verona). Le zone disegnate a mano restano:
     le nuove coprono solo il resto del comune. Restituisce un riepilogo riga per riga."""
     from ..config import get, resolve
-    from ..territori import RIQUADRO_VR, comuni_hinterland, file_zone, nome_breve
+    from ..territori import comuni_hinterland, file_zone, nome_breve, riquadro
     ua = get(cfg, "scraping.user_agent")
     righe = []
     fine = time.time() + float(minuti) * 60
@@ -288,7 +288,7 @@ def disegna_hinterland(cfg: dict, livello: str = "medio", area_min_m2: float = 1
         mie = MicrozoneSet([z for z in zs.zone if z.props.get("fonte") != "osm_auto"])
         log.info("microzone di %s: chiedo a OpenStreetMap confine, strade, ferrovie e fiumi...", c["nome"])
         try:
-            confine = fetch_comune_boundary(c.get("nome_osm", c["nome"]), ua, RIQUADRO_VR)
+            confine = fetch_comune_boundary(c.get("nome_osm", c["nome"]), ua, riquadro(c))
             # un comune può avere livello e area minima propri (es. zone piccole come quelle disegnate a mano)
             tutte = proponi_microzone(c["nome"], ua, c.get("livello", livello),
                                       float(c.get("area_min", area_min_m2)), territorio=confine,

@@ -45,14 +45,16 @@ on:
       comuni:
         description: "Quali comuni (i giri Apify costano in proporzione)"
         type: choice
-        default: "Verona e hinterland"
+        default: "tutti (Verona, Vicenza e hinterland)"
         options:
+          - "tutti (Verona, Vicenza e hinterland)"
           - "Verona e hinterland"
+          - "Vicenza e hinterland"
           - "solo Verona"
           - "solo hinterland"
           - "solo i comuni scritti qui sotto"
       elenco_comuni:
-        description: "Comuni scelti, separati da virgola (es. Villafranca, San Giovanni Lupatoto). Vale con \"solo i comuni scritti qui sotto\""
+        description: "Comuni scelti, separati da virgola (es. Villafranca, Creazzo). Vale con \"solo i comuni scritti qui sotto\""
         required: false
         default: ""
       spesa_max:
@@ -79,7 +81,7 @@ concurrency:
 jobs:
   bot:
     runs-on: ubuntu-latest
-    timeout-minutes: 210
+    timeout-minutes: 235     # meno delle 4 ore di validità del blocco sull'archivio
     env:
       SCOUT_SUPABASE_URL: https://unpzkdkgnorvakiqllrb.supabase.co
       SCOUT_SUPABASE_SERVICE_KEY: ${{ secrets.SCOUT_SUPABASE_SERVICE_KEY }}
@@ -88,7 +90,7 @@ jobs:
       SCOUT_TELEGRAM_CHAT_ID: ${{ secrets.SCOUT_TELEGRAM_CHAT_ID }}
       AZIONE: ${{ github.event.inputs.azione || 'raccolta gratuita (Subito + Tecnocasa + siti agenzie + aste PVP + avvisi email)' }}
       SITI_MANUALI: ${{ github.event.inputs.siti }}
-      COMUNI: ${{ github.event.inputs.comuni || 'Verona e hinterland' }}
+      COMUNI: ${{ github.event.inputs.comuni || 'tutti (Verona, Vicenza e hinterland)' }}
       ELENCO_COMUNI: ${{ github.event.inputs.elenco_comuni }}
       SPESA_MAX: ${{ github.event.inputs.spesa_max || '5' }}
       SCOUT_APIFY_RUN: ${{ github.event.inputs.recupera_run }}
@@ -180,6 +182,8 @@ jobs:
           case "$COMUNI" in
             "solo Verona") QUALI="verona" ;;
             "solo hinterland") QUALI="hinterland" ;;
+            "Verona e hinterland") QUALI="verona e hinterland" ;;
+            "Vicenza e hinterland") QUALI="vicenza e hinterland" ;;
             "solo i comuni scritti"*)
               QUALI="$ELENCO_COMUNI"
               if [ -z "$(echo "$QUALI" | tr -d ' ,')" ]; then
