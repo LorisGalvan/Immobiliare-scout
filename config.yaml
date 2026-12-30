@@ -258,6 +258,7 @@ agenzie:
   iad_provincia: [verona-023, vicenza-024]   # https://www.iad-italia.it/annunci/verona-023/vendita
   max_pagine: 40
   max_schede_per_giro: 1000
+  siti_insieme: 8                # quanti siti diversi si leggono nello stesso momento
 
 # Wikicasa tramite Apify: molti annunci di privati. Circa 3 $ ogni 1.000 annunci.
 wikicasa:

@@ -6,6 +6,7 @@ import logging
 import os
 import time
 from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from .alerts import notifica
@@ -351,6 +352,12 @@ def _tempo_schede_finito(cfg) -> bool:
 
 def _schede_nuove(cfg, storage, client, res: list[Listing], fonte: str, arricchisci, maxn: int,
                   serve_agenzia: bool = True, rileggi_senza_posizione: bool = False):
+    da_scaricare = _schede_da_aprire(cfg, storage, res, fonte, serve_agenzia, rileggi_senza_posizione)
+    _apri_schede(cfg, client, da_scaricare, fonte, arricchisci, maxn)
+
+
+def _schede_da_aprire(cfg, storage, res: list[Listing], fonte: str, serve_agenzia: bool = True,
+                      rileggi_senza_posizione: bool = False) -> list[Listing]:
     """Siti con un elenco povero (senza coordinate, agenzia o descrizione): per gli annunci già in
     archivio questi dati si riprendono da lì, per quelli nuovi si scarica la scheda (al massimo
     ``maxn`` per giro, i più interessanti prima; gli altri al giro dopo, intanto con l'indirizzo
@@ -376,6 +383,10 @@ def _schede_nuove(cfg, storage, client, res: list[Listing], fonte: str, arricchi
     mq_fr = float(get(cfg, "frazionamento.mq_min", 100))
     da_scaricare.sort(key=lambda l: (0 if (l.mq or 0) >= mq_fr else 1,
                                      (l.prezzo / l.mq) if l.prezzo and l.mq else 1e9))
+    return da_scaricare
+
+
+def _apri_schede(cfg, client, da_scaricare: list[Listing], fonte: str, arricchisci, maxn: int):
     fatte = 0
     for l in da_scaricare[:maxn]:
         if _tempo_schede_finito(cfg):
@@ -397,20 +408,45 @@ def leggi_siti_agenzie(cfg, storage: Storage, zone: MicrozoneSet, client: Polite
     annunci si dividono poi per comune, come per il PVP."""
     risultati = {}
     seguiti = {norm(n): n for n in comuni}
+    nomi = []
     for nome in get(cfg, "agenzie.siti", list(agenzie.LETTORI)) or []:
-        if nome not in agenzie.LETTORI:
+        if nome in agenzie.LETTORI:
+            nomi.append(nome)
+        else:
             log.warning("sito d'agenzia sconosciuto: %s", nome)
-            continue
-        leggi = agenzie.LETTORI[nome][0]
-        blocchi_prima = sum(client.blocchi.values())
-        res, completo = leggi(cfg, client)
-        res = [l for l in res if norm(l.comune) in seguiti]
-        for l in res:
-            l.comune = seguiti[norm(l.comune)]
-        ok = completo and sum(client.blocchi.values()) == blocchi_prima
-        _schede_nuove(cfg, storage, client, res, nome, agenzie.arricchisci,
-                      int(get(cfg, "agenzie.max_schede_per_giro", 1000)), serve_agenzia=False,
-                      rileggi_senza_posizione=nome in agenzie.CON_MAPPA)
+    # Siti diversi si leggono insieme (ognuno col suo ritmo lento); l'archivio si tocca solo da qui
+    insieme = int(get(cfg, "agenzie.siti_insieme", 8)) if hasattr(client, "gemello") else 1
+    clienti = {n: client.gemello() if hasattr(client, "gemello") else client for n in nomi}
+
+    def elenco(nome):
+        c = clienti[nome]
+        prima = sum(c.blocchi.values())
+        try:
+            res, completo = agenzie.LETTORI[nome][0](cfg, c)
+        except Exception:  # noqa: BLE001 - un sito cambiato non deve fermare gli altri
+            log.exception("%s: lettura non riuscita", nome)
+            return [], False
+        return res, completo and sum(c.blocchi.values()) == prima
+
+    with ThreadPoolExecutor(max(insieme, 1)) as ex:
+        letti = dict(zip(nomi, ex.map(elenco, nomi)))
+        lavori = []
+        for nome in nomi:
+            res, ok = letti[nome]
+            res = [l for l in res if norm(l.comune) in seguiti]
+            for l in res:
+                l.comune = seguiti[norm(l.comune)]
+            letti[nome] = res, ok
+            da_aprire = _schede_da_aprire(cfg, storage, res, nome, serve_agenzia=False,
+                                          rileggi_senza_posizione=nome in agenzie.CON_MAPPA)
+            lavori.append(ex.submit(_apri_schede, cfg, clienti[nome], da_aprire, nome, agenzie.arricchisci,
+                                    int(get(cfg, "agenzie.max_schede_per_giro", 1000))))
+        for x in lavori:
+            x.result()
+    for nome in nomi:
+        if clienti[nome] is not client:
+            client.somma(clienti[nome])
+        res, ok = letti[nome]
         risultati[nome] = ingest(cfg, storage, res, zone, nome, {n: ok for n in comuni})
     return risultati
 

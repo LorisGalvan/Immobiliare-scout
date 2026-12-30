@@ -16,8 +16,7 @@ from bs4 import BeautifulSoup
 from ..models import Listing
 from ..cleaning import mq_dal_testo
 from ..normalize import coord, num, piano, si_no
-from .agenzie import (LETTORI, CON_MAPPA, _pagina_vuota, _piano, _via_se_strada, euro, get_agenzie, slug_semplice,
-                      via_nel_testo)
+from .agenzie import (LETTORI, CON_MAPPA, _pagina_vuota, _piano, _via_se_strada, euro, get_agenzie, via_nel_testo)
 
 log = logging.getLogger(__name__)
 
@@ -84,13 +83,13 @@ def _cerca(regola: str, testo: str):
     return m.group(1) if m else None
 
 
-def _pagine(nome: str, client, indirizzo, elenco, cfg: dict) -> tuple[list[Listing], bool]:
+def _pagine(nome: str, client, indirizzo, elenco, cfg: dict, massimo: int | None = None) -> tuple[list[Listing], bool]:
     """Legge le pagine finché ce ne sono. ``elenco(html, cfg)`` -> (annunci dei comuni seguiti, chiavi di
     tutte le schede della pagina): se una pagina non porta schede nuove l'elenco è finito."""
     from .base import BloccatoError
     tutti: dict[str, Listing] = {}
     viste: set[str] = set()
-    for page in range(1, int(get_agenzie(cfg, "max_pagine", 40)) + 1):
+    for page in range(1, (massimo or int(get_agenzie(cfg, "max_pagine", 40))) + 1):
         try:
             r = client.get(indirizzo(page))
         except (BloccatoError, PermissionError, RuntimeError) as e:
@@ -139,11 +138,11 @@ def _riga(testo: str, voce: str) -> str | None:
 
 
 def _scheda(descrizione: str, mappa: str | None = None, precisa: bool = True, via: str | None = None,
-            attico: bool = True):
+            attico: bool = True, togli: str | None = None):
     """Lettore di scheda: descrizione intera (``descrizione`` = dove sta nella pagina), piano, ascensore,
     via e, se il sito la dà, la posizione (``mappa`` = regola con latitudine e longitudine).
     ``via`` = dove è scritto "Vicenza Est, Via Valerio Belli 22"; ``attico=False`` se il sito scrive
-    "Attico" anche per le case singole."""
+    "Attico" anche per le case singole; ``togli`` = firma con l'indirizzo dell'agenzia in fondo al testo."""
     dove_via = via
 
     def leggi(html: str, l: Listing) -> Listing:
@@ -153,6 +152,8 @@ def _scheda(descrizione: str, mappa: str | None = None, precisa: bool = True, vi
         for x in s.select("header, footer, nav, select"):
             x.extract()
         d = max((_testo(e) for e in s.select(descrizione)), key=len, default="")
+        if togli:
+            d = re.sub(togli, "", d).strip()
         if len(d) > len(l.descrizione or ""):
             l.descrizione = d
         t = "|" + re.sub(r"\s+", " ", s.get_text("|", strip=True)) + "|"
@@ -183,8 +184,9 @@ def _scheda(descrizione: str, mappa: str | None = None, precisa: bool = True, vi
 
 def _via_pulita(testo: str | None) -> str | None:
     """Come ``via_nel_testo`` ma "Viale Trieste In posizione interna" -> "Viale Trieste"."""
-    v = via_nel_testo(testo)
-    return re.split(r" (?:In|A|Al|Alla|Nel|Nella|Il|La|Proponiamo|Vendesi|Vicenza)\b", v)[0] if v else None
+    testo = re.sub(r"\b[Vv]\.le\b", "Viale", testo or "")
+    v = via_nel_testo(testo) or _cerca(r"\b((?-i:[Cc]ontr[aà]|CONTRÀ|CONTRA')\s+(?-i:[A-Z])[\w'’]+(?:\s+(?-i:[A-Z])[\w'’]+)?)", testo or "")
+    return re.split(r"(?<=\w{4})\. | (?:In|A|Al|Alla|Nel|Nella|Il|La|Proponiamo|Vendesi|Vicenza)\b", v)[0] if v else None
 
 
 _ORDINALI = ["terra", "primo", "secondo", "terzo", "quarto", "quinto", "sesto", "settimo", "ottavo", "nono"]
@@ -273,31 +275,14 @@ def tipo_slug(url: str) -> str:
 
 
 def retecasa(cfg: dict, client):
-    """Per comune (l'elenco della provincia ha oltre 40 pagine); un comune senza annunci dà una pagina vuota."""
-    from ..territori import provincia_di, tutti_i_comuni
-    from .base import BloccatoError
-    tutti: dict[str, Listing] = {}
-    ok = True
+    tutti, ok = [], True
     for cat in ("residenziale", "commerciale"):
-        for n in [x for x in tutti_i_comuni(cfg) if provincia_di(cfg, x).lower() in ("vi", "vicenza")]:
-            viste: set[str] = set()
-            for page in range(1, int(get_agenzie(cfg, "max_pagine", 40)) + 1):
-                url = f"{RETECASA}/it/{cat}/vendita/vicenza/{slug_semplice(n)}" + (f"/p/{page}" if page > 1 else "")
-                try:
-                    r = client.get(url)
-                except (BloccatoError, PermissionError, RuntimeError) as e:
-                    log.error("Retecasa %s: %s", n, e)
-                    ok = False
-                    break
-                annunci, chiavi = retecasa_elenco(r.text, cfg)
-                if r.status_code >= 400 or not set(chiavi) - viste:
-                    break
-                viste |= set(chiavi)
-                tutti.update({a.source_id: a for a in annunci if a.comune == n})
-                if not any(a.comune == n for a in annunci):
-                    break                     # comune senza annunci: il sito mostra il resto della provincia
-    log.info("Retecasa: %d annunci nei comuni seguiti", len(tutti))
-    return list(tutti.values()), ok and bool(tutti)
+        a, c = _pagine(f"Retecasa {cat}", client,
+                       lambda p, cat=cat: f"{RETECASA}/it/{cat}/vendita/vicenza" + (f"/p/{p}" if p > 1 else ""),
+                       retecasa_elenco, cfg, massimo=100)      # tutta la provincia, 10 annunci per pagina
+        tutti += a
+        ok = ok and c
+    return list({a.source_id: a for a in tutti}.values()), ok
 
 
 # ------------------------------------------------------------------ Stabilia e Cost (stesso gestionale, pulsante "avanti")
@@ -802,18 +787,18 @@ _SCHEDA_EUROPA = _scheda(".property_text, .description-wrapper")
 _LATLON = r'data-lat="(?P<lat>[\d.,]+)"[^>]*data-l(?:on|ng)="(?P<lon>[\d.,]+)"'
 
 LETTORI.update({
-    "risorse": (risorse, _scheda("[itemprop=description], .descrizione, .testo"), "RisorseImmobiliari"),
+    "risorse": (risorse, None, "RisorseImmobiliari"),           # descrizione intera già nell'elenco
     "retecasa": (retecasa, _scheda(".details .box p, .box p.py-5"), "Retecasa"),
     "stabilia": (stabilia, _scheda(".listing_single_description", _LATLON, precisa=False), "Stabilia"),
-    "cost": (cost, _scheda(".property-description > p", attico=False), "Cost Immobiliare"),
+    "cost": (cost, _scheda(".property-description > p", attico=False, togli=r"(?:Cost Immobiliare)?\W*Strada Marosticana,? 170.*"), "Cost Immobiliare"),
     "canova": (canova, _scheda("#descrizione, .im-descr p"), "Canova Real Estate"),
     "maisondavid": (maison, _scheda(".detail-copy"), "Maison David"),
     "duevi": (duevi, _scheda(".elementor-widget-theme-post-content, .elementor-widget-text-editor"), "Immobiliare DueVi"),
     "abitare": (abitare, _scheda(".elementor-widget-theme-post-content, .elementor-widget-text-editor"), "Abitare a Vicenza"),
-    "europa": (_gestionale("europa", "https://immeuropa.it", "Immobiliare Europa"), lambda html, l: l, "Immobiliare Europa"),
+    "europa": (_gestionale("europa", "https://immeuropa.it", "Immobiliare Europa"), None, "Immobiliare Europa"),
     "vicentina": (_gestionale("vicentina", "https://www.vicentinaimmobiliare.it", "Vicentina Immobiliare"),
-                  lambda html, l: l, "Vicentina Immobiliare"),      # schede già lette nell'elenco
-    "tosetto": (tosetto, lambda html, l: l, "Tosetto Immobiliare"),  # non ha schede
+                  None, "Vicentina Immobiliare"),      # schede già lette nell'elenco
+    "tosetto": (tosetto, None, "Tosetto Immobiliare"),  # non ha schede
     "dotticasa": (dotticasa, _scheda(".single-immobile__description",
                                      r"coords\s*=\s*\[\s*(?P<lon>[\d.]+)\s*,\s*(?P<lat>[\d.]+)"), "Dotti Casa"),
     "giuliato": (giuliato, _scheda(".uk-width-2-3\\@m", r'"lat":\s*"?(?P<lat>[\d.]+)"?\s*,\s*"lng":\s*"?(?P<lon>[\d.]+)'),
