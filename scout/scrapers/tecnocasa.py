@@ -186,7 +186,7 @@ def scrape(cfg: dict, client) -> tuple[list[Listing], bool]:
         annunci, tp, tt = parse_search_page(r.text, comune)
         tot_pag, tot = tp or tot_pag, tt or tot
         log.info("Tecnocasa %s pag %d/%s: %d annunci", comune or "", page, tot_pag, len(annunci))
-        if tp is None:
+        if not tp:        # nessun elenco, oppure 0 pagine: in quel comune non ci sono annunci
             break
         for a in annunci:
             tutti[a.source_id] = a

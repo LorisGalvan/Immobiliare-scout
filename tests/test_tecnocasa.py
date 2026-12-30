@@ -104,3 +104,10 @@ def test_schede_solo_per_i_nuovi(tmp_path):
     assert c.url == ["u2"]                       # la scheda solo per quello nuovo
     assert a.lat == 45.4 and a.coord_precise and a.agenzia == "Affiliato Tecnocasa: X"
     assert b.agenzia == "Affiliato Tecnocasa: Studio Santa Lucia Sas" and b.lat
+
+
+def test_comune_senza_annunci_si_ferma_alla_prima_pagina():
+    vuota = """<estates-index :estates="[]" :pagination='{"total_pages": 0, "total_items": 0}'></estates-index>"""
+    c = _Client([_Risposta(vuota) for _ in range(5)])
+    annunci, _ = tecnocasa.scrape({"territorio": {"comune": "Monteviale"}}, c)
+    assert annunci == [] and len(c.url) == 1
