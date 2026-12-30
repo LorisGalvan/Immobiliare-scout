@@ -479,8 +479,12 @@ def analizza_e_esporta(cfg, storage: Storage, zone: MicrozoneSet, alert: bool = 
                        dry_run_alert: bool = False) -> dict:
     riassegna_zone(storage, zone, cfg)
     if get(cfg, "geocoding.attivo", True):
-        zona_testo.vie_dal_testo(storage, zone, cfg, _geocoder(cfg, storage), set(agenzie.LETTORI),
-                                 int(get(cfg, "geocoding.vie_dal_testo_max", 400)))
+        try:
+            zona_testo.vie_dal_testo(storage, zone, cfg, _geocoder(cfg, storage), set(agenzie.LETTORI),
+                                     int(get(cfg, "geocoding.vie_dal_testo_max", 400)))
+        except Exception as e:  # noqa: BLE001 - le vie nel testo sono un di più: il sito si aggiorna lo stesso
+            storage.conn.rollback()
+            log.warning("ricerca delle vie nel testo saltata: %s", e)
     # foto principali con la scritta "VENDUTO": fuori dalle mediane, dentro i Trend vendite
     from .foto_venduto import controlla as controlla_foto
     try:

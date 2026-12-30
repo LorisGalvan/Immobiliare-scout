@@ -70,3 +70,44 @@ def test_vie_dal_testo_solo_nel_comune_giusto(cfg, zone, tmp_path):
     assert Z.vie_dal_testo(st, zone, cfg, Geo(), {"retecasa"}) == 1
     r = {x["source_id"]: x for x in st.conn.execute("SELECT * FROM annunci")}
     assert r["1"]["microzona"] == "Vicenza San Bortolo 1" and r["1"]["lat"] and r["2"]["lat"] is None
+
+
+def test_vie_dal_testo_con_il_geocoder_vero(cfg, zone, tmp_path, monkeypatch):
+    """Archivio e geocoder scrivono nello stesso file: due vie trovate di fila non devono bloccarsi."""
+    from scout.geo import geocode as G
+    from scout.storage import Storage
+    st = Storage(tmp_path / "a.sqlite")
+    base = dict(source="retecasa", url="u", prezzo=1e5, mq=90, comune="Vicenza")
+    st.upsert([Listing(source_id=str(i), titolo=f"Casa in via Giusta {i}", **base) for i in (1, 2, 3)])
+    st.commit()
+    p = zone.get("Vicenza San Bortolo 1").geom.representative_point()
+
+    class Risposta:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return [{"addresstype": "road", "lat": p.y, "lon": p.x}]
+    monkeypatch.setattr(G.requests, "get", lambda *a, **k: Risposta())
+    geo = G.Geocoder(st.path, "prova", pausa_s=0)
+    assert Z.vie_dal_testo(st, zone, cfg, geo, {"retecasa"}) == 3
+
+
+def test_errore_nelle_vie_non_ferma_il_sito(cfg, monkeypatch, tmp_path):
+    from scout import pipeline as P
+    from scout.storage import Storage
+
+    class Dopo(Exception):
+        pass
+
+    def rotto(*a, **k):
+        raise RuntimeError("database is locked")
+
+    def arrivato(*a, **k):
+        raise Dopo
+    monkeypatch.setattr(P, "riassegna_zone", lambda *a: 0)
+    monkeypatch.setattr(P.zona_testo, "vie_dal_testo", rotto)
+    monkeypatch.setattr("scout.foto_venduto.controlla", lambda *a: None)
+    monkeypatch.setattr(P, "prepara", arrivato)
+    with pytest.raises(Dopo):
+        P.analizza_e_esporta(cfg, Storage(tmp_path / "a.sqlite"), None)
