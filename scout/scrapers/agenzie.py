@@ -1357,22 +1357,23 @@ def get_agenzie(cfg: dict, chiave: str, default=None):
     return (cfg.get("agenzie") or {}).get(chiave, default)
 
 
+# sito -> (lettore dell'elenco, lettore della scheda o None se l'elenco basta, nome)
 LETTORI = {
     "rinaldi": (rinaldi, rinaldi_scheda, "Rinaldi Case"),
     "piasente": (piasente, piasente_scheda, "Piasente"),
     "okcasa": (okcasa, okcasa_scheda, "OK Casa"),
-    "gabetti": (gabetti, lambda html, l: l, "Gabetti"),
+    "gabetti": (gabetti, None, "Gabetti"),
     "dove": (dove, dove_scheda, "Dove.it"),
     "iad": (iad, iad_scheda, "iad"),
     "tempocasa": (tempocasa, tempocasa_scheda, "Tempocasa"),
     "engel": (engel, engel_scheda, "Engel & Völkers"),
-    "remax": (remax, lambda html, l: l, "RE/MAX"),
+    "remax": (remax, None, "RE/MAX"),
     "borgotrento": (borgotrento, borgotrento_scheda, "Borgo Trento Case"),
     "infinity": (infinity, infinity_scheda, "InfinityCasa"),
-    "toscano": (toscano, lambda html, l: l, "Toscano"),
+    "toscano": (toscano, None, "Toscano"),
     "primacasa": (primacasa, primacasa_scheda, "Primacasa"),
-    "latuacasa": (latuacasa, lambda html, l: l, "La Tua Casa"),     # schede già lette nell'elenco
-    "immobilplace": (immobilplace, lambda html, l: l, "Immobilplace"),  # idem
+    "latuacasa": (latuacasa, None, "La Tua Casa"),     # schede già lette nell'elenco
+    "immobilplace": (immobilplace, None, "Immobilplace"),  # idem
 }
 
 
@@ -1382,6 +1383,8 @@ CON_MAPPA = {"rinaldi", "okcasa", "dove", "tempocasa", "primacasa"}
 
 def arricchisci(client, l: Listing) -> Listing:
     _, scheda, nome = LETTORI[l.source]
+    if scheda is None:               # l'elenco dà già tutto
+        return l
     try:
         r = client.get(l.url)
         return scheda(r.text, l)

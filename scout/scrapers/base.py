@@ -6,6 +6,7 @@ e si può usare l'importazione di pagine salvate dal browser (`scout importa-htm
 """
 from __future__ import annotations
 
+import copy
 import json
 import logging
 import random
@@ -110,6 +111,38 @@ class PoliteClient:
         """POST con corpo JSON (servizi di ricerca come quello del PVP), stesse regole di GET."""
         return self._richiesta("POST", url, json=corpo, headers={"Accept": "application/json"}, **kw)
 
+    def post_form(self, url: str, campi: dict, **kw) -> requests.Response:
+        """POST di un modulo della pagina (elenchi ASP.NET con il pulsante "avanti"), stesse regole di GET."""
+        return self._richiesta("POST", url, data=campi, **kw)
+
+    @staticmethod
+    def _codifica(r) -> None:
+        """Pagine senza codifica dichiarata: requests le legge in latino-1 e "€" o "ì" si rovinano (il prezzo
+        non si trova più). Se il contenuto è UTF-8 valido si legge così."""
+        h = {k.lower(): v for k, v in (getattr(r, "headers", None) or {}).items()}
+        tipo = h.get("content-type", "").lower()
+        if "text/html" in tipo and "charset" not in tipo and isinstance(getattr(r, "content", None), bytes):
+            try:
+                r.content.decode("utf-8")
+                r.encoding = "utf-8"
+            except UnicodeDecodeError:
+                pass
+
+    def gemello(self) -> "PoliteClient":
+        """Un altro client uguale, per leggere un altro sito nello stesso momento (il ritmo resta
+        lento per ogni sito). I conteggi dei due si sommano con ``somma``."""
+        c = copy.copy(self)
+        c.session = requests.Session()
+        c.session.headers.update(self.session.headers)
+        c.session.proxies = dict(self.session.proxies)
+        c._last, c._robots, c.blocchi, c.richieste = {}, {}, {}, 0
+        return c
+
+    def somma(self, altro: "PoliteClient") -> None:
+        self.richieste += altro.richieste
+        for host, n in altro.blocchi.items():
+            self.blocchi[host] = max(self.blocchi.get(host, 0), n)
+
     def _richiesta(self, metodo: str, url: str, **kw) -> requests.Response:
         host = urlparse(url).netloc
         if self.blocchi.get(host, 0) >= self.stop_blocchi:
@@ -141,6 +174,7 @@ class PoliteClient:
                 time.sleep(self.backoff * (2 ** i))
                 continue
             self.blocchi[host] = 0
+            self._codifica(r)
             return r
         raise RuntimeError(f"richiesta fallita dopo {self.tentativi} tentativi: {url} ({err})")
 

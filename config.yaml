@@ -219,7 +219,10 @@ tecnocasa:
 # Siti delle singole agenzie e delle reti Gabetti, Dove.it, iad (gratis, nel giro del mattino): ognuno ha il suo lettore in
 # scout/scrapers/agenzie.py. Si legge tutto il sito e si tengono gli annunci dei comuni seguiti.
 agenzie:
-  siti: [rinaldi, piasente, okcasa, gabetti, dove, iad, tempocasa, engel, remax, borgotrento, infinity, toscano, primacasa, latuacasa, immobilplace]
+  siti: [rinaldi, piasente, okcasa, gabetti, dove, iad, tempocasa, engel, remax, borgotrento, infinity, toscano, primacasa, latuacasa, immobilplace,
+         # Vicenza e dintorni (scout/scrapers/agenzie_vicenza.py)
+         risorse, retecasa, stabilia, cost, canova, maisondavid, duevi, abitare, europa, vicentina, tosetto,
+         dotticasa, giuliato, dam, iconacasa, vonpoll]
   primacasa_agenzie:             # tutte le agenzie Primacasa della provincia (si tengono i comuni seguiti)
     - it/agenzia/1/verona/verona/agency-real-estate-s-r-l.html
     - it/agenzia/9/verona/verona/venezia-case-s-n-c.html
@@ -246,12 +249,16 @@ agenzie:
     - it/agenzia/342/verona/cavaion-veronese/agency-real-estate-s-r-l.html
     - it/agenzia/343/verona/albaredo-d-adige/essepi-imm-re-s-a-s.html
     - it/agenzia/347/verona/castelnuovo-del-garda/ma-immobiliare-s-r-l-s.html
+    - it/agenzia/341/vicenza/vicenza/primavi-s-r-l.html
+    - it/agenzia/345/vicenza/camisano-vicentino/primavi-s-r-l.html
   toscano_agenzie: [comune-verona/agenzia-immobiliare-centro-verona]   # pagine delle agenzie Toscano
   tempocasa_provincia: [verona, vicenza]   # https://tempocasa.it/it/vendita/verona (?page=N)
-  engel_negozi: [eb5d9af4]       # Engel & Völkers Verona City (ricerca per negozio)
+  engel_negozi: [eb5d9af4, e7aa5065]   # Engel & Völkers Verona City e Vicenza (ricerca per negozio)
+  iconacasa_agenzie: [127-iconacasa-vicenza-est]
   iad_provincia: [verona-023, vicenza-024]   # https://www.iad-italia.it/annunci/verona-023/vendita
   max_pagine: 40
   max_schede_per_giro: 1000
+  siti_insieme: 8                # quanti siti diversi si leggono nello stesso momento
 
 # Wikicasa tramite Apify: molti annunci di privati. Circa 3 $ ogni 1.000 annunci.
 wikicasa:
