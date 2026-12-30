@@ -293,6 +293,7 @@ geocoding:
   attivo: true
   servizio: nominatim
   pausa_s: 1.1            # policy Nominatim: max 1 richiesta/secondo
+  vie_dal_testo_max: 400  # vie scritte nel testo degli annunci senza posizione, cercate a ogni giro
 
 # ---------------------------------------------------------------------
 #  PULIZIA DATI

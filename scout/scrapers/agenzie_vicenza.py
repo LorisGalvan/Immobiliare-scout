@@ -278,14 +278,9 @@ def tipo_slug(url: str) -> str:
 
 
 def retecasa(cfg: dict, client):
-    tutti, ok = [], True
-    for cat in ("residenziale", "commerciale"):
-        a, c = _pagine(f"Retecasa {cat}", client,
-                       lambda p, cat=cat: f"{RETECASA}/it/{cat}/vendita/vicenza" + (f"/p/{p}" if p > 1 else ""),
-                       retecasa_elenco, cfg, massimo=100)      # tutta la provincia, 10 annunci per pagina
-        tutti += a
-        ok = ok and c
-    return list({a.source_id: a for a in tutti}.values()), ok
+    # l'elenco "residenziale" ha già dentro anche negozi e uffici: quello "commerciale" è identico
+    return _pagine("Retecasa", client, lambda p: f"{RETECASA}/it/residenziale/vendita/vicenza" + (f"/p/{p}" if p > 1 else ""),
+                   retecasa_elenco, cfg, massimo=120)          # tutta la provincia, 10 annunci per pagina
 
 
 # ------------------------------------------------------------------ Stabilia e Cost (stesso gestionale, pulsante "avanti")

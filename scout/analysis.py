@@ -9,7 +9,7 @@ import re
 import numpy as np
 import pandas as pd
 
-from . import contesto as contesto_mod, controllo_zona, doppioni, indirizzo_agenzia
+from . import contesto as contesto_mod, controllo_zona, doppioni, indirizzo_agenzia, zona_testo
 from .cleaning import PRIORITA, _dist_m, _stessa_via, soglia_doppioni, unisci_doppioni, valida
 from .models import Listing
 from .normalize import piano_num
@@ -87,6 +87,8 @@ def prepara(storage: Storage, cfg: dict, aste: list | None = None, zone=None,
     storage.commit()
     n_aste = sum(1 for m in scarti.values() if m and m.startswith(("asta", "possibile asta")))
     log.info("annunci validi %d, scartati %d (di cui aste o possibili aste: %d)", len(tenuti), len(scarti), n_aste)
+
+    zona_testo.assegna(tenuti + [l for l, _ in (aste or [])] + [l for l, _ in (commerciali or [])], zone, cfg)
 
     # i doppioni si uniscono separatamente tra attivi e rimossi
     attivi_uid = set(df.loc[df["attivo"] == 1, "uid"])
