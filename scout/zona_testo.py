@@ -115,8 +115,8 @@ def vie_dal_testo(storage, zone: MicrozoneSet, cfg: dict, geocoder, fonti: set[s
         zona = zone.assign(*punto) if punto else None
         if zona and comune_di.get(zona) == norm(comune):
             storage.aggiorna_campi(r["uid"], lat=punto[0], lon=punto[1], coord_precise=1, indirizzo=via, microzona=zona)
+            storage.commit()               # subito: il geocoder scrive nello stesso file con un'altra connessione
             trovati += 1
-    storage.commit()
     log.info("vie scritte nel testo: %d cercate, %d trovate nel comune giusto (annunci senza zona: %d)",
              provati, trovati, len(righe))
     return trovati
