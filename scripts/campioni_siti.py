@@ -6,7 +6,7 @@ sys.path.insert(0, ".")
 from scout.config import load_config
 from scout.scrapers.base import PoliteClient
 cfg = load_config()
-cfg["scraping"].update(pausa_min_s=2, pausa_max_s=4, max_retry=1)
+cfg["scraping"].update(pausa_min_s=2, pausa_max_s=4, max_tentativi=1, backoff_base_s=1)
 gruppi = {}
 for u in (r.strip() for r in open(sys.argv[1])):
     if u and not u.startswith("#"): gruppi.setdefault(urlsplit(u).netloc, []).append(u)
