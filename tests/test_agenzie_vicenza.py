@@ -148,3 +148,51 @@ def test_ogni_sito_ha_lettore_e_nome(cfg):
     nomi = (Path(__file__).parent.parent / "web/src/lib/format.ts").read_text(encoding="utf-8")
     for s in cfg["agenzie"]["siti"]:
         assert s in A.LETTORI and s in PRIORITA and f"  {s}: " in nomi
+
+
+def test_pagina_utf8_senza_codifica_dichiarata():
+    import requests
+    from scout.scrapers.base import PoliteClient
+    r = requests.Response()
+    r.status_code, r._content, r.headers["Content-Type"] = 200, "Sì, € 79.000".encode(), "text/html"
+    r.encoding = "ISO-8859-1"                 # quello che fa requests se il sito non dice niente
+    PoliteClient._codifica(r)
+    assert r.text == "Sì, € 79.000" and A.euro(r.text) == 79000
+    r._content = "Sì".encode("latin-1")
+    r.encoding = "ISO-8859-1"
+    PoliteClient._codifica(r)
+    assert r.text == "Sì"
+
+
+def test_siti_insieme_e_uno_rotto_non_ferma_gli_altri(cfg, tmp_path, monkeypatch):
+    from scout.geo.microzones import MicrozoneSet
+    from scout.pipeline import leggi_siti_agenzie
+    from scout.scrapers.base import PoliteClient
+    from scout.storage import Storage
+
+    def sito(nome):
+        def leggi(cfg, client):
+            client.richieste += 1
+            return [Listing(source=nome, source_id="1", url="u", titolo="Casa", descrizione="bella casa", prezzo=1e5,
+                            mq=90, comune=c) for c in ("Vicenza", "Schio")][:1], True
+        return leggi
+
+    def rotto(cfg, client):
+        raise KeyError("sito cambiato")
+    monkeypatch.setitem(A.LETTORI, "uno", (sito("uno"), None, "Uno"))
+    monkeypatch.setitem(A.LETTORI, "due", (sito("due"), None, "Due"))
+    monkeypatch.setitem(A.LETTORI, "rotto", (rotto, None, "Rotto"))
+    cfg = {**cfg, "agenzie": {"siti": ["uno", "rotto", "due"]}, "geocoding": {"attivo": False}}
+    c = PoliteClient(cfg)
+    ris = leggi_siti_agenzie(cfg, Storage(tmp_path / "a.sqlite"), MicrozoneSet([]), c, ["Vicenza"])
+    assert [len(ris[n]["nuovi"]) for n in ("uno", "rotto", "due")] == [1, 0, 1]
+    assert c.richieste == 2
+
+
+def test_verifica_a_meta_elenco_non_e_la_fine(cfg):
+    """Retecasa a volte risponde con una pagina di controllo: gli annunci non letti non sono spariti."""
+    controllo = "<p>Un momento, per favore… Attendi che la tua richiesta venga verificata</p>"
+    res, ok = V.retecasa(cfg, _Client([PAGINE["retecasa"], controllo]))
+    assert res and not ok
+    res, ok = V.retecasa(cfg, _Client([PAGINE["retecasa"], "<p>fine</p>", PAGINE["retecasa"], "<p>fine</p>"]))
+    assert res and ok

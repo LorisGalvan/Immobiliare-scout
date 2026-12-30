@@ -101,6 +101,9 @@ def _pagine(nome: str, client, indirizzo, elenco, cfg: dict, massimo: int | None
         if page == 1 and not chiavi:
             _pagina_vuota(nome, r)
             return [], False
+        if not chiavi and "richiesta venga verificata" in r.text:      # controllo del sito, non la fine dell'elenco
+            log.warning("%s: a pagina %d il sito chiede una verifica: elenco incompleto", nome, page)
+            return list(tutti.values()), False
         if not set(chiavi) - viste:
             break
         viste |= set(chiavi)
