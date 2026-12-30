@@ -367,7 +367,8 @@ jobs:
 
       - name: "Padova: negozi e uffici di privati (pagina padova/ del sito, gratis)"
         # elenco per il cliente di Loris: Subito, provincia di Padova; dati cifrati, nessun segreto necessario
-        if: steps.pronto.outputs.ok == 'true' && env.SITI_MANUALI == '' && (startsWith(env.AZIONE, 'raccolta gratuita') || startsWith(env.AZIONE, 'solo pagina Padova'))
+        # In sospeso dal 30/12/2026: fuori dal giro di ogni giorno, si aggiorna solo a mano con "solo pagina Padova"
+        if: steps.pronto.outputs.ok == 'true' && env.SITI_MANUALI == '' && startsWith(env.AZIONE, 'solo pagina Padova')
         continue-on-error: true      # un problema su Padova non ferma il giro di Verona
         timeout-minutes: 40
         env:
