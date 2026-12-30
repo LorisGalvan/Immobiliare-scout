@@ -110,6 +110,10 @@ class PoliteClient:
         """POST con corpo JSON (servizi di ricerca come quello del PVP), stesse regole di GET."""
         return self._richiesta("POST", url, json=corpo, headers={"Accept": "application/json"}, **kw)
 
+    def post_form(self, url: str, campi: dict, **kw) -> requests.Response:
+        """POST di un modulo della pagina (elenchi ASP.NET con il pulsante "avanti"), stesse regole di GET."""
+        return self._richiesta("POST", url, data=campi, **kw)
+
     def _richiesta(self, metodo: str, url: str, **kw) -> requests.Response:
         host = urlparse(url).netloc
         if self.blocchi.get(host, 0) >= self.stop_blocchi:

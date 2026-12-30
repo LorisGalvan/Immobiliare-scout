@@ -21,6 +21,7 @@ from .doppioni import _TIPO_VIA
 from . import telefono
 from . import verifica_rimossi
 from .scrapers import browser, apify_facebook, apify_immobiliare, apify_portali, apify_subito, apify_wikicasa, agenzie, casa, idealista, immobiliare, pvp, subito, tecnocasa
+from .scrapers import agenzie_vicenza  # noqa: F401 - aggiunge i lettori di Vicenza a agenzie.LETTORI
 from .scrapers.base import PoliteClient
 from .storage import Storage
 from .territori import (altre_citta, citta_di, comuni_citta, comuni_hinterland, file_zone, nome_breve, norm, principale,

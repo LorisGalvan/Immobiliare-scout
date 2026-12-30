@@ -187,7 +187,10 @@ def sono_doppioni(a: Listing, b: Listing, cfg: dict, asta: bool = False) -> bool
     return doppioni.stesso_immobile(a, b, asta, soglia_doppioni(cfg))
 
 
-PRIORITA = {"pvp": -1, "immobiliare": 0, "idealista": 1, "tecnocasa": 1, "rinaldi": 1, "piasente": 1, "okcasa": 1, "gabetti": 1, "dove": 1, "iad": 1, "tempocasa": 1, "engel": 1, "remax": 1, "borgotrento": 1, "infinity": 1, "toscano": 1, "primacasa": 1, "latuacasa": 1, "immobilplace": 1, "casa": 2, "wikicasa": 2, "subito": 3, "facebook": 4, "excel": 9}
+PRIORITA = {"pvp": -1, "immobiliare": 0, "idealista": 1, "tecnocasa": 1, "rinaldi": 1, "piasente": 1, "okcasa": 1, "gabetti": 1, "dove": 1, "iad": 1, "tempocasa": 1, "engel": 1, "remax": 1, "borgotrento": 1, "infinity": 1, "toscano": 1, "primacasa": 1, "latuacasa": 1, "immobilplace": 1,
+             "risorse": 1, "retecasa": 1, "stabilia": 1, "cost": 1, "canova": 1, "maisondavid": 1, "duevi": 1, "abitare": 1,
+             "europa": 1, "vicentina": 1, "tosetto": 1, "dotticasa": 1, "giuliato": 1, "dam": 1, "iconacasa": 1, "vonpoll": 1,
+             "casa": 2, "wikicasa": 2, "subito": 3, "facebook": 4, "excel": 9}
 
 
 def unisci_doppioni(listings: list[Listing], cfg: dict) -> list[Listing]:
