@@ -194,5 +194,5 @@ def test_verifica_a_meta_elenco_non_e_la_fine(cfg):
     controllo = "<p>Un momento, per favore… Attendi che la tua richiesta venga verificata</p>"
     res, ok = V.retecasa(cfg, _Client([PAGINE["retecasa"], controllo]))
     assert res and not ok
-    res, ok = V.retecasa(cfg, _Client([PAGINE["retecasa"], "<p>fine</p>", PAGINE["retecasa"], "<p>fine</p>"]))
+    res, ok = V.retecasa(cfg, _Client([PAGINE["retecasa"], "<p>fine</p>"]))
     assert res and ok

@@ -20,6 +20,7 @@ from .models import Listing
 from .doppioni import _TIPO_VIA
 from . import telefono
 from . import verifica_rimossi
+from . import zona_testo
 from .scrapers import browser, apify_facebook, apify_immobiliare, apify_portali, apify_subito, apify_wikicasa, agenzie, casa, idealista, immobiliare, pvp, subito, tecnocasa
 from .scrapers import agenzie_vicenza  # noqa: F401 - aggiunge i lettori di Vicenza a agenzie.LETTORI
 from .scrapers.base import PoliteClient
@@ -69,6 +70,11 @@ def assegna_zone(listings: list[Listing], zone: MicrozoneSet, cfg: dict, geocode
              sum(1 for l in listings if l.microzona is None), len(listings))
 
 
+def _geocoder(cfg, storage: Storage) -> Geocoder:
+    return Geocoder(storage.path, get(cfg, "scraping.user_agent", "scout-immobili"),
+                    float(get(cfg, "geocoding.pausa_s", 1.1)))
+
+
 def ingest(cfg, storage: Storage, listings: list[Listing], zone: MicrozoneSet,
            fonte: str, completa: bool | dict[str, bool], verifica=None) -> dict:
     """``completa``: vero/falso per il comune principale, oppure {comune: completa} quando la ricerca
@@ -80,8 +86,7 @@ def ingest(cfg, storage: Storage, listings: list[Listing], zone: MicrozoneSet,
     per_comune = completa if isinstance(completa, dict) else {princ: bool(completa)}
     geo = None
     if get(cfg, "geocoding.attivo", True):
-        geo = Geocoder(storage.path, get(cfg, "scraping.user_agent", "scout-immobili"),
-                       float(get(cfg, "geocoding.pausa_s", 1.1)))
+        geo = _geocoder(cfg, storage)
     assegna_zone(listings, zone, cfg, geo)
     stats = storage.upsert(listings)
     rimossi = []
@@ -473,6 +478,9 @@ def riassegna_zone(storage: Storage, zone: MicrozoneSet, cfg: dict) -> int:
 def analizza_e_esporta(cfg, storage: Storage, zone: MicrozoneSet, alert: bool = True,
                        dry_run_alert: bool = False) -> dict:
     riassegna_zone(storage, zone, cfg)
+    if get(cfg, "geocoding.attivo", True):
+        zona_testo.vie_dal_testo(storage, zone, cfg, _geocoder(cfg, storage), set(agenzie.LETTORI),
+                                 int(get(cfg, "geocoding.vie_dal_testo_max", 400)))
     # foto principali con la scritta "VENDUTO": fuori dalle mediane, dentro i Trend vendite
     from .foto_venduto import controlla as controlla_foto
     try:

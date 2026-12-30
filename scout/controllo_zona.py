@@ -81,7 +81,7 @@ _GENERICI = {"Centro storico", "Stadio", "Cittadella"}
 # il luogo è citato come vicinanza, non come posizione dell'immobile
 _VICINO = re.compile(
     r"vicin|pochi\s+(?:minuti|passi|metri|km|chilometri)|minut|passi\s+da|distan|comod|raggiung|direzione"
-    r"|verso|confin|collegat|adiacent|limitrof|prossimit|accanto|di\s+fronte|\bkm\b|chilometri|metri\s+da"
+    r"|verso|confin|collegat|adiacen[tz]|limitrof|prossimit|accanto|di\s+fronte|\bkm\b|chilometri|metri\s+da"
     r"|servit|tra\s|fra\s|oltre|rispetto|come\s|tipo\s|anche\s+(?:a|in|per)\b|altr[ie]\s|nostr[aie]\s+(?:sede|uffic)",
     re.I)
 # il nome fa parte di una via, una chiesa, un ospedale… ("via San Zeno", "ospedale di Borgo Trento")
