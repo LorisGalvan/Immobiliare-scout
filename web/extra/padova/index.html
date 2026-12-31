@@ -706,20 +706,33 @@ main{flex:1;display:flex;min-height:0}
 .pop .d{max-height:110px;overflow:auto;color:#475569;margin:6px 0}
 .pop a{color:#1f4e78;font-weight:600}
 .legenda{background:#fff;padding:6px 9px;border-radius:6px;font-size:12px;line-height:1.7;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+.legtit{display:none}
 .legenda i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 #schede,#btnFiltri{display:none}
 @media (max-width:800px){
-  header{padding:8px 12px}header h1{font-size:15px}header .sub,.media{font-size:12px;margin-left:0}
-  #schede{display:flex;background:#fff;border-bottom:1px solid #e2e8f0}
-  #schede button{flex:1;padding:11px;border:0;background:#fff;font-size:15px;font-weight:600;color:#475569;border-bottom:3px solid transparent}
+  /* da telefono la pagina scorre per intero: niente riquadri con scorrimento interno */
+  #app{height:auto;min-height:100vh;min-height:100dvh}
+  header{padding:8px 12px;gap:4px 10px}header h1{font-size:15px}header .sub,.media{font-size:12px;margin-left:0}
+  #schede{display:flex;background:#fff;border-bottom:1px solid #e2e8f0;position:sticky;top:0;z-index:1100}
+  #schede button{flex:1;padding:12px;border:0;background:#fff;font-size:15px;font-weight:600;color:#475569;border-bottom:3px solid transparent}
   #schede button.on{color:#1f4e78;border-bottom-color:#1f4e78}
-  #btnFiltri{display:block;margin:0;padding:9px 12px;border:0;border-bottom:1px solid #e2e8f0;background:#f8fafc;text-align:left;font-size:14px;width:100%}
-  .filtri{display:none}.filtri.aperti{display:flex}
-  .filtri select,.filtri input[type=number]{flex:1 1 45%}
-  main{display:block}#mappa{height:100%;min-height:0}#lista{height:100%;border-left:0}
+  #btnFiltri{display:block;margin:0;padding:11px 12px;border:0;border-bottom:1px solid #e2e8f0;background:#f8fafc;text-align:left;font-size:15px;width:100%;color:#1f4e78;font-weight:600}
+  .filtri{display:none;padding:10px 12px}.filtri.aperti{display:flex}
+  .filtri select,.filtri input[type=number]{flex:1 1 45%;font-size:16px;padding:9px 8px}
+  .filtri label{padding:4px 0;flex:1 1 100%}.conta{margin-left:0}
+  main{display:block;flex:none}
+  #lista{height:auto;overflow:visible;border-left:0}
+  #mappa{height:calc(100vh - 46px);height:calc(100dvh - 46px);min-height:0}
   main.vista-mappa #lista,main.vista-elenco #mappa{display:none}
+  .card{padding:12px}
   .card img,.card .noimg{width:84px;height:64px}
+  .legenda{font-size:11px;line-height:1.5;max-width:170px}
+  .legtit{display:block;cursor:pointer}.legtit::after{content:" ▸"}.legenda.aperta .legtit::after{content:" ▾"}
+  .legcorpo{display:none}.legenda.aperta .legcorpo{display:block}
+  .leaflet-popup-content{max-width:230px;margin:10px 12px}
+  .pop img{max-height:90px}.pop .d{max-height:64px}
 }
+@media (max-width:900px) and (max-height:500px){.pop img,.pop .d{display:none}}
 </style>
 </head>
 <body>
@@ -815,16 +828,22 @@ function avvia(d){
   const map = L.map("mappa").setView([45.407, 11.876], 11);
   // da telefono mappa ed elenco sono due schede; da computer restano affiancati
   const mobile = () => matchMedia("(max-width:800px)").matches;
-  const vista = v => { document.querySelector("main").className = "vista-" + v;
+  let scrollElenco = 0;
+  const vista = v => { const main = document.querySelector("main");
+    if (main.className === "vista-" + v) return;
+    if (v === "mappa") scrollElenco = window.scrollY;
+    main.className = "vista-" + v;
     tabElenco.classList.toggle("on", v === "elenco"); tabMappa.classList.toggle("on", v === "mappa");
-    if (v === "mappa") setTimeout(() => map.invalidateSize(), 50); };
+    if (v === "mappa") { window.scrollTo(0, main.offsetTop - schede.offsetHeight); setTimeout(() => map.invalidateSize(), 50); }
+    else window.scrollTo(0, scrollElenco); };
   tabElenco.onclick = () => vista("elenco"); tabMappa.onclick = () => vista("mappa");
   btnFiltri.onclick = () => { const f = document.querySelector(".filtri"); f.classList.toggle("aperti");
     btnFiltri.textContent = "Filtri e ordinamento " + (f.classList.contains("aperti") ? "▴" : "▾"); };
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:19, attribution:"&copy; OpenStreetMap"}).addTo(map);
   const leg = L.control({position:"bottomleft"});
   leg.onAdd = () => { const div = L.DomUtil.create("div","legenda");
-    div.innerHTML = '<i style="background:#2563eb"></i>Negozio / locale<br><i style="background:#16a34a"></i>Ufficio<br><i style="background:#9333ea"></i>Cessione attività<br><i style="background:#ea580c"></i>Annuncio d&#39;agenzia<br><i style="border:2px dashed #475569;background:#fff"></i>Posizione indicativa (comune)<br><span class="vs giu">-%</span> sotto la media di zona <span class="vs su">+%</span> sopra'; return div; };
+    div.innerHTML = '<b class="legtit">Legenda</b><span class="legcorpo"><i style="background:#2563eb"></i>Negozio / locale<br><i style="background:#16a34a"></i>Ufficio<br><i style="background:#9333ea"></i>Cessione attività<br><i style="background:#ea580c"></i>Annuncio d&#39;agenzia<br><i style="border:2px dashed #475569;background:#fff"></i>Posizione indicativa (comune)<br><span class="vs giu">-%</span> sotto la media di zona <span class="vs su">+%</span> sopra</span>'; div.querySelector(".legtit").onclick = () => div.classList.toggle("aperta"); L.DomEvent.disableClickPropagation(div);
+    return div; };
   leg.addTo(map);
   const gruppo = L.layerGroup().addTo(map);
   const lista = document.getElementById("lista");
@@ -872,8 +891,8 @@ function avvia(d){
         ${x.nuovo ? '<span class="badge b-new">nuovo</span>' : ""}${x.ribasso ? `<span class="badge b-rib" title="${x.prezzo_prima ? "era " + eur(x.prezzo_prima) : ""}">ribassato ${x.ribasso}%</span>` : ""}
         <span class="badge">${esc(x.inserz)}</span>${x.noag ? '<span class="badge b-no">no agenzie</span>' : ""}</div>`;
       c.onclick = () => { document.querySelectorAll(".card.sel").forEach(e => e.classList.remove("sel")); c.classList.add("sel");
-        if (mobile()) vista("mappa");
-        map.setView([x.lat, x.lon], Math.max(map.getZoom(), 15)); m.openPopup(); };
+        const apri = () => { map.setView([x.lat, x.lon], Math.max(map.getZoom(), 15), {animate: !mobile()}); m.openPopup(); };
+        if (mobile()) { vista("mappa"); setTimeout(() => { map.invalidateSize(); apri(); }, 80); } else apri(); };
       lista.appendChild(c);
     }
     if (fUsc.checked){
