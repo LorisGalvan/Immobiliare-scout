@@ -218,8 +218,10 @@ tecnocasa:
 
 # Siti delle singole agenzie e delle reti Gabetti, Dove.it, iad (gratis, nel giro del mattino): ognuno ha il suo lettore in
 # scout/scrapers/agenzie.py. Si legge tutto il sito e si tengono gli annunci dei comuni seguiti.
+# engel (Engel & Völkers) tolto il 31/12/2026: il loro robots.txt ora vieta le pagine di ricerca (*/propertysearch?*)
+# e Cloudflare risponde 403; il lettore resta, da rimettere se le riaprono.
 agenzie:
-  siti: [rinaldi, piasente, okcasa, gabetti, dove, iad, tempocasa, engel, remax, borgotrento, infinity, toscano, primacasa, latuacasa, immobilplace,
+  siti: [rinaldi, piasente, okcasa, gabetti, dove, iad, tempocasa, remax, borgotrento, infinity, toscano, primacasa, latuacasa, immobilplace,
          # Vicenza e dintorni (scout/scrapers/agenzie_vicenza.py)
          risorse, retecasa, stabilia, cost, canova, maisondavid, duevi, abitare, europa, vicentina, tosetto,
          dotticasa, giuliato, dam, iconacasa, vonpoll]
