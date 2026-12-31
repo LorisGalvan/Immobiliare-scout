@@ -708,7 +708,7 @@ main{flex:1;display:flex;min-height:0}
 .legenda{background:#fff;padding:6px 9px;border-radius:6px;font-size:12px;line-height:1.7;box-shadow:0 1px 4px rgba(0,0,0,.2)}
 .legtit{display:none}
 .legenda i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px}
-#schede,#btnFiltri{display:none}
+#schede,#btnFiltri,.torna{display:none}
 @media (max-width:800px){
   /* da telefono la pagina scorre per intero: niente riquadri con scorrimento interno */
   #app{height:auto;min-height:100vh;min-height:100dvh}
@@ -731,6 +731,13 @@ main{flex:1;display:flex;min-height:0}
   .legcorpo{display:none}.legenda.aperta .legcorpo{display:block}
   .leaflet-popup-content{max-width:230px;margin:10px 12px}
   .pop img{max-height:90px}.pop .d{max-height:64px}
+  .torna{display:block;padding:10px 14px;border:0;border-radius:8px;background:#1f4e78;color:#fff;font-size:15px;font-weight:600;box-shadow:0 1px 5px rgba(0,0,0,.3)}
+  .card.aperta{background:#eff6ff;flex-wrap:wrap}
+  .card > div:not(.noimg):not(.det){flex:1;min-width:0}
+  .det{flex:1 1 100%;margin-top:2px;font-size:13px;color:#334155}
+  .det .d{margin:8px 0;max-height:none;color:#475569;line-height:1.4}
+  .det .btn{display:block;margin-top:8px;padding:11px;border-radius:8px;text-align:center;font-size:15px;font-weight:600;text-decoration:none;background:#1f4e78;color:#fff;border:0;width:100%}
+  .det .btn.sec{background:#fff;color:#1f4e78;border:1px solid #1f4e78}
 }
 @media (max-width:900px) and (max-height:500px){.pop img,.pop .d{display:none}}
 </style>
@@ -828,15 +835,23 @@ function avvia(d){
   const map = L.map("mappa").setView([45.407, 11.876], 11);
   // da telefono mappa ed elenco sono due schede; da computer restano affiancati
   const mobile = () => matchMedia("(max-width:800px)").matches;
-  let scrollElenco = 0;
+  let scrollElenco = 0, spinto = false;
   const vista = v => { const main = document.querySelector("main");
     if (main.className === "vista-" + v) return;
-    if (v === "mappa") scrollElenco = window.scrollY;
+    if (v === "mappa") { scrollElenco = window.scrollY;
+      // il tasto "indietro" del telefono riporta all'elenco invece di uscire dalla pagina
+      if (mobile() && !spinto) { history.pushState({padova: "mappa"}, ""); spinto = true; } }
     main.className = "vista-" + v;
     tabElenco.classList.toggle("on", v === "elenco"); tabMappa.classList.toggle("on", v === "mappa");
     if (v === "mappa") { window.scrollTo(0, main.offsetTop - schede.offsetHeight); setTimeout(() => map.invalidateSize(), 50); }
     else window.scrollTo(0, scrollElenco); };
-  tabElenco.onclick = () => vista("elenco"); tabMappa.onclick = () => vista("mappa");
+  const tornaElenco = () => { if (spinto) history.back(); else vista("elenco"); };
+  window.addEventListener("popstate", () => { if (spinto) { spinto = false; vista("elenco"); } });
+  tabElenco.onclick = tornaElenco; tabMappa.onclick = () => vista("mappa");
+  const torna = L.control({position:"topright"});
+  torna.onAdd = () => { const b = L.DomUtil.create("button", "torna"); b.textContent = "‹ Torna all'elenco";
+    L.DomEvent.disableClickPropagation(b); b.onclick = tornaElenco; return b; };
+  torna.addTo(map);
   btnFiltri.onclick = () => { const f = document.querySelector(".filtri"); f.classList.toggle("aperti");
     btnFiltri.textContent = "Filtri e ordinamento " + (f.classList.contains("aperti") ? "▴" : "▾"); };
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:19, attribution:"&copy; OpenStreetMap"}).addTo(map);
@@ -880,7 +895,7 @@ function avvia(d){
     for (const x of vis){
       const col = x.cat === "att" || x.cat === "ag" ? COL[x.cat] : COL[x.tipo];
       const m = L.circleMarker([x.lat, x.lon], {radius:8, color:x.pos === "comune" ? "#475569" : "#fff", weight:2, dashArray:x.pos === "comune" ? "3 3" : null, fillColor:col, fillOpacity:.85})
-        .bindPopup(popup(x)).addTo(gruppo);
+        .bindPopup(popup(x), {autoPanPaddingTopLeft:[10, 60]}).addTo(gruppo);
       const c = document.createElement("div"); c.className = "card";
       c.innerHTML = `${x.img ? `<img loading="lazy" src="${esc(x.img)}" onerror="this.outerHTML='<div class=noimg></div>'">` : '<div class="noimg"></div>'}
         <div><div class="t">${esc(x.titolo)}</div>
@@ -890,9 +905,26 @@ function avvia(d){
         ${x.giorni != null ? `<span class="badge">${x.giorni} gg online</span>` : ""}
         ${x.nuovo ? '<span class="badge b-new">nuovo</span>' : ""}${x.ribasso ? `<span class="badge b-rib" title="${x.prezzo_prima ? "era " + eur(x.prezzo_prima) : ""}">ribassato ${x.ribasso}%</span>` : ""}
         <span class="badge">${esc(x.inserz)}</span>${x.noag ? '<span class="badge b-no">no agenzie</span>' : ""}</div>`;
-      c.onclick = () => { document.querySelectorAll(".card.sel").forEach(e => e.classList.remove("sel")); c.classList.add("sel");
-        const apri = () => { map.setView([x.lat, x.lon], Math.max(map.getZoom(), 15), {animate: !mobile()}); m.openPopup(); };
-        if (mobile()) { vista("mappa"); setTimeout(() => { map.invalidateSize(); apri(); }, 80); } else apri(); };
+      const apri = () => { map.setView([x.lat, x.lon], Math.max(map.getZoom(), 15), {animate: !mobile()}); m.openPopup(); };
+      c.onclick = () => {
+        if (mobile()){
+          // da telefono il tocco apre i dettagli dentro l'elenco: niente salti alla mappa
+          const aperta = c.classList.contains("aperta");
+          document.querySelectorAll(".card.aperta").forEach(e => { e.classList.remove("aperta"); e.querySelector(".det")?.remove(); });
+          if (aperta) return;
+          c.classList.add("aperta");
+          const det = document.createElement("div"); det.className = "det";
+          det.innerHTML = `${vsHtml(x, true).replace(/^<span[^>]*>[^<]*<\/span><br>/, "")}${x.pos === "comune" ? '<br><i>Posizione indicativa: indirizzo non indicato</i>' : ""}
+            ${x.desc ? `<div class="d">${esc(x.desc)}</div>` : ""}
+            <a class="btn" href="${esc(x.url)}" target="_blank" rel="noopener">Apri l'annuncio su ${esc(x.fonte)} ›</a>
+            ${(x.altri || []).map(a => `<a class="btn sec" href="${esc(a.url)}" target="_blank" rel="noopener">Anche su ${esc(a.fonte)} ›</a>`).join("")}
+            <button class="btn sec vedi">Vedi sulla mappa</button>`;
+          det.onclick = e => e.stopPropagation();
+          det.querySelector(".vedi").onclick = () => { vista("mappa"); setTimeout(() => { map.invalidateSize(); apri(); }, 80); };
+          c.appendChild(det);
+          return;
+        }
+        document.querySelectorAll(".card.sel").forEach(e => e.classList.remove("sel")); c.classList.add("sel"); apri(); };
       lista.appendChild(c);
     }
     if (fUsc.checked){
