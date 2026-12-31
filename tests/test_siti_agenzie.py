@@ -329,3 +329,23 @@ def test_immobilplace(cfg):
     l = A.immobilplace_scheda(_html("immobilplace_scheda.html"), u, cfg)
     assert l.comune == "Sona" and l.prezzo == 329000 and l.mq == 166 and l.bagni == 3
     assert l.indirizzo == "Via Scurtoli 15/C" and l.foto and l.descrizione.startswith("In esclusiva")
+
+
+def test_fonte_ferma(tmp_path, cfg):
+    from scout.analysis import fonti_ferme
+    from scout.storage import Storage
+    st = Storage(tmp_path / "a.sqlite")
+    oggi = __import__("datetime").date.today()
+    giorno = lambda n: (oggi - __import__("datetime").timedelta(days=n)).isoformat()
+    for src in ("engel", "toscano", "immobiliare"):
+        st.upsert([Listing(source=src, source_id="1", url="u", titolo="t", prezzo=200000, comune="Verona")], giorno=giorno(9))
+    st.conn.execute("INSERT INTO esecuzioni (ts,fonte,annunci,nuovi,ribassi,rimossi,completa) VALUES (?, 'engel', 5, 0, 0, 0, 1)",
+                    (giorno(8) + "T05:00:00",))
+    st.conn.execute("INSERT INTO esecuzioni (ts,fonte,annunci,nuovi,ribassi,rimossi,completa) VALUES (?, 'engel', 0, 0, 0, 0, 0)",
+                    (giorno(1) + "T05:00:00",))
+    st.conn.execute("INSERT INTO esecuzioni (ts,fonte,annunci,nuovi,ribassi,rimossi,completa) VALUES (?, 'toscano', 5, 0, 0, 0, 1)",
+                    (giorno(1) + "T05:00:00",))
+    st.commit()
+    # engel non si legge per intero da 8 giorni; immobiliare (portale letto a mano con Apify) non conta
+    assert fonti_ferme(st, cfg) == {"engel": giorno(8)}
+    assert st.conn.execute("SELECT count(*) FROM annunci WHERE attivo=1").fetchone()[0] == 3   # nessuno segnato venduto

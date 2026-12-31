@@ -55,6 +55,14 @@ def _row_to_listing(r) -> Listing:
     return l
 
 
+def fonti_ferme(storage: Storage, cfg: dict) -> dict[str, str | None]:
+    """Siti delle agenzie (e Tecnocasa) letti ogni mattina che non hanno un giro completo da
+    ``analisi.fonte_ferma_giorni`` giorni (5). I portali letti a mano con Apify non contano."""
+    from .scrapers import agenzie, agenzie_vicenza, tecnocasa  # noqa: F401 - Vicenza aggiunge i suoi lettori
+    giorni = int(cfg.get("analisi", {}).get("fonte_ferma_giorni", 5))
+    return storage.fonti_ferme(set(agenzie.LETTORI) | {tecnocasa.SOURCE}, giorni)
+
+
 def prepara(storage: Storage, cfg: dict, aste: list | None = None, zone=None,
             commerciali: list | None = None) -> pd.DataFrame:
     """Annunci validi e deduplicati (attivi + rimossi di recente) con metadati storici.
@@ -69,6 +77,16 @@ def prepara(storage: Storage, cfg: dict, aste: list | None = None, zone=None,
     giorni = int(cfg.get("analisi", {}).get("includi_storico_giorni", 180))
     limite = (dt.date.today() - dt.timedelta(days=giorni)).isoformat()
     df = df[(df["attivo"] == 1) | (df["removed_at"].fillna("") >= limite)].copy()
+    # fonti ferme: siti delle agenzie che da giorni non si leggono per intero (chiusi, bloccati, tolti
+    # dal giro). I loro annunci attivi non si sa se ci sono ancora: si nascondono, senza segnarli
+    # venduti né cancellarli, e tornano da soli quando il sito torna leggibile.
+    ferme = fonti_ferme(storage, cfg)
+    if ferme:
+        via = (df["attivo"] == 1) & df["source"].isin(ferme)
+        for f, ultimo in sorted(ferme.items()):
+            log.warning("Fonte ferma: %s (ultimo giro completo %s), %d annunci nascosti", f, ultimo or "mai",
+                        int((via & (df["source"] == f)).sum()))
+        df = df[~via]
 
     tenuti, scarti = [], {}
     for _, r in df.iterrows():

@@ -432,6 +432,7 @@ analisi:
   # Con campione scarso si usa la mediana di tutta la microzona (tutte le fasce)
   fallback_mediana_zona: true
   includi_storico_giorni: 180   # annunci rimossi negli ultimi N giorni entrano nella mediana
+  fonte_ferma_giorni: 5         # sito di agenzia senza un giro completo da N giorni: i suoi annunci si nascondono (non venduti)
   soglia_occasione_pct: -15     # scostamento <= -15% => Occasione
   correzioni:
     attive: true

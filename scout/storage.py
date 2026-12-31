@@ -192,6 +192,20 @@ class Storage:
         df["privato"] = df["privato"].map({1: True, 0: False})
         return df
 
+    def fonti_ferme(self, fonti: set[str], giorni: int, oggi_: str | None = None) -> dict[str, str | None]:
+        """Fonti (tra ``fonti``) con annunci attivi ma senza un giro completo da più di ``giorni`` giorni:
+        il sito è chiuso, blocca o è uscito dal giro. {fonte: data dell'ultimo giro completo, o None}."""
+        limite = (dt.date.fromisoformat(oggi_ or oggi()) - dt.timedelta(days=giorni)).isoformat()
+        out = {}
+        for (fonte,) in self.conn.execute("SELECT DISTINCT source FROM annunci WHERE attivo=1"):
+            if fonte not in fonti:
+                continue
+            r = self.conn.execute("SELECT MAX(ts) FROM esecuzioni WHERE fonte=? AND completa=1", (fonte,)).fetchone()
+            ultimo = r[0][:10] if r and r[0] else None
+            if ultimo is None or ultimo < limite:
+                out[fonte] = ultimo
+        return out
+
     def listings(self, solo_attivi: bool = True) -> list[Listing]:
         q = "SELECT * FROM annunci" + (" WHERE attivo=1" if solo_attivi else "")
         out = []
