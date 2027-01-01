@@ -32,5 +32,5 @@ jobs:
             gzip -9 $f.json
             openssl cms -encrypt -aes256 -binary -in $f.json.gz -outform PEM -out $f.pem scripts/prova_zona/cert.pem
           done
-      - uses: actions/upload-artifact@v4
-        with: {name: prova-zona, path: "*.pem", retention-days: 1}
+      - name: Testi cifrati nel log (li apre solo chi ha la chiave)
+        run: for f in ciechi verita; do sed "s/^/$f>/" $f.pem; done
