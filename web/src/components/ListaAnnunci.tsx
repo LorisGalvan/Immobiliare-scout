@@ -4,6 +4,7 @@ import { eur, FONTE, num, piano } from "../lib/format";
 import { nInserzionisti } from "../lib/doppioni";
 import { indirizzoAgenzia, zonaDaVerificare } from "../lib/agenzia";
 import { pianoAltoSenzaAscensore } from "../lib/ascensore";
+import { punti, segnali } from "../lib/trattabilita";
 import { useData } from "../lib/store";
 import { useZoom } from "../lib/zoom";
 import type { Annuncio } from "../lib/types";
@@ -130,6 +131,7 @@ function Elenco({ annunci, vuoto, mostraZona }: { annunci: Annuncio[]; vuoto: st
                 <td className="td text-right tabular-nums text-slate-500">{num(a.riferimento_mq)}</td>
                 <td className="td whitespace-nowrap">{piano(a.piano)}<SenzaAscensore a={a} breve /></td>
                 <td className="td max-w-[13rem] truncate text-slate-600">
+                  <Trattabile a={a} />
                   <Copie a={a} />
                   {a.privato ? <span className="chip bg-violet-100 text-violet-800">Privato</span> : a.agenzia ?? "–"}
                   <span className="ml-1 text-xs text-slate-400">{FONTE[a.source]?.split(".")[0]}</span>
@@ -164,6 +166,7 @@ function Elenco({ annunci, vuoto, mostraZona }: { annunci: Annuncio[]; vuoto: st
               <span className="text-slate-500">{num(a.prezzo_mq)} €/mq</span>
               {(a.ribasso_pct ?? 0) < 0 && <span className="text-xs text-rose-600">↓{Math.abs(a.ribasso_pct!).toFixed(0)}%</span>}
               {a.privato && <span className="chip bg-violet-100 text-violet-800">Privato</span>}
+              <Trattabile a={a} />
               <SenzaAscensore a={a} />
               <Copie a={a} />
               <BadgeStato stato={statoDi(a.uid)} />
@@ -175,6 +178,14 @@ function Elenco({ annunci, vuoto, mostraZona }: { annunci: Annuncio[]; vuoto: st
       </div>
     </>
   );
+}
+
+/** "💬 tratta": almeno due motivi, o uno forte, per pensare che il prezzo si possa abbassare. */
+function Trattabile({ a }: { a: Annuncio }) {
+  if (!a.attivo) return null;
+  const s = segnali(a);
+  if (punti(s) < 5) return null;
+  return <span className="chip mr-1 bg-emerald-100 text-emerald-800" title={`Più disposto a trattare: ${s.map((x) => x.testo).join(", ")}`}>💬 tratta</span>;
 }
 
 /** "3 agenzie": lo stesso immobile è pubblicato più volte ed è raccolto in questa scheda. */

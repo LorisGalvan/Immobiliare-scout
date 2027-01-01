@@ -8,6 +8,7 @@ import { copie } from "../lib/doppioni";
 import { linkMaps } from "../lib/maps";
 import { indirizzoAgenzia, zonaDaVerificare } from "../lib/agenzia";
 import { CATEGORIE, separaIndizi } from "../lib/conversione";
+import { segnali } from "../lib/trattabilita";
 import { useAuth, useData } from "../lib/store";
 import type { FasePipeline, Prezzo, StatoValutazione } from "../lib/types";
 import GraficoPrezzi from "../components/GraficoPrezzi";
@@ -153,6 +154,12 @@ export default function Annuncio() {
               Online da {a.giorni_online ?? "–"} giorni (prima rilevazione {fData(a.first_seen)})
               {(a.ribasso_pct ?? 0) < 0 && <> · ribasso {pct(a.ribasso_pct)} da {eur(a.prezzo_iniziale)}</>}
             </p>
+            {a.attivo && segnali(a).length > 0 && (
+              <div className="mt-2 flex flex-wrap items-center gap-1 text-xs">
+                <span className="text-slate-500">Più disposto a trattare:</span>
+                {segnali(a).map((s) => <span key={s.testo} className="chip bg-emerald-100 text-emerald-800">💬 {s.testo}</span>)}
+              </div>
+            )}
           </div>
 
           {a.descrizione && (

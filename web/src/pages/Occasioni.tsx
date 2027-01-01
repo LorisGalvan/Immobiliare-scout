@@ -5,20 +5,21 @@ import { FONTE, eur, num } from "../lib/format";
 import { useData } from "../lib/store";
 import ListaAnnunci from "../components/ListaAnnunci";
 import { pianoAltoSenzaAscensore } from "../lib/ascensore";
+import { ordineAffare, segnali } from "../lib/trattabilita";
 import { useNascondiScartati } from "../lib/scartati";
 import { AzzeraFiltri, Legenda, Titolo } from "../components/ui";
 
-type Ordine = "scostamento" | "prezzo" | "recenti" | "giorni";
+type Ordine = "affari" | "scostamento" | "prezzo" | "recenti" | "giorni";
 
 export default function Occasioni() {
   const { dataset, soglia, setSoglia, pipeline } = useData();
   // restano salvati quando si cambia pagina o si ricarica (prezzi: solo cifre, es. "150000")
   const { f, imposta, azzera, attivi } = useFiltri("occasioni", {
-    zona: "", fascia: "", fonte: "", nascondiPipeline: true, nascondiNoAscensore: false,
-    ordine: "scostamento", testo: "", prezzoMin: "", prezzoMax: "", inserzionista: "tutti",
+    zona: "", fascia: "", fonte: "", nascondiPipeline: true, nascondiNoAscensore: false, soloTrattabili: false,
+    ordina: "affari", testo: "", prezzoMin: "", prezzoMax: "", inserzionista: "tutti",
   });
-  const { fascia, fonte, nascondiPipeline, nascondiNoAscensore, testo, prezzoMin, prezzoMax } = f;
-  const ordine = f.ordine as Ordine;
+  const { fascia, fonte, nascondiPipeline, nascondiNoAscensore, soloTrattabili, testo, prezzoMin, prezzoMax } = f;
+  const ordine = f.ordina as Ordine;
   // una microzona salvata che non c'è più (es. cambiato territorio) non deve svuotare la lista
   const zona = dataset?.zone.some((z) => z.nome === f.zona) ? f.zona : "";
   const setZona = (v: string) => imposta("zona", v);
@@ -26,7 +27,7 @@ export default function Occasioni() {
   const setFonte = (v: string) => imposta("fonte", v);
   const setNascondiPipeline = (v: boolean) => imposta("nascondiPipeline", v);
   const setNascondiNoAscensore = (v: boolean) => imposta("nascondiNoAscensore", v);
-  const setOrdine = (v: Ordine) => imposta("ordine", v);
+  const setOrdine = (v: Ordine) => imposta("ordina", v);
   const setTesto = (v: string) => imposta("testo", v);
   const setPrezzoMin = (v: string) => imposta("prezzoMin", v);
   const setPrezzoMax = (v: string) => imposta("prezzoMax", v);
@@ -47,15 +48,19 @@ export default function Occasioni() {
       a.prezzo >= min && a.prezzo <= max &&
       (!nascondiPipeline || !inPipeline.has(a.uid)) &&
       (!nascondiNoAscensore || pianoAltoSenzaAscensore(a) == null) &&
+      (!soloTrattabili || segnali(a).length > 0) &&
       (!t || `${a.indirizzo} ${a.titolo} ${a.agenzia}`.toLowerCase().includes(t)));
-    const cmp: Record<Ordine, (a: typeof l[0], b: typeof l[0]) => number> = {
+    const cmp: Record<Exclude<Ordine, "affari">, (a: typeof l[0], b: typeof l[0]) => number> = {
       scostamento: (a, b) => a.scostamento_pct! - b.scostamento_pct!,
       prezzo: (a, b) => a.prezzo - b.prezzo,
       recenti: (a, b) => (b.first_seen ?? "").localeCompare(a.first_seen ?? ""),
       giorni: (a, b) => (b.giorni_online ?? 0) - (a.giorni_online ?? 0),
     };
-    return l.sort(cmp[ordine] ?? cmp.scostamento);
-  }, [dataset, soglia, zona, fascia, fonte, ordine, testo, prezzoMin, prezzoMax, nascondiNoAscensore, nascondiPipeline, inPipeline]);
+    if (ordine in cmp) return l.sort(cmp[ordine as keyof typeof cmp]);
+    // sconto più i punti di chi è più disposto a trattare (privato, fermo da mesi, ribassi ripetuti)
+    const valore = new Map(l.map((a) => [a.uid, ordineAffare(a)]));
+    return l.sort((a, b) => valore.get(a.uid)! - valore.get(b.uid)!);
+  }, [dataset, soglia, zona, fascia, fonte, ordine, testo, prezzoMin, prezzoMax, nascondiNoAscensore, soloTrattabili, nascondiPipeline, inPipeline]);
 
   if (!dataset) return null;
   const fonti = [...new Set(dataset.annunci.map((a) => a.source))];
@@ -112,7 +117,8 @@ export default function Occasioni() {
         <div>
           <label className="label">Ordina per</label>
           <select className="input" value={ordine} onChange={(e) => setOrdine(e.target.value as Ordine)}>
-            <option value="scostamento">Scostamento</option>
+            <option value="affari">Sconto e trattabilità</option>
+            <option value="scostamento">Solo scostamento</option>
             <option value="prezzo">Prezzo</option>
             <option value="recenti">Più recenti</option>
             <option value="giorni">Più giorni online</option>
@@ -142,6 +148,9 @@ export default function Occasioni() {
           </label>
           <label className="inline-flex items-center gap-2" title="Dal 3° piano in su senza ascensore, o con ascensore non indicato">
             <input type="checkbox" checked={nascondiNoAscensore} onChange={(e) => setNascondiNoAscensore(e.target.checked)} />Nascondi piani alti senza ascensore
+          </label>
+          <label className="inline-flex items-center gap-2" title="Privati, annunci online da almeno 3 mesi, ribassati, o che aprono alla trattativa nel testo">
+            <input type="checkbox" checked={soloTrattabili} onChange={(e) => imposta("soloTrattabili", e.target.checked)} />Solo chi può trattare
           </label>
           <AzzeraFiltri attivi={attivi} onClick={azzera} className="ml-auto" />
         </div>
