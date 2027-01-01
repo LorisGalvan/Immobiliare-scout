@@ -387,6 +387,7 @@ def _esegui(a, cfg, log):
         print(f"annunci attivi valutati: {len(att)}; zona da verificare: {int(att['zona_dubbia'].sum()) if len(att) else 0}"
               f"; indirizzo dell'agenzia: {int(att['indirizzo_agenzia'].sum()) if len(att) else 0}")
         _comuni_fuori(att, st, cfg)
+        _controllo_non_case(st, cfg)
         _controllo_nuda(st)
         for uid in a.uid:
             r = st.conn.execute("SELECT * FROM annunci WHERE uid = ?", (uid,)).fetchone()
@@ -434,6 +435,31 @@ def _comuni_fuori(att, st, cfg) -> None:
                      if (c := comune_fuori(t, fuori))]
             estratto = re.sub(r"\d{4,}", "#", re.sub(r"\s+", " ", pezzi[0] if pezzi else "(titolo o indirizzo)"))
             print(f"  comune non seguito | {r['uid']} | {f} | {r['url']} | ...{estratto}...")
+
+
+def _controllo_non_case(st, cfg) -> None:
+    """Nel log: annunci attivi che il titolo dice non essere case, e quelli tenuti come case da guardare."""
+    import re
+    from collections import Counter
+    from . import commerciali
+    tenuti = {r["uid"] for r in st.conn.execute("SELECT uid FROM annunci WHERE attivo=1 AND scartato=0")}
+    motivi = Counter(r["motivo_scarto"] for r in st.conn.execute(
+        "SELECT motivo_scarto FROM annunci WHERE attivo=1 AND motivo_scarto LIKE '%(dal titolo)'"))
+    print(f"\nscartati dal titolo: {dict(motivi)}")
+    altro = re.compile(r"capannon|\blocale\b(?! caldaia| lavanderia)|negozi|\bbar\b|tabacch|ristorant|licenz|avviament|"
+                       r"albergh|hotel|uffici|palazz|edificio|stabile", re.I)
+    righe, generi = [], Counter()
+    for l in st.listings():
+        testo = f"{l.titolo or ''} / {l.indirizzo or ''}"
+        if l.source == "idealista":
+            generi[((l.indirizzo or "").split(" in ")[0][:30], l.tipologia, l.uid in tenuti)] += 1
+            if commerciali.titolo_escluso(l) or commerciali.titolo_locale(l):
+                righe.append(f"ORA FUORI {l.uid} | {l.tipologia} | {testo}")
+        if l.uid in tenuti and altro.search(testo):
+            righe.append(f"ANCORA CASA {l.uid} | {l.tipologia} | {testo}")
+    print("Idealista, genere:", [(k, n) for k, n in generi.most_common(40)])
+    for r in sorted(righe)[:200]:
+        print("   ", r[:190])
 
 
 def _controllo_nuda(st) -> None:

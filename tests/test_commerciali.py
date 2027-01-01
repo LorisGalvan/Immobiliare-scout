@@ -30,6 +30,9 @@ def L(sid="1", prezzo=90000, mq=80, **kw):
     ("Laboratorio", "", "laboratorio"),
     ("Magazzino", "", "magazzino"),
     ("Asta giudiziaria - Negozio", "", "negozio"),
+    ("premise", "", "locale commerciale"),        # Idealista
+    ("Direzionale", "Uffici Longare", "ufficio"),    # Retecasa
+    ("business-asset", "Attività locale in Vicenza", "locale commerciale"),   # iad
     ("Capannone", "", None),
     ("Box", "", None),
     ("Appartamento", "Appartamento sopra negozio", None),
@@ -146,3 +149,35 @@ def test_stima_costo_con_negozi(tmp_path):
     assert dopo["idealista"].annunci > prima["idealista"].annunci and dopo["idealista"].commerciali
     assert dopo["idealista"].massimo == prima["idealista"].massimo * 3
     assert "negozi e uffici" in testo(list(dopo.values()))
+
+
+@pytest.mark.parametrize("tipologia,titolo,motivo", [
+    # visti tra le case il 1/1/2027: la tipologia manca o è sbagliata, il titolo no
+    (None, "Capannone in Via Pitagora s.n.c, San Martino Buon Albergo", "tipologia capannone (dal titolo)"),
+    ("Casa indipendente", "Capannone in Via Villa, Villafranca di Verona", "tipologia capannone (dal titolo)"),
+    (None, "Locale in Via Cavour, 23, Villafranca di Verona", "commerciale: locale commerciale"),
+    (None, "Negozio in Via Roma, Villafranca di Verona", "commerciale: negozio"),
+    (None, "Bar / Tabacchi", "solo attività, senza immobile"),
+    (None, "Ristorante mura e licenze avviamento", "commerciale: locale commerciale"),
+    # case: restano
+    (None, "Casa con capannone in Via Roma", None),
+    (None, "Ristorante con appartamento in vendita", None),
+    (None, "Locale caldaia, box e trilocale", None),
+    ("Trilocale", "Trilocale in Via del Capannone, Verona", None),
+    (None, "Villa in Via Locale, Verona", None),
+])
+def test_il_titolo_dice_che_non_e_una_casa(tipologia, titolo, motivo):
+    assert valida(L(tipologia=tipologia, titolo=titolo), CFG) == (motivo is None, motivo)
+
+
+def test_idealista_scrive_il_genere_nell_indirizzo():
+    l = Listing(source="idealista", source_id="1", prezzo=90000, mq=300, titolo="Ottima posizione", tipologia=None,
+                indirizzo="Capannone in Via Pitagora s.n.c, San Martino Buon Albergo")
+    assert valida(l, CFG) == (False, "tipologia capannone (dal titolo)")
+    l.tipologia = "premise"
+    assert valida(l, CFG)[1] == "tipologia capannone (dal titolo)"
+    l.indirizzo = "Locale in Via Cavour, 23, Castel d'Azzano"
+    assert valida(l, CFG) == (False, "commerciale: locale commerciale")
+    l.tipologia = None
+    l.indirizzo = "Villa in Via Roma, Verona"
+    assert valida(l, CFG)[0]

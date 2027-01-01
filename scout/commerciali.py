@@ -25,10 +25,10 @@ TIPI_DEFAULT = ["negozio", "locale commerciale", "ufficio", "laboratorio", "maga
 _DA_TIPOLOGIA = [
     (re.compile(r"capannon|industrial|albergh|hotel|terren|box|garage|posto auto", re.I), None),
     (re.compile(r"negoz|bottega|vetrin|\bshops?\b|\bretail", re.I), "negozio"),
-    (re.compile(r"uffic|studio\s+professional|\boffices?\b", re.I), "ufficio"),
+    (re.compile(r"uffic|studio\s+professional|direzional|\boffices?\b", re.I), "ufficio"),
     (re.compile(r"laborator|workshop", re.I), "laboratorio"),
     (re.compile(r"magazzin|deposit|storage|warehouse", re.I), "magazzino"),
-    (re.compile(r"commercial|locale\b|locali\b|attivit[aà]|premises", re.I), "locale commerciale"),
+    (re.compile(r"commercial|locale\b|locali\b|attivit[aà]|premises?|business-asset", re.I), "locale commerciale"),
 ]
 # parole che dicono che è (anche) una casa: allora la tipologia non è commerciale
 _RESIDENZIALE = re.compile(r"appartament|bilocal|trilocal|quadrilocal|monolocal|plurilocal|attico|mansard|"
@@ -36,6 +36,39 @@ _RESIDENZIALE = re.compile(r"appartament|bilocal|trilocal|quadrilocal|monolocal|
 # titolo che inizia con il tipo, quando la tipologia manca (es. "Negozio in vendita, via ...")
 _TITOLO = re.compile(r"^\W*(?:vendesi|vendo|in\s+vendita|vendita)?\s*(negozio|locale\s+commerciale|ufficio|"
                      r"laboratorio|magazzino)\b", re.I)
+
+# titolo che dice da solo cos'è, anche se il portale non dà la tipologia o la sbaglia
+# ("Capannone in Via Pitagora", "Locale in Via Cavour, 23", "Bar / Tabacchi")
+_INIZIO = r"^\W*(?:vendesi|vendo|in\s+vendita|vendita)?\s*"
+_TITOLO_ESCLUSO = re.compile(_INIZIO + r"(capannon[ei]|(?:edificio|immobile|area|locale)\s+(?:industriale|produttiv[oa])|"
+                             r"albergo|hotel|terreno)\b", re.I)
+_TITOLO_LOCALE = re.compile(_INIZIO + r"(?:local[ei]\s+(?:in|a|commercial[ei])\b|(?:bar|pub|ristorante|pizzeria|tabacch\w+|"
+                            r"gelateria|pasticceria|trattoria|osteria|edicola)\b)", re.I)
+
+
+def _testa(titolo: str) -> str:
+    """Il titolo senza il luogo: in "Capannone in Via Villa, Villafranca" la parola "villa" non è una casa."""
+    return re.split(r"\s+(?:in\s+(?!vendita)|a\s+)|,", titolo.strip(), maxsplit=1)[0]
+
+
+def _titoli(l: Listing) -> list[str]:
+    """Dove sta scritto cos'è: il titolo e, per Idealista via Apify, l'indirizzo ("Capannone in Via Pitagora")."""
+    if l.source == "pvp":            # le aste hanno la loro categoria
+        return []
+    return [t for t in (l.titolo, l.indirizzo if l.source == "idealista" else None) if t]
+
+
+def titolo_escluso(l: Listing) -> str | None:
+    """"capannone", "hotel"...: il titolo dice che non è una casa e non può diventarlo."""
+    for t in _titoli(l):
+        m = _TITOLO_ESCLUSO.search(t)
+        if m and not _RESIDENZIALE.search(_testa(t)):
+            return m.group(1).lower()
+    return None
+
+
+def titolo_locale(l: Listing) -> bool:
+    return any(_TITOLO_LOCALE.search(t) and not _RESIDENZIALE.search(_testa(t)) for t in _titoli(l))
 
 
 def attivo(cfg: dict) -> bool:
@@ -50,7 +83,7 @@ def cerca_sui_portali(cfg: dict) -> bool:
 
 def tipo_commerciale(l: Listing, cfg: dict) -> str | None:
     """Tipo commerciale da tenere ("negozio", "ufficio"...) o None se è una casa o un tipo escluso."""
-    if not attivo(cfg):
+    if not attivo(cfg) or titolo_escluso(l):
         return None
     tipi = [t.lower() for t in (cfg.get("commerciali") or {}).get("tipologie", TIPI_DEFAULT)]
     tip = (l.tipologia or "").strip()
@@ -64,8 +97,10 @@ def tipo_commerciale(l: Listing, cfg: dict) -> str | None:
                 break
     if trovato is None and not (tip and _RESIDENZIALE.search(tip)):
         m = _TITOLO.search(l.titolo or "")
-        if m and not _RESIDENZIALE.search(l.titolo or ""):
+        if m and not _RESIDENZIALE.search(_testa(l.titolo or "")):
             trovato = re.sub(r"\s+", " ", m.group(1).lower())
+    if trovato is None and titolo_locale(l):
+        trovato = "locale commerciale"
     if not trovato or trovato == "escluso":
         return None
     return trovato if trovato in tipi else None

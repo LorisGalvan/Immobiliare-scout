@@ -78,6 +78,8 @@ def valida(l: Listing, cfg: dict) -> tuple[bool, str | None]:
     tipo_comm = commerciali.tipo_commerciale(l, cfg)
     if tipo_comm:
         return _valida_commerciale(l, cfg, tipo_comm, esito)
+    if escluso := commerciali.titolo_escluso(l):
+        return False, f"tipologia {escluso} (dal titolo)"
     if l.tipologia and any(t in l.tipologia.lower() for t in TIPOLOGIE_NO):
         return False, f"tipologia {l.tipologia}"
     if not l.mq:
