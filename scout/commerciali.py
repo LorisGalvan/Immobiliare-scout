@@ -25,10 +25,10 @@ TIPI_DEFAULT = ["negozio", "locale commerciale", "ufficio", "laboratorio", "maga
 _DA_TIPOLOGIA = [
     (re.compile(r"capannon|industrial|albergh|hotel|terren|box|garage|posto auto", re.I), None),
     (re.compile(r"negoz|bottega|vetrin|\bshops?\b|\bretail", re.I), "negozio"),
-    (re.compile(r"uffic|studio\s+professional|\boffices?\b", re.I), "ufficio"),
+    (re.compile(r"uffic|studio\s+professional|direzional|\boffices?\b", re.I), "ufficio"),
     (re.compile(r"laborator|workshop", re.I), "laboratorio"),
     (re.compile(r"magazzin|deposit|storage|warehouse", re.I), "magazzino"),
-    (re.compile(r"commercial|locale\b|locali\b|attivit[aà]|premises", re.I), "locale commerciale"),
+    (re.compile(r"commercial|locale\b|locali\b|attivit[aà]|premises?|business-asset", re.I), "locale commerciale"),
 ]
 # parole che dicono che è (anche) una casa: allora la tipologia non è commerciale
 _RESIDENZIALE = re.compile(r"appartament|bilocal|trilocal|quadrilocal|monolocal|plurilocal|attico|mansard|"
@@ -83,7 +83,7 @@ def cerca_sui_portali(cfg: dict) -> bool:
 
 def tipo_commerciale(l: Listing, cfg: dict) -> str | None:
     """Tipo commerciale da tenere ("negozio", "ufficio"...) o None se è una casa o un tipo escluso."""
-    if not attivo(cfg):
+    if not attivo(cfg) or titolo_escluso(l):
         return None
     tipi = [t.lower() for t in (cfg.get("commerciali") or {}).get("tipologie", TIPI_DEFAULT)]
     tip = (l.tipologia or "").strip()

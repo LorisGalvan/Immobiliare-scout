@@ -30,6 +30,9 @@ def L(sid="1", prezzo=90000, mq=80, **kw):
     ("Laboratorio", "", "laboratorio"),
     ("Magazzino", "", "magazzino"),
     ("Asta giudiziaria - Negozio", "", "negozio"),
+    ("premise", "", "locale commerciale"),        # Idealista
+    ("Direzionale", "Uffici Longare", "ufficio"),    # Retecasa
+    ("business-asset", "Attività locale in Vicenza", "locale commerciale"),   # iad
     ("Capannone", "", None),
     ("Box", "", None),
     ("Appartamento", "Appartamento sopra negozio", None),
@@ -171,7 +174,10 @@ def test_idealista_scrive_il_genere_nell_indirizzo():
     l = Listing(source="idealista", source_id="1", prezzo=90000, mq=300, titolo="Ottima posizione", tipologia=None,
                 indirizzo="Capannone in Via Pitagora s.n.c, San Martino Buon Albergo")
     assert valida(l, CFG) == (False, "tipologia capannone (dal titolo)")
+    l.tipologia = "premise"
+    assert valida(l, CFG)[1] == "tipologia capannone (dal titolo)"
     l.indirizzo = "Locale in Via Cavour, 23, Castel d'Azzano"
     assert valida(l, CFG) == (False, "commerciale: locale commerciale")
+    l.tipologia = None
     l.indirizzo = "Villa in Via Roma, Verona"
     assert valida(l, CFG)[0]
