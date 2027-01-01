@@ -387,6 +387,7 @@ def _esegui(a, cfg, log):
         print(f"annunci attivi valutati: {len(att)}; zona da verificare: {int(att['zona_dubbia'].sum()) if len(att) else 0}"
               f"; indirizzo dell'agenzia: {int(att['indirizzo_agenzia'].sum()) if len(att) else 0}")
         _comuni_fuori(att, st, cfg)
+        _controllo_non_case(st, cfg)
         _controllo_nuda(st)
         for uid in a.uid:
             r = st.conn.execute("SELECT * FROM annunci WHERE uid = ?", (uid,)).fetchone()
@@ -434,6 +435,32 @@ def _comuni_fuori(att, st, cfg) -> None:
                      if (c := comune_fuori(t, fuori))]
             estratto = re.sub(r"\d{4,}", "#", re.sub(r"\s+", " ", pezzi[0] if pezzi else "(titolo o indirizzo)"))
             print(f"  comune non seguito | {r['uid']} | {f} | {r['url']} | ...{estratto}...")
+
+
+def _controllo_non_case(st, cfg) -> None:
+    """Nel log: annunci attivi che prima contavano come case e che il titolo dice essere altro."""
+    import re
+    from collections import Counter
+    from . import commerciali
+    attivi = st.listings()
+    tipi, esempi, sospetti = Counter(), [], []
+    for l in attivi:
+        tip = l.tipologia or ""
+        if commerciali.titolo_escluso(l) or commerciali._titolo_locale(l):
+            motivo = commerciali.titolo_escluso(l) or commerciali.tipo_commerciale(l, cfg)
+            tipi[(l.source, tip, motivo)] += 1
+            esempi.append(f"{l.uid} | {tip} | {l.titolo}")
+        elif commerciali.tipo_commerciale(l, cfg) is None and re.search(
+                r"capannon|\blocal[ei]\b(?! caldaia)|negozi|\bbar\b|tabacch|ristorant|licenz|avviament|albergh|hotel|uffici",
+                l.titolo or "", re.I):
+            sospetti.append(f"{l.uid} | {tip} | {l.titolo}")
+    print(f"\ntitolo non di casa: {sum(tipi.values())}")
+    for k, n in tipi.most_common():
+        print(f"  {n:4d} {k}")
+    for titolo, righe in (("riconosciuti", esempi), ("restano come case o già scartati, da guardare", sospetti)):
+        print(f"{titolo}: {len(righe)}")
+        for r in righe[:150]:
+            print("   ", r[:170])
 
 
 def _controllo_nuda(st) -> None:

@@ -146,3 +146,22 @@ def test_stima_costo_con_negozi(tmp_path):
     assert dopo["idealista"].annunci > prima["idealista"].annunci and dopo["idealista"].commerciali
     assert dopo["idealista"].massimo == prima["idealista"].massimo * 3
     assert "negozi e uffici" in testo(list(dopo.values()))
+
+
+@pytest.mark.parametrize("tipologia,titolo,motivo", [
+    # visti tra le case il 1/1/2027: la tipologia manca o è sbagliata, il titolo no
+    (None, "Capannone in Via Pitagora s.n.c, San Martino Buon Albergo", "tipologia capannone (dal titolo)"),
+    ("Casa indipendente", "Capannone in Via Villa, Villafranca di Verona", "tipologia capannone (dal titolo)"),
+    (None, "Locale in Via Cavour, 23, Villafranca di Verona", "commerciale: locale commerciale"),
+    (None, "Negozio in Via Roma, Villafranca di Verona", "commerciale: negozio"),
+    (None, "Bar / Tabacchi", "solo attività, senza immobile"),
+    (None, "Ristorante mura e licenze avviamento", "commerciale: locale commerciale"),
+    # case: restano
+    (None, "Casa con capannone in Via Roma", None),
+    (None, "Ristorante con appartamento in vendita", None),
+    (None, "Locale caldaia, box e trilocale", None),
+    ("Trilocale", "Trilocale in Via del Capannone, Verona", None),
+    (None, "Villa in Via Locale, Verona", None),
+])
+def test_il_titolo_dice_che_non_e_una_casa(tipologia, titolo, motivo):
+    assert valida(L(tipologia=tipologia, titolo=titolo), CFG) == (motivo is None, motivo)
