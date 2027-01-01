@@ -28,7 +28,7 @@ zone = carica_zone(cfg)
 riassegna_zone(st, zone, cfg)
 df = prepara(st, cfg, [], zone)
 df = df[df["attivo"] == 1]
-d = df.to_dict("records")
+d = [{k: (None if isinstance(v, float) and v != v else v) for k, v in r.items()} for r in df.to_dict("records")]
 print("annunci attivi senza doppioni:", len(d))
 
 
