@@ -39,6 +39,8 @@ export interface Annuncio {
   occasione: boolean;
   giorni_online: number | null;
   ribasso_pct: number | null;
+  /** quante volte il prezzo è sceso (migrazione 011); assente nei dati vecchi */
+  n_ribassi?: number | null;
   prezzo_iniziale: number | null;
   first_seen: string | null;
   last_seen: string | null;

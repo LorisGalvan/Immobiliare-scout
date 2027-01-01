@@ -77,6 +77,8 @@ alter table public.annunci add column if not exists indizi_conversione jsonb def
 alter table public.annunci add column if not exists costo_conversione numeric;
 alter table public.annunci add column if not exists margine_stimato numeric;
 alter table public.annunci add column if not exists margine_pct numeric;
+-- quante volte il prezzo è sceso (migrazione 011)
+alter table public.annunci add column if not exists n_ribassi int;
 create index if not exists annunci_terr_idx on public.annunci (territorio, attivo);
 create index if not exists annunci_zona_idx on public.annunci (territorio, microzona);
 

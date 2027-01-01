@@ -127,3 +127,22 @@ def test_upsert_separa_righe_con_colonne_diverse(monkeypatch):
     negozi = [{"uid": f"n{i}", "prezzo": 1, "costo_conversione": 5} for i in range(2)]
     sb.upsert("annunci", [case[0], negozi[0], case[1], negozi[1], case[2]], "uid")
     assert sorted(invii) == [2, 3]
+
+
+def test_conta_i_ribassi_ripetuti(tmp_path):
+    """n_ribassi: quante volte il prezzo è sceso; sceso e poi risalito (es. letto male) non conta."""
+    cfg = _cfg(tmp_path)
+    zone = MicrozoneSet.load(cfg["microzone"]["file"])
+    st = Storage(cfg["database"])
+    ann = _annunci(zone, random.Random(42))
+    ingest(cfg, st, ann, zone, "immobiliare", True)
+    due, risalito = ann[0].uid, ann[1].uid
+    for uid, prezzi in ((due, (1.2, 1.1)), (risalito, (1.0, 0.9))):
+        p = st.conn.execute("SELECT prezzo FROM annunci WHERE uid=?", (uid,)).fetchone()[0]
+        for giorno, k in zip(("2026-01-01", "2026-02-01"), prezzi):
+            st.conn.execute("INSERT INTO prezzi (uid, data, prezzo) VALUES (?,?,?)", (uid, giorno, p * k))
+        st.aggiorna_campi(uid, prezzo_iniziale=p * prezzi[0])
+    st.commit()
+    r = analizza_e_esporta(cfg, st, zone, alert=False)
+    n = {a["uid"]: a.get("n_ribassi") for a in costruisci_payload(cfg, st, r, zone, "x")["annunci"]}
+    assert (n[due], n[risalito]) == (2, 0)

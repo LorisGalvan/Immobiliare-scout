@@ -126,7 +126,7 @@ def prepara(storage: Storage, cfg: dict, aste: list | None = None, zone=None,
                             "contesto": (ctx.get(l.uid) or {}).get("contesto"),
                             "abitato": (ctx.get(l.uid) or {}).get("abitato")} for l in reps])
     meta = df.set_index("uid")[["first_seen", "last_seen", "attivo", "removed_at", "prezzo_iniziale",
-                                "n_prezzi", "pmin", "pmax"]]
+                                "n_prezzi", "pmin", "pmax", "n_ribassi"]]
     rep_df = rep_df.join(meta, on="uid")
     return rep_df
 
@@ -173,6 +173,8 @@ def analizza(df: pd.DataFrame, cfg: dict, omi: "OMI | None" = None) -> tuple[pd.
     df["giorni_online"] = df.apply(giorni, axis=1)
     df["ribasso_pct"] = np.where(df["prezzo_iniziale"].fillna(0) > df["prezzo"],
                                  (df["prezzo"] / df["prezzo_iniziale"] - 1) * 100, 0.0)
+    if "n_ribassi" in df.columns:      # un prezzo sceso e poi risalito (es. letto male) non è un ribasso
+        df["n_ribassi"] = np.where(df["ribasso_pct"] < 0, df["n_ribassi"].fillna(0).clip(lower=1), 0)
 
     if "indirizzo_agenzia" not in df.columns:
         df["indirizzo_agenzia"] = False

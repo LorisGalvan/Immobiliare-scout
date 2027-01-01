@@ -31,6 +31,8 @@ COL_ANNUNCI = ["uid", "source", "url", "titolo", "descrizione", "prezzo", "mq", 
 # colonne della migrazione 003 (aste): se il database non le ha ancora, si pubblica senza
 # colonna della migrazione 006 (comune dell'annuncio, per il menu dei comuni del sito): se manca si pubblica senza
 COL_NUOVE = ["comune"]
+# quante volte il prezzo è sceso (migrazione 011): se manca si pubblica senza
+COL_RIBASSI = ["n_ribassi"]
 COL_ASTE = ["tipo_vendita", "indizi_vendita", "prezzo_base", "offerta_minima", "data_asta",
             "scostamento_minima_pct", "valore_mercato", "diritto", "occupazione"]
 # negozi/uffici da trasformare in casa (migrazione 008): stessa tabella annunci, tipo_vendita "commerciale"
@@ -96,7 +98,7 @@ def righe(df: pd.DataFrame, cols: list[str], extra: dict) -> list[dict]:
 def costruisci_payload(cfg, storage, risultato: dict, zone, run_id: str) -> dict:
     terr = cfg["territorio"]["nome"]
     df, med, fraz = risultato["df"], risultato["med"], risultato["fraz"]
-    ann = righe(df, COL_ANNUNCI + COL_NUOVE + COL_ASTE, {"territorio": terr, "run_id": run_id})
+    ann = righe(df, COL_ANNUNCI + COL_NUOVE + COL_RIBASSI + COL_ASTE, {"territorio": terr, "run_id": run_id})
     for a in ann:
         a["tipo_vendita"] = a.get("tipo_vendita") or "compravendita"
     aste = risultato.get("aste")
@@ -219,7 +221,7 @@ def credenziali(cfg) -> tuple[str | None, str | None]:
 
 def _pubblica_annunci(sb: "Supabase", p: dict) -> None:
     """Upsert degli annunci; se al database mancano le colonne di una migrazione, si pubblica senza."""
-    for _ in range(4):
+    for _ in range(5):
         try:
             sb.upsert("annunci", p["annunci"], "uid")
             return
@@ -229,6 +231,10 @@ def _pubblica_annunci(sb: "Supabase", p: dict) -> None:
                 log.warning("Il database del sito non ha ancora le colonne dei negozi/uffici "
                             "(supabase/migrazione_008_commerciali.sql): li pubblico senza stima del cambio d'uso.")
                 p["annunci"] = [{k: v for k, v in a.items() if k not in COL_COMM} for a in p["annunci"]]
+            elif any(c in msg for c in COL_RIBASSI):
+                log.warning("Il database del sito non ha ancora la colonna n_ribassi "
+                            "(supabase/migrazione_011_ribassi.sql): pubblico senza.")
+                p["annunci"] = [{k: v for k, v in a.items() if k not in COL_RIBASSI} for a in p["annunci"]]
             elif any(c in msg for c in COL_NUOVE):
                 log.warning("Il database del sito non ha ancora la colonna 'comune' degli annunci "
                             "(supabase/migrazione_006_comune.sql): il sito ricava il comune dalla microzona.")

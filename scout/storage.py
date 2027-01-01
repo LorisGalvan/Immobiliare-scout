@@ -188,6 +188,10 @@ class Storage:
         storia = pd.read_sql_query("SELECT uid, COUNT(*) n_prezzi, MIN(prezzo) pmin, MAX(prezzo) pmax FROM prezzi GROUP BY uid",
                                    self.conn)
         df = df.merge(storia, on="uid", how="left")
+        ribassi = pd.read_sql_query(
+            "SELECT uid, SUM(prezzo < prima) n_ribassi FROM (SELECT uid, prezzo, LAG(prezzo) OVER "
+            "(PARTITION BY uid ORDER BY data) prima FROM prezzi) GROUP BY uid", self.conn)
+        df = df.merge(ribassi, on="uid", how="left")
         df["ascensore"] = df["ascensore"].map({1: True, 0: False})
         df["privato"] = df["privato"].map({1: True, 0: False})
         return df
