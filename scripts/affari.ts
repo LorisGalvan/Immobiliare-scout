@@ -15,8 +15,22 @@ import { uidScartati } from "../web/src/lib/valutazioni.ts";
 import type { Annuncio, Valutazione } from "../web/src/lib/types.ts";
 
 const SOGLIA = -15;
-/** Sotto questo sconto di solito è un errore o una casa non confrontabile: nel report non si propone. */
-export const SCONTO_SOSPETTO = -50;
+/** Oltre questo sconto di solito è un errore o una casa non confrontabile: nel report non si propone. */
+export const SCONTO_SOSPETTO = -40;
+/** Il report propone solo annunci riletti da poco: quelli dei portali fuori dal giro gratuito possono non esserci più. */
+const GIORNI_MAX = 4;
+const MQ_MAX = 250;
+// Provato sui dati veri il 1/1/2027: senza questi filtri in testa c'erano capannoni, bar, rustici e ville da 600 mq.
+const NON_CASA = /capannon|\blocale\b|negozi|\bbar\b|tabacch|ristorant|licenz|avviament|laborator|magazzin|uffici|albergh|hotel|terren|rustic|cascin|casale|fienil|al grezzo|palazz(?:o|ina)\b|\bstabile\b|\basta\b/i;
+const DATI_DUBBI = /mq nel testo diversi|senza coordinate|a reddito|affittat|usufrutto|rent to buy|in campagna/i;
+
+/** Casa confrontabile, con dati affidabili e vista online da poco: si può proporre senza controllarla a mano. */
+export function proponibile(a: Annuncio, oggi = new Date()): boolean {
+  const visto = a.last_seen ? (oggi.getTime() - new Date(a.last_seen.slice(0, 10) + "T00:00:00Z").getTime()) / 86_400_000 : Infinity;
+  return visto <= GIORNI_MAX && a.mq <= MQ_MAX && !NON_CASA.test(`${a.titolo ?? ""} ${a.indirizzo ?? ""} ${a.url}`) &&
+    !(a.flags ?? []).some((f) => DATI_DUBBI.test(f)) &&
+    pianoAltoSenzaAscensore(a) == null;       // lo sconto sarebbe solo apparente
+}
 const INIZIO = "AFFARI-CIFRATI:";
 
 export interface Affare {
@@ -29,8 +43,7 @@ export interface Affare {
 export function scegli(annunci: Annuncio[], esclusi: Set<string>, quanti = 10, oggi = new Date()): Affare[] {
   return annunci
     .filter((a) => a.attivo && (a.tipo_vendita ?? "compravendita") === "compravendita" && a.scostamento_pct != null &&
-      a.scostamento_pct <= SOGLIA && a.scostamento_pct > SCONTO_SOSPETTO && !esclusi.has(a.uid) &&
-      pianoAltoSenzaAscensore(a) == null)       // lo sconto sarebbe solo apparente
+      a.scostamento_pct <= SOGLIA && a.scostamento_pct > SCONTO_SOSPETTO && !esclusi.has(a.uid) && proponibile(a, oggi))
     .map((a) => ({ a, v: ordineAffare(a, oggi) }))
     .sort((x, y) => x.v - y.v)
     .slice(0, quanti)
@@ -96,7 +109,7 @@ async function main() {
   const affari = scegli(annunci, esclusi, Number(process.env.QUANTI) || 10);
   const conta = (n: number) => annunci.filter((a) => punti(segnali(a)) >= n).length;
   console.log(`occasioni attive ${annunci.length}; con un segnale di trattabilità ${conta(1)}, forti ${conta(5)}; ` +
-    `sconto oltre il ${-SCONTO_SOSPETTO}% ${annunci.filter((a) => a.scostamento_pct! <= SCONTO_SOSPETTO).length}; scelti ${affari.length}`);
+    `sconto oltre il ${-SCONTO_SOSPETTO}% ${annunci.filter((a) => a.scostamento_pct! <= SCONTO_SOSPETTO).length}; proponibili ${annunci.filter((a) => a.scostamento_pct! > SCONTO_SOSPETTO && proponibile(a)).length}; scelti ${affari.length}`);
   console.log(cifra({ generato: new Date().toISOString(), affari }, readFileSync(new URL("../data/affari/chiave_pubblica.pem", import.meta.url), "utf8")));
 }
 
