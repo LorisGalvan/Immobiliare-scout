@@ -244,6 +244,8 @@ def comune_fuori(testo: str, fuori: list[tuple[str, re.Pattern]]) -> tuple[str, 
         for m in rx.finditer(testo):
             prima = testo[max(0, m.start() - 70):m.start()]
             frase = _FINE_FRASE.split(prima)[-1]
+            if re.search(r",\s*$", prima) and re.match(r"\s*,", testo[m.end():]):
+                continue                            # un nome in mezzo a un elenco di comuni
             if _NOME_DI.search(prima[-30:]) or _VICINO.search(frase) or _AGENZIA_DAVANTI.search(prima) \
                     or _PER.search(prima) or _ELENCO.search(frase) \
                     or _DI.search(prima) and not _DI_LUOGO.search(prima) or recapito(testo, m.start(), m.end()):

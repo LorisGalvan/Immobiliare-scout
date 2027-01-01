@@ -154,6 +154,7 @@ def test_zona_scritta_dal_portale_non_conta():
     ("Dalla terrazza lo sguardo spazia sul Castello di Illasi e sui vigneti. Casa nella splendida Val d'Illasi.", None),
     ("Bagno in marmo rosa di Asiago.", None),
     ("L'agenzia opera sui comuni di Vicenza, Trissino, Brogliano, Arzignano, Sovizzo.", None),
+    ("Opera sui comuni di Creazzo, Altavilla V. na, Costabissara, Brendola, Montebello Vicentino, Sarego.", None),
     ("A cinque minuti da Mozzecane, villa a schiera.", None),
     ("Comoda la strada per Mozzecane.", None),
     ("Appartamento in via Mozzecane 3.", None),
