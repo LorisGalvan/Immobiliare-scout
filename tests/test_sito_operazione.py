@@ -92,7 +92,7 @@ def test_trattabilita():
     node = _node_con_typescript()
     if not node:
         pytest.skip("serve Node 22.6 o più recente")
-    for nome in ("trattabilita.test.ts",):
+    for nome in ("trattabilita.test.ts", "affari.test.ts"):
         r = subprocess.run([node, "--experimental-strip-types", "--no-warnings", "--test", str(TEST.parent / nome)],
                            capture_output=True, text=True, cwd=TEST.parents[2])
         assert r.returncode == 0, r.stdout[-4000:] + r.stderr[-2000:]
