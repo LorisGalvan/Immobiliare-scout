@@ -22,18 +22,41 @@ _VIA_RE = re.compile(rf"\b({_PREFISSI}\s+{_NOME})(?=\s*[,.;:\n(]|\s+(?:a|in|di|z
                      re.IGNORECASE)
 
 
+# dove sta l'agenzia, non la casa: "Agenzia di Castel d'Azzano - Via P. Mascagni, 102", "www.... - Via Donizetti 3 - Tel"
+_RECAPITO_PRIMA = re.compile(
+    r"\b(?:agenzi[ae]|agenti|studio\s+immobiliare|affiliato|filiale|(?:nostr[aoie]|la)\s+(?:sede|uffici?o?)|negozio\s+vendite"
+    r"|uffici[o]?\s+vendite|s\.?r\.?l|e-?mail|tel|cell|telefon\w+|contatt\w+|chiam\w+|vieni\s+a\s+trovarci"
+    r"|(?:ti|vi)\s+aspettiamo)\b|www\.|@", re.I)
+_RECAPITO_DOPO = re.compile(r"^[^\n]{0,40}?(?:\b(?:tel|cell|whatsapp|e-?mail|contattare)\b|www\.|@)", re.I)
+# parole che riportano il discorso sulla casa: "l'agenzia X propone in via Mameli 12"
+_CASA = re.compile(r"\b(?:propon\w*|vend(?:e|iamo|esi)|present\w+|offr\w+|disponibil\w+|appartament\w+|attic\w+|\w*local[ei]|vill\w+"
+                   r"|cas[ae]|rustic\w+|immobil[ei]|palazzin\w+|residenz[ae]|unit[aà]|porzion\w+|situat[oi]|ubicat[oi])\b", re.I)
+# "al piano interrato garage", "in una strada riservata", "nel corso degli anni", "una piazza e mezza": non sono vie
+_NON_VIA = re.compile(r"^(?:interrato\s+(?!dell)|corso\s+(?:d['’]opera|degli\s+anni|del\s+tempo|di\s+(?:costruzione|ristrutturazione))\b"
+                      r"|piazza\s+e\s+mezza|\S+\s+(?:e|ed|è|di\s+fronte|chius[ao]|privat[ao]|riservat[ao]|tranquill[ao]|alberat[ao]"
+                      r"|intern[ao]|residenzial[ei]|senza|principal[ei]|poco|molto|silenzios[ao])\b)", re.I)
+
+
+def recapito(testo: str, inizio: int, fine: int) -> bool:
+    """La via in ``testo[inizio:fine]`` è quella dell'agenzia (recapiti, sede), non quella della casa?"""
+    prima = testo[max(0, inizio - 90):inizio]
+    casa = [m.end() for m in _CASA.finditer(prima)]
+    sede = [m.end() for m in _RECAPITO_PRIMA.finditer(prima)]
+    if sede and (not casa or sede[-1] > casa[-1]):
+        return True
+    return not casa and inizio > 300 and bool(_RECAPITO_DOPO.match(testo[fine:fine + 60]))
+
+
 def estrai_indirizzo(testo: str) -> str | None:
-    """Prova a trovare 'via X 12' nel titolo/descrizione di un annuncio."""
+    """Prova a trovare 'via X 12' nel titolo/descrizione di un annuncio (non la via dell'agenzia)."""
     if not testo:
         return None
-    m = _VIA_NUM_RE.search(testo)
-    if m:
-        return re.sub(r"\s+", " ", f"{m.group(1)} {m.group(2)}").strip(" .")
-    m = _VIA_RE.search(testo)
-    if not m:
-        return None
-    via = re.sub(r"\s+", " ", m.group(1)).strip(" .")
-    return via if len(via.split()) >= 2 else None
+    for regola in (_VIA_NUM_RE, _VIA_RE):
+        for m in regola.finditer(testo):
+            via = re.sub(r"\s+", " ", " ".join(g for g in m.groups() if g)).strip(" .")
+            if len(via.split()) >= 2 and not _NON_VIA.match(via) and not recapito(testo, m.start(), m.end()):
+                return via
+    return None
 
 
 class Geocoder:

@@ -5,7 +5,7 @@ punto in centro città, oppure le coordinate sono sbagliate. Esempio vero: un ap
 Michele Extra messo in Centro storico. Così la mediana €/mq del centro si abbassa e l'annuncio
 sembra un affare che non è.
 
-Due controlli:
+Tre controlli:
 
 1. **Luogo scritto nell'annuncio** (titolo, indirizzo, descrizione): se l'annuncio dice che
    l'immobile è a San Michele Extra (o a Borgo Roma, a Lugagnano, a San Giovanni Lupatoto…) e la
@@ -23,6 +23,11 @@ Due controlli:
    civico, tutti nello stesso identico punto. È il centro del comune (o della via) dove il portale
    mette gli annunci senza indirizzo, non la posizione vera.
 
+3. **Comune che non seguiamo** (``comuni_fuori``): l'annuncio dice che la casa è in un altro comune della
+   provincia (``data/comuni_province.json``), ma il portale l'ha messa in uno dei nostri. Esempio vero: una
+   villa a Mozzecane pubblicata sotto Villafranca. Vale anche se c'è il numero civico, perché la via si cerca
+   nel comune sbagliato, e anche se lo dice solo il doppione di un altro portale.
+
 Gli annunci segnalati restano sul sito con un avviso, ma non entrano nella valutazione della
 microzona (niente mediane, scostamento, occasione, frazionabili) finché la zona non è corretta.
 Correzione a mano: ``controllo_zona.correzioni`` (uid -> microzona giusta); falsi allarmi:
@@ -30,6 +35,7 @@ Correzione a mano: ``controllo_zona.correzioni`` (uid -> microzona giusta); fals
 """
 from __future__ import annotations
 
+import json
 import logging
 import re
 import unicodedata
@@ -39,7 +45,9 @@ from dataclasses import dataclass
 from shapely.geometry import Point
 from shapely.ops import unary_union
 
+from .config import ROOT
 from .doppioni import distanza_m, via_civico
+from .geo.geocode import recapito
 from .geo.microzones import MicrozoneSet
 from .indirizzo_agenzia import nome_agenzia
 from .models import Listing
@@ -196,6 +204,57 @@ def citazioni(testo: str, luogo: Luogo) -> int:
     return n
 
 
+# nomi di comuni che sono anche parole comuni, laghi, vini o frazioni nostre: serve "comune di" davanti
+_COMUNI_AMBIGUI = {"Garda", "Terrazzo", "Nove", "Malo", "Soave", "Laghi", "Palù", "Rosà", "Posina", "Pedemonte", "Pianezze",
+                   "Foza", "Nanto", "Belfiore"}
+_AGENZIA_DAVANTI = re.compile(r"\b(?:agenzia|studio|affiliato|filiale|sede|uffici?o?|tecnocasa|tempocasa|tecnorete|gabetti"
+                              r"|iconacasa|re/?max|grimaldi|immobiliare)\s+(?:[\w&'.]+\s+){0,2}(?:di\s+|a\s+|-\s*)?$", re.I)
+_PER = re.compile(r"\b(?:per|da|dal|e|o)\s+$", re.I)       # "strada per Mozzecane", "Villafranca e Mozzecane"
+# "di Mozzecane" dice dov'è la casa solo dopo comune/centro/frazione o un posto ("a Campagnola di Zevio"), non in
+# "castello di Illasi", "marmo rosa di Asiago", "Bortolo Montemezzi di Vigasio"
+_DI = re.compile(r"\b(?:di\s+|d['’]\s?)$", re.I)
+_DI_LUOGO = re.compile(r"\b(?:comune|centro(?:\s+storico)?|cuore|paese|frazione|localit[aà]|territorio|zona|campagn[ae]|piazza)\s+di\s+$"
+                       r"|\b(?:[Aa]|[Ii]n|[Ll]oc\.|[Ll]ocalit[aà]|[Ff]razione)\s+[A-ZÀ-Ù][\w'’]+(?:\s+[A-ZÀ-Ù][\w'’]+)?\s+di\s+$")
+_ELENCO = re.compile(r"\bcomuni\b", re.I)             # "l'agenzia opera sui comuni di Vicenza, Trissino, Arzignano..."
+
+
+def comuni_fuori(cfg: dict) -> list[tuple[str, re.Pattern]]:
+    """Comuni delle nostre province che il bot non segue: (nome, come si scrive, con la maiuscola)."""
+    from .territori import norm, tutti_i_comuni
+    try:
+        province = json.loads((ROOT / "data" / "comuni_province.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    seguiti = {norm(c) for c in tutti_i_comuni(cfg)}
+    out = []
+    for nome in (n for nn in province.values() for n in nn):
+        if norm(nome) in seguiti:
+            continue
+        rx = rf"\b(?:{_regex_nome(nome)}|{_regex_nome(nome.upper())})\b"
+        if nome in _COMUNI_AMBIGUI:
+            rx = r"(?<=[Cc]omune di )" + rx
+        out.append((nome, re.compile(rx)))
+    return out
+
+
+def comune_fuori(testo: str, fuori: list[tuple[str, re.Pattern]]) -> tuple[str, int] | None:
+    """(comune non seguito, posizione nel testo) se il testo dice che la casa è lì."""
+    testo = testo or ""
+    for nome, rx in fuori:
+        for m in rx.finditer(testo):
+            prima = testo[max(0, m.start() - 70):m.start()]
+            frase = _FINE_FRASE.split(prima)[-1]
+            if re.search(r"(?:,\s*[A-ZÀ-Ù][^,.;:\d]{2,30}){2},\s*$", prima) \
+                    or re.search(r",\s*$", prima) and re.match(r"\s*,", testo[m.end():]):
+                continue                            # un nome in mezzo a un elenco di comuni
+            if _NOME_DI.search(prima[-30:]) or _VICINO.search(frase) or _AGENZIA_DAVANTI.search(prima) \
+                    or _PER.search(prima) or _ELENCO.search(frase) \
+                    or _DI.search(prima) and not _DI_LUOGO.search(prima) or recapito(testo, m.start(), m.end()):
+                continue
+            return nome, m.start()
+    return None
+
+
 def _km(m: float) -> str:
     return f"{m / 1000:.1f} km".replace(".", ",") if m >= 1000 else f"{m:.0f} m"
 
@@ -220,16 +279,24 @@ def ha_civico(l: Listing) -> bool:
     return bool(via_civico(l.indirizzo)[1] or _CIVICO_TITOLO.search(l.titolo or ""))
 
 
+def _testo(l: Listing) -> str:
+    # Immobiliare e Idealista aggiungono a titolo e indirizzo il nome di una loro zona larga
+    # ("Chievo" anche per via Gardesane, "Borgo Roma" fino a Cadidavid): conta solo la descrizione
+    if l.source.startswith(_ZONE_DEL_PORTALE):
+        return l.descrizione or ""
+    return f"{l.titolo or ''}. {l.indirizzo or ''}. {l.descrizione or ''}"
+
+
+def _link_doppioni(l: Listing) -> list[str]:
+    """Dalle righe "fonte: url (inserzionista, prezzo€)" di ``doppioni.descrivi``."""
+    return [m.group(0) for d in l.doppioni or [] if (m := re.search(r"https?://\S+", str(d)))]
+
+
 def _luogo_nel_testo(l: Listing, posti: list[Luogo], forma_zona, principale: bool,
                      citta: str | None = None) -> str | None:
     """Si confronta il luogo con la MICROZONA assegnata, non col punto preciso: se la microzona
     tocca il luogo citato (es. una zona grande che contiene Montorio) la valutazione è giusta."""
-    # Immobiliare e Idealista aggiungono a titolo e indirizzo il nome di una loro zona larga
-    # ("Chievo" anche per via Gardesane, "Borgo Roma" fino a Cadidavid): conta solo la descrizione
-    if l.source.startswith(_ZONE_DEL_PORTALE):
-        testo = l.descrizione or ""
-    else:
-        testo = f"{l.titolo or ''}. {l.indirizzo or ''}. {l.descrizione or ''}"
+    testo = _testo(l)
     citati = []
     for luogo in posti:
         if luogo.solo_principale and not principale or citta and luogo.citta and luogo.citta != citta:
@@ -271,8 +338,10 @@ def _punti_generici(listings: list[Listing], cfg: dict) -> dict[str, str]:
     return trovati
 
 
-def controlla(listings: list[Listing], zone: MicrozoneSet | None, cfg: dict) -> dict[str, str]:
+def controlla(listings: list[Listing], zone: MicrozoneSet | None, cfg: dict,
+              testi: dict[str, str] | None = None) -> dict[str, str]:
     """Segna (flag ``zona da verificare: …``) gli annunci la cui posizione non torna.
+    ``testi``: descrizioni di tutti gli annunci per link, per leggere anche quelle dei doppioni.
     Applica prima le correzioni a mano. Restituisce {uid: motivo}."""
     c = cfg.get("controllo_zona", {}) or {}
     if not c.get("attivo", True):
@@ -302,6 +371,16 @@ def controlla(listings: list[Listing], zone: MicrozoneSet | None, cfg: dict) -> 
                                        citta_zona.get(l.microzona))
             if motivo:
                 trovati[l.uid] = motivo
+    fuori = comuni_fuori(cfg)
+    for l in listings:
+        if l.uid in ignora or l.source == "pvp":
+            continue
+        altri = [(testi or {}).get(u) or "" for u in _link_doppioni(l)]
+        for testo in [_testo(l), *altri]:
+            if trovato := comune_fuori(testo, fuori):
+                trovati[l.uid] = f"l'annuncio dice {trovato[0]}, un comune che non seguiamo" + \
+                    (f", ma è pubblicato in {l.microzona}" if l.microzona else "")
+                break
     for uid, motivo in _punti_generici([l for l in listings if l.uid not in ignora], cfg).items():
         trovati.setdefault(uid, motivo)
 

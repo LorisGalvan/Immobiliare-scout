@@ -384,6 +384,7 @@ controllo_zona:
     Arcugnano: [Torri di Arcugnano, Lapio, Fimon]
   # Quartieri e frazioni di Verona che non danno il nome a una microzona: centro indicativo e raggio.
   # Si segnala solo se la microzona assegnata non arriva nemmeno dentro il cerchio.
+  # microzona: il quartiere sta tutto lì dentro, quindi un annuncio senza posizione che lo nomina la prende.
   luoghi:
     - {nome: Borgo Roma, lat: 45.4100, lon: 10.9930, raggio_m: 2000}
     - {nome: Golosine, lat: 45.4215, lon: 10.9590, raggio_m: 1500}
@@ -391,11 +392,13 @@ controllo_zona:
     - {nome: Palazzina, lat: 45.4010, lon: 11.0080, raggio_m: 1500, serve_zona: true}
     - {nome: Porto San Pancrazio, alias: [San Pancrazio], lat: 45.4280, lon: 11.0230, raggio_m: 1300}
     - {nome: Madonna di Campagna, lat: 45.4320, lon: 11.0560, raggio_m: 1300}
-    - {nome: Montorio, lat: 45.4580, lon: 11.0650, raggio_m: 1800}
+    - {nome: Montorio, lat: 45.4580, lon: 11.0650, raggio_m: 1800, microzona: Nord-Est m2}
     - {nome: Poiano, lat: 45.4700, lon: 11.0310, raggio_m: 1500}
     - {nome: Quinto di Valpantena, lat: 45.4880, lon: 11.0420, raggio_m: 1800}
-    - {nome: Avesa, lat: 45.4710, lon: 10.9950, raggio_m: 1500}
-    - {nome: Quinzano, lat: 45.4660, lon: 10.9760, raggio_m: 1500}
+    - {nome: Avesa, lat: 45.4710, lon: 10.9950, raggio_m: 1500, microzona: Nord-Ovest m1}
+    - {nome: Quinzano, lat: 45.4660, lon: 10.9760, raggio_m: 1500, microzona: Nord-Ovest m1}
+    - {nome: Santa Maria in Stelle, lat: 45.4955, lon: 11.0341, raggio_m: 1500, microzona: Nord-Est m2}
+    - {nome: Novaglie, lat: 45.4751, lon: 11.0389, raggio_m: 1500, microzona: Nord-Est m2}
     - {nome: Parona, lat: 45.4790, lon: 10.9480, raggio_m: 1800}
 
 # ---------------------------------------------------------------------

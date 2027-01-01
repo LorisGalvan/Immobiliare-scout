@@ -2,7 +2,9 @@
 import pytest
 
 from scout import zona_testo as Z
+from scout.cleaning import valida
 from scout.config import load_config
+from scout.geo.geocode import estrai_indirizzo
 from scout.models import Listing
 from scout.pipeline import carica_zone
 
@@ -111,3 +113,35 @@ def test_errore_nelle_vie_non_ferma_il_sito(cfg, monkeypatch, tmp_path):
     monkeypatch.setattr(P, "prepara", arrivato)
     with pytest.raises(Dopo):
         P.analizza_e_esporta(cfg, Storage(tmp_path / "a.sqlite"), None)
+
+
+@pytest.mark.parametrize("testo, zona, quartiere", [
+    ("Trilocale in Borgo Trieste, secondo piano.", "43 Borgo Trieste", None),
+    ("Zona Avesa: casa con giardino.", "Nord-Ovest m1", None),
+    ("Borgo Venezia, quadrilocale con garage.", None, "Borgo Venezia"),
+    ("A pochi passi da Borgo Venezia, bilocale.", None, None),
+])
+def test_quartieri_di_verona(cfg, zone, testo, zona, quartiere):
+    l = Listing(source="tempocasa", source_id="1", titolo="Appartamento", descrizione=testo, comune="Verona")
+    Z.assegna([l], zone, cfg)
+    assert l.microzona == zona
+    assert any(f.endswith(f": {quartiere}") for f in l.flags) == bool(quartiere)
+
+
+@pytest.mark.parametrize("testo, via", [
+    ("Trilocale. Per informazioni www.agenzia.it - Via Gaetano Donizetti 3 - 36100 Vicenza Tel 0444", None),
+    ("Chiamare lo studio immobiliare di Borgo Venezia in VIA ROSA MORANDO, 32/b", None),
+    ("L'agenzia Gabetti propone in via Mameli 12 un trilocale", "via Mameli 12"),
+    ("Agenzia di Verona, via Roma 1. Proponiamo appartamento in via Prato Santo 4", "via Prato Santo 4"),
+    ("Al piano interrato garage doppio. In una strada riservata, villa in via Dian 40", "via Dian 40"),
+])
+def test_via_della_casa_non_dell_agenzia(testo, via):
+    assert estrai_indirizzo(testo) == via
+
+
+def test_dove_di_un_altra_citta(cfg):
+    def dove(citta):
+        return Listing(source="dove", source_id="1", url=f"https://www.dove.it/vendita-case/{citta}/x/1", titolo="Trilocale",
+                       prezzo=150000, mq=80, comune="Castel d'Azzano")
+    assert valida(dove("sarnico"), cfg) == (False, "fuori dai comuni seguiti: Sarnico")
+    assert valida(dove("castel-d-azzano"), cfg)[0] and valida(dove("dossobuono"), cfg)[0]

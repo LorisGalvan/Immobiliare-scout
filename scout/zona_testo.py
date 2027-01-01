@@ -9,6 +9,9 @@ Bertilla", "Cavazzale: villetta..."). Senza zona l'annuncio non si confronta con
    quartiere o frazione del suo comune prende quella microzona (la più grande, se sono più d'una).
    Non contano le vicinanze ("a 5 minuti da...") né i nomi di vie e chiese: stesse regole di
    ``controllo_zona``. Il punto sulla mappa resta vuoto.
+   A Verona i quartieri sono quelli di ``controllo_zona`` (nomi delle microzone e ``luoghi`` in config): se il
+   quartiere ha una sola microzona l'annuncio la prende; se ne ha più d'una i prezzi cambiano troppo da una
+   all'altra, quindi la microzona resta vuota e l'avviso dice solo il quartiere.
 """
 from __future__ import annotations
 
@@ -16,7 +19,7 @@ import logging
 import re
 from collections import Counter, defaultdict
 
-from .controllo_zona import _PAROLE_COMUNI, _VICINO, Luogo, _piano, _regex_nome, citazioni
+from .controllo_zona import _PAROLE_COMUNI, _VICINO, QUARTIERI, Luogo, _piano, _regex_nome, citazioni
 from .geo.geocode import estrai_indirizzo
 from .geo.microzones import MicrozoneSet
 from .models import Listing
@@ -25,6 +28,7 @@ from .territori import norm, principale, provincia_di
 log = logging.getLogger(__name__)
 
 FLAG = "zona ricavata dal testo"
+FLAG_QUARTIERE = "quartiere scritto nell'annuncio"
 # parole comuni anche come nomi di frazioni: serve "zona/quartiere/località" davanti
 _SERVE_ZONA = _PAROLE_COMUNI | {"Torri", "Motta", "Olmo", "Crosara", "Pianezze", "Canova", "Settimo", "Fontana"}
 
@@ -51,7 +55,27 @@ def quartieri(zone: MicrozoneSet) -> dict[str, list[tuple[Luogo, str]]]:
     return out
 
 
-def dal_testo(l: Listing, posti: list[tuple[Luogo, str]]) -> tuple[str, str] | None:
+def quartieri_verona(zone: MicrozoneSet, cfg: dict) -> list[tuple[Luogo, str | None]]:
+    """[(quartiere, microzona)] del comune principale; microzona None se il quartiere ne ha più d'una."""
+    princ = principale(cfg)
+    nomi = {z.nome: _piano(z.nome) for z in zone.zone if norm(z.props.get("comune") or princ) == norm(princ)}
+    out: list[tuple[Luogo, str | None]] = []
+    for nome, rx, pezzi, serve in QUARTIERI:
+        zz = [z for z, n in nomi.items() if any(p in n for p in pezzi.split("|"))]
+        if zz:
+            out.append((Luogo(nome, re.compile(r"\b(?:" + rx + r")\b", re.I), None, 0, serve),
+                        zz[0] if len(zz) == 1 else None))
+    for x in (cfg.get("controllo_zona") or {}).get("luoghi") or []:
+        if norm(x.get("citta") or princ) != norm(princ):
+            continue
+        rx = "|".join(_regex_nome(n) for n in [x["nome"], *(x.get("alias") or [])])
+        zona = x.get("microzona")
+        out.append((Luogo(x["nome"], re.compile(r"\b(?:" + rx + r")\b", re.I), None, 0, bool(x.get("serve_zona"))),
+                    zona if zona in nomi else None))
+    return out
+
+
+def dal_testo(l: Listing, posti: list[tuple[Luogo, str | None]]) -> tuple[str, str | None] | None:
     """(quartiere, microzona) se titolo e indirizzo, o altrimenti la descrizione, ne nominano uno solo."""
     for testo in (f"{l.titolo or ''}. {l.indirizzo or ''}", l.descrizione or ""):
         trovati = [(q.nome, z) for q, z in posti if citazioni(testo, q)]
@@ -66,20 +90,27 @@ def assegna(listings: list[Listing], zone: MicrozoneSet | None, cfg: dict) -> in
     if zone is None or not len(zone) or not (cfg.get("controllo_zona") or {}).get("zona_dal_testo", True):
         return 0
     posti, princ = quartieri(zone), principale(cfg)
+    posti[norm(princ)] = quartieri_verona(zone, cfg) + posti.get(norm(princ), [])
     conta: Counter = Counter()
+    solo_quartiere: Counter = Counter()
     senza = 0
     for l in listings:
         if l.microzona:
             continue
         senza += 1
         trovata = dal_testo(l, posti.get(norm(l.comune or princ), []))
-        if trovata:
+        if trovata and not trovata[1]:
+            l.flags = sorted({*l.flags, f"{FLAG_QUARTIERE}: {trovata[0]}"})
+            solo_quartiere[trovata[0]] += 1
+        elif trovata:
             l.microzona = trovata[1]
             l.flags = sorted({*l.flags, f"{FLAG}: {trovata[0]}"})
             conta[(l.comune or princ, trovata[0])] += 1
     if senza:
         log.info("annunci senza zona: %d, zona ricavata dal testo per %d: %s", senza, sum(conta.values()),
                  ", ".join(f"{c} {q} {n}" for (c, q), n in conta.most_common(60)))
+    if solo_quartiere:
+        log.info("solo il quartiere (ha più microzone): %s", ", ".join(f"{q} {n}" for q, n in solo_quartiere.most_common()))
     return sum(conta.values())
 
 

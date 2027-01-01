@@ -118,7 +118,7 @@ def prepara(storage: Storage, cfg: dict, aste: list | None = None, zone=None,
     # (si controlla su attivi e rimossi insieme: gli annunci vecchi aiutano a riconoscere l'ufficio)
     sede = indirizzo_agenzia.controlla(reps, cfg)
     # doppio controllo della zona: luogo scritto nell'annuncio e punti generici (stesse regole)
-    dubbia = controllo_zona.controlla(reps, zone, cfg)
+    dubbia = controllo_zona.controlla(reps, zone, cfg, {l.url: l.descrizione for l in tenuti if l.url})
     # comuni vicini: centro / frazione / campagna (rustici e case isolate vanno nella campagna del comune)
     ctx = contesto_mod.applica(reps, zone)
     rep_df = pd.DataFrame([{**l.to_dict(), "flags": l.flags, "doppioni": l.doppioni,
