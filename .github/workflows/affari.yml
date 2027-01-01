@@ -8,8 +8,6 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
-  push:
-    branches: [claude/project-thread-eltj6p]
 
 permissions:
   contents: read
@@ -28,5 +26,4 @@ jobs:
         env:
           SCOUT_SUPABASE_URL: https://unpzkdkgnorvakiqllrb.supabase.co
           SCOUT_SUPABASE_SERVICE_KEY: ${{ secrets.SCOUT_SUPABASE_SERVICE_KEY }}
-          QUANTI: "40"
         run: node --experimental-strip-types --no-warnings scripts/affari.ts

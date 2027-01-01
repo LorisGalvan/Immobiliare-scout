@@ -22,7 +22,7 @@ const GIORNI_MAX = 4;
 const MQ_MAX = 250;
 // Provato sui dati veri il 1/1/2027: senza questi filtri in testa c'erano capannoni, bar, rustici e ville da 600 mq.
 const NON_CASA = /capannon|\blocale\b|negozi|\bbar\b|tabacch|ristorant|licenz|avviament|laborator|magazzin|uffici|albergh|hotel|terren|rustic|cascin|casale|fienil|al grezzo|palazz(?:o|ina)\b|\bstabile\b|\basta\b/i;
-const DATI_DUBBI = /mq nel testo diversi|senza coordinate|a reddito|affittat|usufrutto|rent to buy|in campagna/i;
+const DATI_DUBBI = /mq nel testo diversi|senza coordinate|posizione approssimativa|a reddito|affittat|usufrutto|rent to buy|in campagna/i;
 
 /** Casa confrontabile, con dati affidabili e vista online da poco: si può proporre senza controllarla a mano. */
 export function proponibile(a: Annuncio, oggi = new Date()): boolean {
