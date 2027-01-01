@@ -1,0 +1,36 @@
+# Temporaneo: prova "zona letta dalla descrizione". Legge l'archivio, non lo modifica e non pubblica nulla.
+name: prova zona (temporanea)
+on:
+  push:
+    branches: [claude/project-thread-kz206y]
+    paths: ["scripts/prova_zona/estrai.py", ".github/workflows/prova-zona.yml"]
+permissions:
+  contents: read
+jobs:
+  estrai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SCOUT_SUPABASE_URL: https://unpzkdkgnorvakiqllrb.supabase.co
+      SCOUT_ARCHIVIO_CLOUD: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -q -r requirements.txt
+      - name: C'è la chiave di Claude?
+        env:
+          K: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: if [ -n "$K" ]; then echo "chiave Claude presente"; else echo "chiave Claude assente"; fi
+      - name: Campione
+        env:
+          SCOUT_SUPABASE_SERVICE_KEY: ${{ secrets.SCOUT_SUPABASE_SERVICE_KEY }}
+        run: python scripts/prova_zona/estrai.py
+      - name: Testi cifrati
+        run: |
+          for f in ciechi verita; do
+            gzip -9 $f.json
+            openssl cms -encrypt -aes256 -binary -in $f.json.gz -outform PEM -out $f.pem scripts/prova_zona/cert.pem
+          done
+      - uses: actions/upload-artifact@v4
+        with: {name: prova-zona, path: "*.pem", retention-days: 1}
