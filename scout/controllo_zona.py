@@ -206,10 +206,16 @@ def citazioni(testo: str, luogo: Luogo) -> int:
 
 # nomi di comuni che sono anche parole comuni, laghi, vini o frazioni nostre: serve "comune di" davanti
 _COMUNI_AMBIGUI = {"Garda", "Terrazzo", "Nove", "Malo", "Soave", "Laghi", "Palù", "Rosà", "Posina", "Pedemonte", "Pianezze",
-                   "Foza", "Nanto"}
+                   "Foza", "Nanto", "Belfiore"}
 _AGENZIA_DAVANTI = re.compile(r"\b(?:agenzia|studio|affiliato|filiale|sede|uffici?o?|tecnocasa|tempocasa|tecnorete|gabetti"
                               r"|iconacasa|re/?max|grimaldi|immobiliare)\s+(?:[\w&'.]+\s+){0,2}(?:di\s+|a\s+|-\s*)?$", re.I)
 _PER = re.compile(r"\b(?:per|da|dal|e|o)\s+$", re.I)       # "strada per Mozzecane", "Villafranca e Mozzecane"
+# "di Mozzecane" dice dov'è la casa solo dopo comune/centro/frazione o un posto ("a Campagnola di Zevio"), non in
+# "castello di Illasi", "marmo rosa di Asiago", "Bortolo Montemezzi di Vigasio"
+_DI = re.compile(r"\b(?:di\s+|d['’]\s?)$", re.I)
+_DI_LUOGO = re.compile(r"\b(?:comune|centro(?:\s+storico)?|cuore|paese|frazione|localit[aà]|territorio|zona|campagn[ae]|piazza)\s+di\s+$"
+                       r"|\b(?:[Aa]|[Ii]n|[Ll]oc\.|[Ll]ocalit[aà]|[Ff]razione)\s+[A-ZÀ-Ù][\w'’]+(?:\s+[A-ZÀ-Ù][\w'’]+)?\s+di\s+$")
+_ELENCO = re.compile(r"\bcomuni\b", re.I)             # "l'agenzia opera sui comuni di Vicenza, Trissino, Arzignano..."
 
 
 def comuni_fuori(cfg: dict) -> list[tuple[str, re.Pattern]]:
@@ -239,7 +245,8 @@ def comune_fuori(testo: str, fuori: list[tuple[str, re.Pattern]]) -> tuple[str, 
             prima = testo[max(0, m.start() - 70):m.start()]
             frase = _FINE_FRASE.split(prima)[-1]
             if _NOME_DI.search(prima[-30:]) or _VICINO.search(frase) or _AGENZIA_DAVANTI.search(prima) \
-                    or _PER.search(prima) or recapito(testo, m.start(), m.end()):
+                    or _PER.search(prima) or _ELENCO.search(frase) \
+                    or _DI.search(prima) and not _DI_LUOGO.search(prima) or recapito(testo, m.start(), m.end()):
                 continue
             return nome, m.start()
     return None
