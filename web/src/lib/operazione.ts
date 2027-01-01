@@ -7,7 +7,10 @@
 // Per ognuno: ricavo, costi, investimento, margine netto, ROI e prezzo massimo d'offerta.
 //
 // I default dei costi sono quelli di config.yaml -> frazionamento (lavori 650 €/mq, tecnico 8%,
-// notaio+imposte 4%, provvigioni vendita 3%, perdita superficie 8%): se cambiano lì, aggiornali qui.
+// provvigioni vendita 3%, perdita superficie 8%): se cambiano lì, aggiornali qui.
+// Notaio, imposta di registro e home staging sono tarati sull'operazione reale di via Tombetta
+// (2022, 100 mq: lavori 29.783 € = 298 €/mq, notaio 4.200 + tasse fisse 580, registro 5.000, staging 3.500),
+// con i prezzi aggiornati di circa +20/25%.
 
 export interface VoceExtra { voce: string; importo: number }
 
@@ -17,13 +20,17 @@ export interface Parametri {
   // acquisto
   prezzo: number | null;            // prezzo d'acquisto (offerta)
   mq: number | null;                // superficie commerciale
-  imposte_pct: number;              // notaio + imposte di registro, sul prezzo
+  rendita_catastale: number | null; // se nota, l'imposta di registro si calcola da qui (come fa il notaio)
+  prima_casa: boolean;              // 2% invece del 9% sul valore catastale
+  imposte_pct: number;              // imposta di registro in % sul prezzo, se non sai la rendita
+  notaio: number;                   // notaio + tasse fisse (ipotecaria, catastale, bolli), a corpo
   agenzia_acquisto_pct: number;     // provvigione in acquisto (0 se privato)
   // ristrutturazione
   lavori_mq: number;                // €/mq su tutta la superficie
   extra: VoceExtra[];               // lavori a corpo (tetto, serramenti, ascensore...)
   tecnico_pct: number;              // progettista / direzione lavori, sul totale lavori
   imprevisti_pct: number;           // riserva sui lavori
+  home_staging: number;             // per ogni unità messa in vendita
   // rivendita
   eur_mq_intero: number | null;     // €/mq di vendita da ristrutturato, immobile intero
   vendita_pct: number;              // provvigioni in vendita
@@ -45,11 +52,13 @@ export interface Parametri {
 }
 
 export const DEFAULT = {
-  imposte_pct: 4,
+  imposte_pct: 6,
+  notaio: 5000,
   agenzia_acquisto_pct: 3,
   lavori_mq: 650,
   tecnico_pct: 8,
   imprevisti_pct: 10,
+  home_staging: 4000,
   vendita_pct: 3,
   mesi: 12,
   tasso_pct: 5,
@@ -74,9 +83,10 @@ export function parametriIniziali(a: {
   const n = a.n_unita && a.n_unita >= 2 ? a.n_unita : unitaSuggerite(mq);
   return {
     prezzo: a.prezzo ?? null, mq,
-    imposte_pct: DEFAULT.imposte_pct,
+    rendita_catastale: null, prima_casa: false, imposte_pct: DEFAULT.imposte_pct, notaio: DEFAULT.notaio,
     agenzia_acquisto_pct: a.privato ? 0 : DEFAULT.agenzia_acquisto_pct,
     lavori_mq: DEFAULT.lavori_mq, extra: [], tecnico_pct: DEFAULT.tecnico_pct, imprevisti_pct: DEFAULT.imprevisti_pct,
+    home_staging: DEFAULT.home_staging,
     eur_mq_intero: a.eur_mq_intero ?? null, vendita_pct: DEFAULT.vendita_pct,
     mesi: DEFAULT.mesi, tasso_pct: DEFAULT.tasso_pct, gestione_mese: DEFAULT.gestione_mese,
     tasse_pct: DEFAULT.tasse_pct, margine_obiettivo_pct: DEFAULT.margine_obiettivo_pct,
@@ -193,28 +203,45 @@ export interface Scenario {
 
 const somma = (v: Voce[]) => v.reduce((s, x) => s + x.importo, 0);
 
+/**
+ * Imposta di registro: con la rendita catastale è il 9% (prima casa 2%) del valore catastale
+ * (rendita × 126, prima casa × 115,5), minimo 1.000 €, più 100 € di ipotecaria e catastale fisse;
+ * senza rendita, una percentuale del prezzo.
+ */
+export function impostaRegistro(p: Pick<Parametri, "rendita_catastale" | "prima_casa" | "imposte_pct">, prezzo: number): number {
+  if (p.rendita_catastale != null && p.rendita_catastale > 0) {
+    const valore = p.rendita_catastale * (p.prima_casa ? 115.5 : 126);
+    return Math.max(1000, valore * (p.prima_casa ? 0.02 : 0.09)) + 100;
+  }
+  return prezzo * p.imposte_pct / 100;
+}
+
 /** Costi che dipendono dal prezzo d'acquisto P (e dal ricavo R per provvigioni). */
-function conto(p: Parametri, P: number, R: number, lavoriBase: number, extraFraz: Voce[]) {
+function conto(p: Parametri, P: number, R: number, lavoriBase: number, extraFraz: Voce[], nUnita: number) {
   const extra = p.extra.filter((e) => e.importo).reduce((s, e) => s + e.importo, 0);
   const lavori = lavoriBase + extra + somma(extraFraz.filter((v) => v.voce !== "Pratiche, SCIA, accatastamento, oneri"));
   const pratiche = somma(extraFraz.filter((v) => v.voce === "Pratiche, SCIA, accatastamento, oneri"));
   const tecnico = lavori * p.tecnico_pct / 100;
   const imprevisti = lavori * p.imprevisti_pct / 100;
-  const imposte = P * p.imposte_pct / 100;
+  const imposte = impostaRegistro(p, P);
+  const notaio = p.notaio;
+  const staging = nUnita * p.home_staging;
   const agenziaA = P * p.agenzia_acquisto_pct / 100;
   const agenziaV = R * p.vendita_pct / 100;
   const gestione = p.mesi * p.gestione_mese;
   // capitale fermo: acquisto per tutto il periodo, lavori in media per metà
-  const capitale = P + imposte + agenziaA + (lavori + tecnico + imprevisti + pratiche) / 2;
+  const capitale = P + imposte + notaio + agenziaA + (lavori + tecnico + imprevisti + pratiche) / 2;
   const denaro = capitale * (p.tasso_pct / 100) * (p.mesi / 12);
   const costi: Voce[] = [
-    { voce: "Notaio e imposte d'acquisto", importo: imposte },
+    { voce: "Imposta di registro", importo: imposte },
+    { voce: "Notaio e tasse fisse", importo: notaio },
     { voce: "Agenzia in acquisto", importo: agenziaA },
     { voce: `Ristrutturazione (${Math.round(p.lavori_mq)} €/mq)`, importo: lavoriBase },
     ...p.extra.filter((e) => e.importo).map((e) => ({ voce: e.voce || "Extra", importo: e.importo })),
     ...extraFraz,
     { voce: "Tecnico / direzione lavori", importo: tecnico },
     { voce: "Imprevisti", importo: imprevisti },
+    { voce: nUnita > 1 ? `Home staging (${nUnita} unità)` : "Home staging", importo: staging },
     { voce: "Agenzia in vendita", importo: agenziaV },
     { voce: `Gestione per ${p.mesi} mesi (IMU, utenze...)`, importo: gestione },
     { voce: "Costo del denaro", importo: denaro },
@@ -226,9 +253,9 @@ function conto(p: Parametri, P: number, R: number, lavoriBase: number, extraFraz
   return { costi, tot, investimento, tasse, margine };
 }
 
-function prezzoMassimo(p: Parametri, R: number, lavoriBase: number, extraFraz: Voce[]): number | null {
+function prezzoMassimo(p: Parametri, R: number, lavoriBase: number, extraFraz: Voce[], nU: number): number | null {
   const obiettivo = p.margine_obiettivo_pct / 100;
-  const ok = (P: number) => { const c = conto(p, P, R, lavoriBase, extraFraz); return c.margine >= obiettivo * c.investimento; };
+  const ok = (P: number) => { const c = conto(p, P, R, lavoriBase, extraFraz, nU); return c.margine >= obiettivo * c.investimento; };
   if (!ok(0)) return 0;
   let lo = 0, hi = R;
   for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (ok(m)) lo = m; else hi = m; }
@@ -238,16 +265,17 @@ function prezzoMassimo(p: Parametri, R: number, lavoriBase: number, extraFraz: V
 function chiudi(p: Parametri, nome: Scenario["nome"], dettaglio: Scenario["dettaglio_ricavo"], extraFraz: Voce[], mancano: string[]): Scenario {
   const ricavo = dettaglio.every((d) => d.valore != null) ? dettaglio.reduce((s, d) => s + d.valore!, 0) : null;
   if (!(p.mq != null && p.mq > 0)) mancano.push("superficie");
+  const nU = dettaglio.length;
   const vuoto: Scenario = { nome, ricavo, dettaglio_ricavo: dettaglio, costi: [], costi_totali: null, investimento: null, tasse: null,
     margine: null, roi_pct: null, roi_annuo_pct: null, prezzo_max: null, mancano };
   if (!(p.mq != null && p.mq > 0)) return vuoto;
   const lavoriBase = p.mq * p.lavori_mq;
   const P = p.prezzo != null && p.prezzo > 0 ? p.prezzo : null;
   if (P == null) mancano.push("prezzo d'acquisto");
-  if (ricavo == null) return { ...vuoto, costi: P != null ? conto(p, P, 0, lavoriBase, extraFraz).costi.filter((v) => v.voce !== "Agenzia in vendita") : [] };
-  const prezzo_max = prezzoMassimo(p, ricavo, lavoriBase, extraFraz);
+  if (ricavo == null) return { ...vuoto, costi: P != null ? conto(p, P, 0, lavoriBase, extraFraz, nU).costi.filter((v) => v.voce !== "Agenzia in vendita") : [] };
+  const prezzo_max = prezzoMassimo(p, ricavo, lavoriBase, extraFraz, nU);
   if (P == null) return { ...vuoto, prezzo_max };
-  const c = conto(p, P, ricavo, lavoriBase, extraFraz);
+  const c = conto(p, P, ricavo, lavoriBase, extraFraz, nU);
   const roi = c.investimento > 0 ? (c.margine / c.investimento) * 100 : null;
   const anni = Math.max(p.mesi, 1) / 12;
   const roiAnnuo = roi != null && c.margine > -c.investimento ? (Math.pow(1 + roi / 100, 1 / anni) - 1) * 100 : null;

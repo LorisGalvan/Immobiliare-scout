@@ -3,12 +3,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  allinea, calcola, mqUnita, parametriIniziali, riferimentoRivendita, unisci, unitaSuggerite, type Parametri, type RigaMercato,
+  allinea, calcola, impostaRegistro, mqUnita, parametriIniziali, riferimentoRivendita, unisci, unitaSuggerite, type Parametri, type RigaMercato,
 } from "../../web/src/lib/operazione.ts";
 
 const semplice = (): Parametri => ({
   ...parametriIniziali({ prezzo: 200_000, mq: 100, privato: true }),
-  imposte_pct: 0, agenzia_acquisto_pct: 0, lavori_mq: 500, tecnico_pct: 0, imprevisti_pct: 0, vendita_pct: 0,
+  imposte_pct: 0, notaio: 0, home_staging: 0, agenzia_acquisto_pct: 0, lavori_mq: 500, tecnico_pct: 0, imprevisti_pct: 0, vendita_pct: 0,
   mesi: 12, tasso_pct: 0, gestione_mese: 0, tasse_pct: 0, margine_obiettivo_pct: 20,
   n_unita: 2, unita: [{ mq: null, eur_mq: null }, { mq: null, eur_mq: null }],
   perdita_superficie_pct: 10, impianti_unita: 0, bagno_unita: 0, cucina_unita: 0, pratiche_unita: 0, opere_frazionamento: 0,
@@ -107,4 +107,19 @@ test("mediana di rivendita: nuovo/ottimo della fascia, poi microzona, poi tutti 
   assert.equal(grande.eur_mq, 4000);
   assert.equal(riferimentoRivendita(righe, null, 45).eur_mq, null);
   assert.equal(riferimentoRivendita(righe, "Z9", 45).eur_mq, null);
+});
+
+test("imposta di registro dalla rendita (via Tombetta: rendita 645)", () => {
+  // seconda casa: 9% di 645 × 126 = 7.314 (+100 fisse); prima casa: 2% di 645 × 115,5 = 1.490 (+100)
+  assert.ok(Math.abs(impostaRegistro({ rendita_catastale: 645, prima_casa: false, imposte_pct: 6 }, 83_000) - 7414.3) < 0.01);
+  assert.ok(Math.abs(impostaRegistro({ rendita_catastale: 645, prima_casa: true, imposte_pct: 6 }, 83_000) - 1589.95) < 0.01);
+  assert.equal(impostaRegistro({ rendita_catastale: 100, prima_casa: true, imposte_pct: 6 }, 83_000), 1100);   // minimo 1.000
+  assert.equal(impostaRegistro({ rendita_catastale: null, prima_casa: false, imposte_pct: 6 }, 100_000), 6000);
+});
+
+test("notaio a corpo e home staging per unità", () => {
+  const p = { ...semplice(), notaio: 5000, home_staging: 4000 };
+  const { intero, frazionato } = calcola(p, { intero: 3500, unita: [4000, 4000] });
+  assert.equal(intero.costi_totali, 50_000 + 5000 + 4000);
+  assert.equal(frazionato.costi_totali, 50_000 + 5000 + 8000);
 });
