@@ -165,3 +165,13 @@ def test_stima_costo_con_negozi(tmp_path):
 ])
 def test_il_titolo_dice_che_non_e_una_casa(tipologia, titolo, motivo):
     assert valida(L(tipologia=tipologia, titolo=titolo), CFG) == (motivo is None, motivo)
+
+
+def test_idealista_scrive_il_genere_nell_indirizzo():
+    l = Listing(source="idealista", source_id="1", prezzo=90000, mq=300, titolo="Ottima posizione", tipologia=None,
+                indirizzo="Capannone in Via Pitagora s.n.c, San Martino Buon Albergo")
+    assert valida(l, CFG) == (False, "tipologia capannone (dal titolo)")
+    l.indirizzo = "Locale in Via Cavour, 23, Castel d'Azzano"
+    assert valida(l, CFG) == (False, "commerciale: locale commerciale")
+    l.indirizzo = "Villa in Via Roma, Verona"
+    assert valida(l, CFG)[0]

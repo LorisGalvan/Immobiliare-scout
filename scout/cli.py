@@ -438,29 +438,28 @@ def _comuni_fuori(att, st, cfg) -> None:
 
 
 def _controllo_non_case(st, cfg) -> None:
-    """Nel log: annunci attivi che prima contavano come case e che il titolo dice essere altro."""
+    """Nel log: annunci attivi che il titolo dice non essere case, e quelli tenuti come case da guardare."""
     import re
     from collections import Counter
     from . import commerciali
-    attivi = st.listings()
-    tipi, esempi, sospetti = Counter(), [], []
-    for l in attivi:
-        tip = l.tipologia or ""
-        if commerciali.titolo_escluso(l) or commerciali._titolo_locale(l):
-            motivo = commerciali.titolo_escluso(l) or commerciali.tipo_commerciale(l, cfg)
-            tipi[(l.source, tip, motivo)] += 1
-            esempi.append(f"{l.uid} | {tip} | {l.titolo}")
-        elif commerciali.tipo_commerciale(l, cfg) is None and re.search(
-                r"capannon|\blocal[ei]\b(?! caldaia)|negozi|\bbar\b|tabacch|ristorant|licenz|avviament|albergh|hotel|uffici",
-                l.titolo or "", re.I):
-            sospetti.append(f"{l.uid} | {tip} | {l.titolo}")
-    print(f"\ntitolo non di casa: {sum(tipi.values())}")
-    for k, n in tipi.most_common():
-        print(f"  {n:4d} {k}")
-    for titolo, righe in (("riconosciuti", esempi), ("restano come case o già scartati, da guardare", sospetti)):
-        print(f"{titolo}: {len(righe)}")
-        for r in righe[:150]:
-            print("   ", r[:170])
+    tenuti = {r["uid"] for r in st.conn.execute("SELECT uid FROM annunci WHERE attivo=1 AND scartato=0")}
+    motivi = Counter(r["motivo_scarto"] for r in st.conn.execute(
+        "SELECT motivo_scarto FROM annunci WHERE attivo=1 AND motivo_scarto LIKE '%(dal titolo)'"))
+    print(f"\nscartati dal titolo: {dict(motivi)}")
+    altro = re.compile(r"capannon|\blocale\b(?! caldaia| lavanderia)|negozi|\bbar\b|tabacch|ristorant|licenz|avviament|"
+                       r"albergh|hotel|uffici|palazz|edificio|stabile", re.I)
+    righe, generi = [], Counter()
+    for l in st.listings():
+        testo = f"{l.titolo or ''} / {l.indirizzo or ''}"
+        if l.source == "idealista":
+            generi[((l.indirizzo or "").split(" in ")[0][:30], l.tipologia, l.uid in tenuti)] += 1
+            if commerciali.titolo_escluso(l) or commerciali.titolo_locale(l):
+                righe.append(f"ORA FUORI {l.uid} | {l.tipologia} | {testo}")
+        if l.uid in tenuti and altro.search(testo):
+            righe.append(f"ANCORA CASA {l.uid} | {l.tipologia} | {testo}")
+    print("Idealista, genere:", [(k, n) for k, n in generi.most_common(40)])
+    for r in sorted(righe)[:200]:
+        print("   ", r[:190])
 
 
 def _controllo_nuda(st) -> None:

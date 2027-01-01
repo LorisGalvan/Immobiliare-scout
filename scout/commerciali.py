@@ -51,14 +51,24 @@ def _testa(titolo: str) -> str:
     return re.split(r"\s+(?:in\s+(?!vendita)|a\s+)|,", titolo.strip(), maxsplit=1)[0]
 
 
+def _titoli(l: Listing) -> list[str]:
+    """Dove sta scritto cos'è: il titolo e, per Idealista via Apify, l'indirizzo ("Capannone in Via Pitagora")."""
+    if l.source == "pvp":            # le aste hanno la loro categoria
+        return []
+    return [t for t in (l.titolo, l.indirizzo if l.source == "idealista" else None) if t]
+
+
 def titolo_escluso(l: Listing) -> str | None:
     """"capannone", "hotel"...: il titolo dice che non è una casa e non può diventarlo."""
-    m = _TITOLO_ESCLUSO.search(l.titolo or "") if l.source != "pvp" else None
-    return m.group(1).lower() if m and not _RESIDENZIALE.search(_testa(l.titolo)) else None
+    for t in _titoli(l):
+        m = _TITOLO_ESCLUSO.search(t)
+        if m and not _RESIDENZIALE.search(_testa(t)):
+            return m.group(1).lower()
+    return None
 
 
-def _titolo_locale(l: Listing) -> bool:
-    return l.source != "pvp" and bool(_TITOLO_LOCALE.search(l.titolo or "")) and not _RESIDENZIALE.search(_testa(l.titolo))
+def titolo_locale(l: Listing) -> bool:
+    return any(_TITOLO_LOCALE.search(t) and not _RESIDENZIALE.search(_testa(t)) for t in _titoli(l))
 
 
 def attivo(cfg: dict) -> bool:
@@ -89,7 +99,7 @@ def tipo_commerciale(l: Listing, cfg: dict) -> str | None:
         m = _TITOLO.search(l.titolo or "")
         if m and not _RESIDENZIALE.search(_testa(l.titolo or "")):
             trovato = re.sub(r"\s+", " ", m.group(1).lower())
-    if trovato is None and _titolo_locale(l):
+    if trovato is None and titolo_locale(l):
         trovato = "locale commerciale"
     if not trovato or trovato == "escluso":
         return None
