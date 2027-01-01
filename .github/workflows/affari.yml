@@ -1,0 +1,29 @@
+# I migliori affari per il report del mattino: parte da solo quando finisce un giro del bot, legge i dati già
+# pubblicati e scrive nel log un blocco CIFRATO (il progetto è pubblico). Non modifica nulla, non costa nulla.
+name: Affari del mattino
+
+on:
+  workflow_run:
+    workflows: ["Bot immobili"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  affari:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Scelta degli affari
+        env:
+          SCOUT_SUPABASE_URL: https://unpzkdkgnorvakiqllrb.supabase.co
+          SCOUT_SUPABASE_SERVICE_KEY: ${{ secrets.SCOUT_SUPABASE_SERVICE_KEY }}
+        run: node --experimental-strip-types --no-warnings scripts/affari.ts
