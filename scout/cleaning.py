@@ -40,6 +40,18 @@ def solo_usufrutto(testo: str | None) -> bool:
     return bool(_SOLO_USUFRUTTO.search(testo or ""))
 
 
+def fuori_territorio(l: Listing, cfg: dict) -> str | None:
+    """Comune scritto nel link di Dove.it, se non è uno dei nostri: quando in un comune ha pochi annunci,
+    Dove.it ne aggiunge di altre città ("/vendita-case/sarnico/...")."""
+    m = re.match(r"https?://www\.dove\.it/vendita-case/([^/]+)/", l.url or "") if l.source == "dove" else None
+    if not m or l.microzona or l.lat is not None:
+        return None
+    from .territori import slug, tutti_i_comuni
+    nostri = {slug(c) for c in tutti_i_comuni(cfg)} | {
+        slug(f) for ff in ((cfg.get("controllo_zona") or {}).get("frazioni") or {}).values() for f in ff or []}
+    return None if m.group(1) in nostri else m.group(1).replace("-", " ").title()
+
+
 def valida(l: Listing, cfg: dict) -> tuple[bool, str | None]:
     """Restituisce (tenere, motivo_scarto). Aggiunge flag di dubbio a l.flags.
 
@@ -54,6 +66,8 @@ def valida(l: Listing, cfg: dict) -> tuple[bool, str | None]:
     if l.venduto_foto:
         # l'agenzia ha messo "VENDUTO" sulla foto ma l'annuncio è ancora online: va nei Trend vendite
         return False, MOTIVO_VENDUTO_FOTO
+    if altrove := fuori_territorio(l, cfg):
+        return False, f"fuori dai comuni seguiti: {altrove}"
     if nuda_proprieta(f"{l.titolo or ''} {l.descrizione or ''} {l.tipologia or ''}"):
         return False, "nuda proprietà"
     if solo_usufrutto(f"{l.titolo or ''} {l.descrizione or ''}"):

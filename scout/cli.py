@@ -386,6 +386,7 @@ def _esegui(a, cfg, log):
         att = df[df["attivo"] == 1] if not df.empty else df
         print(f"annunci attivi valutati: {len(att)}; zona da verificare: {int(att['zona_dubbia'].sum()) if len(att) else 0}"
               f"; indirizzo dell'agenzia: {int(att['indirizzo_agenzia'].sum()) if len(att) else 0}")
+        _comuni_fuori(att, st, cfg)
         _controllo_nuda(st)
         for uid in a.uid:
             r = st.conn.execute("SELECT * FROM annunci WHERE uid = ?", (uid,)).fetchone()
@@ -417,6 +418,22 @@ def _comuni(cfg, quali):
 
 if __name__ == "__main__":
     main()
+
+
+def _comuni_fuori(att, st, cfg) -> None:
+    """Nel log: annunci che dicono di essere in un comune non seguito (per vedere gli eventuali sbagli)."""
+    import re
+    from .controllo_zona import _link_doppioni, comune_fuori, comuni_fuori
+    from .models import Listing
+    fuori = comuni_fuori(cfg)
+    testi = {r["url"]: r["descrizione"] or "" for r in st.conn.execute("SELECT url, descrizione FROM annunci")}
+    for _, r in att.iterrows():
+        for f in (f for f in r["flags"] if "un comune che non seguiamo" in f):
+            l = Listing(source=r["source"], source_id=str(r["source_id"]), doppioni=r["doppioni"])
+            pezzi = [f"{t[max(0, c[1] - 70):c[1] + 40]}" for t in (testi.get(u, "") for u in [r["url"], *_link_doppioni(l)])
+                     if (c := comune_fuori(t, fuori))]
+            estratto = re.sub(r"\d{4,}", "#", re.sub(r"\s+", " ", pezzi[0] if pezzi else "(titolo o indirizzo)"))
+            print(f"  comune non seguito | {r['uid']} | {f} | {r['url']} | ...{estratto}...")
 
 
 def _controllo_nuda(st) -> None:

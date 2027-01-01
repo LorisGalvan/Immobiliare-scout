@@ -1,4 +1,5 @@
 import pandas as pd
+import pytest
 
 from scout.analysis import analizza
 from scout.controllo_zona import FLAG, citazioni, controlla, luoghi, segnalato
@@ -143,3 +144,26 @@ def test_zona_scritta_dal_portale_non_conta():
     assert controlla([l], ZONE, CFG) == {}
     l.descrizione = "Nel cuore di San Michele Extra, bilocale."
     assert controlla([l], ZONE, CFG)
+
+
+@pytest.mark.parametrize("testo, comune", [
+    ("Mozzecane: in zona residenziale proponiamo villa con giardino.", "Mozzecane"),
+    ("La villa si trova nel centro di Mozzecane, vicino alle scuole.", "Mozzecane"),
+    ("Nel comune di Garda, trilocale vista lago.", "Garda"),
+    ("A cinque minuti da Mozzecane, villa a schiera.", None),
+    ("Comoda la strada per Mozzecane.", None),
+    ("Appartamento in via Mozzecane 3.", None),
+    ("Agenzia di Mozzecane - tel 045 000000", None),
+    ("Trilocale a 15 minuti dal Lago di Garda. Terrazzo abitabile.", None),
+])
+def test_comune_che_non_seguiamo(testo, comune):
+    """Il caso di Loris: villa a Mozzecane pubblicata sotto Villafranca."""
+    l = L("9", testo)
+    trovati = controlla([l], ZONE, CFG)
+    assert (comune in trovati[l.uid] and segnalato(l.flags)) if comune else trovati == {}
+
+
+def test_comune_fuori_detto_solo_dal_doppione_e_con_civico():
+    l = L("10", "Villa con giardino.", titolo="Villa in via Salvo D'Acquisto 4",
+          doppioni=["casa: https://casa.it/1 (Agenzia, 790.000€)"])
+    assert "Mozzecane" in controlla([l], ZONE, CFG, {"https://casa.it/1": "Villa a Mozzecane con giardino"})[l.uid]
